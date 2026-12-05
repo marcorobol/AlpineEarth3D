@@ -1,0 +1,15 @@
+node_modules/
+dist/
+# dati geografici pesanti, cache e segreti: mai in Git
+data/
+cache/
+*.tif
+*.tiff
+*.laz
+*.las
+*.ecw
+*.mbtiles
+*.pmtiles
+.env
+.env.*
+screenshots/
