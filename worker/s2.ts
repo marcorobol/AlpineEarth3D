@@ -4,10 +4,11 @@
  * secret del Worker (CDSE_CLIENT_ID, CDSE_CLIENT_SECRET): mai nel browser né in Git.
  *
  * Percorso: /s2/AAAA-MM-GG/{z}/{x}/{y}.png?v=<S2_RENDER_VERSION>. Limiti per proteggere la quota gratuita
- * (10.000 richieste/mese): zoom 8–14, solo tessere che toccano il Trentino-Alto Adige,
+ * (10.000 richieste/mese): zoom 8–14, solo tessere che toccano l'arco alpino (s2Region.ts),
  * solo origini ammesse; cache sul bordo dove disponibile e cache lunga nel browser.
  */
 import { corsHeaders, type Env as BaseEnv } from './patProxy';
+import { S2_REGION, S2_REGION_LABEL } from './s2Region';
 import { S2_RENDER_VERSION } from './s2Version';
 
 export interface Env extends BaseEnv {
@@ -19,8 +20,7 @@ export const TOKEN_URL = 'https://identity.dataspace.copernicus.eu/auth/realms/C
 export const PROCESS_URL = 'https://sh.dataspace.copernicus.eu/api/v1/process';
 export const MIN_Z = 8;
 export const MAX_Z = 14;
-/** Trentino-Alto Adige con un margine (lon/lat). */
-export const REGION: [number, number, number, number] = [10.2, 45.5, 12.7, 47.2];
+export const REGION = S2_REGION;
 /** Prima data utile di Sentinel-2 (lancio S2A: 2015-06-23). */
 const FIRST_DATE = '2015-06-23';
 /** Dopo questi giorni l'acquisizione è considerata definitiva: cache lunga. */
@@ -63,7 +63,7 @@ export function parseS2Path(pathname: string, today = new Date()): S2Tile | stri
   if (z < MIN_Z || z > MAX_Z) return `zoom ammesso ${MIN_Z}–${MAX_Z}`;
   if (x >= 2 ** z || y >= 2 ** z) return 'tessera inesistente';
   const [w, s, e, n] = tileBboxLonLat(z, x, y);
-  if (e < REGION[0] || w > REGION[2] || n < REGION[1] || s > REGION[3]) return 'fuori dal Trentino-Alto Adige';
+  if (e < REGION[0] || w > REGION[2] || n < REGION[1] || s > REGION[3]) return `fuori dall'${S2_REGION_LABEL}`;
   return { date, z, x, y };
 }
 

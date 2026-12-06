@@ -95,7 +95,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni, con la nuvolosità della scena), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), curve di livello (fino a 20 m), ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; solo nell'arco alpino, 4,9–16,6 E e 43,6–48,3 N, fuori compare un avviso), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), curve di livello (fino a 20 m), ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.

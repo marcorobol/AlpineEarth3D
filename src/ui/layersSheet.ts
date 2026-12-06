@@ -35,7 +35,7 @@ export class LayersSheet {
   private readonly chips: HTMLElement;
   private season: Season | 'tutte' = 'tutte';
   private readonly s2Row: HTMLElement;
-  private s2Dates: S2Date[] | 'loading' | 'error' = 'loading';
+  private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
 
   constructor(
@@ -110,7 +110,7 @@ export class LayersSheet {
   }
 
   /** Date disponibili per Sentinel-2 del giorno (dal catalogo STAC) e data attiva. */
-  setS2Dates(dates: S2Date[] | 'loading' | 'error', selected?: string): void {
+  setS2Dates(dates: S2Date[] | 'loading' | 'error' | 'outside', selected?: string): void {
     this.s2Dates = dates;
     this.s2Selected = selected;
     this.renderChips();
@@ -178,8 +178,15 @@ export class LayersSheet {
     this.s2Row.hidden = !show;
     if (!show) return;
     const d = this.s2Dates;
-    if (d === 'loading' || d === 'error' || !d.length) {
-      const msg = d === 'loading' ? 'Cerco i passaggi del satellite…' : d === 'error' ? 'Catalogo Copernicus non raggiungibile.' : 'Nessun passaggio negli ultimi 90 giorni.';
+    if (d === 'loading' || d === 'error' || d === 'outside' || !d.length) {
+      const msg =
+        d === 'loading'
+          ? 'Cerco i passaggi del satellite…'
+          : d === 'error'
+            ? 'Catalogo Copernicus non raggiungibile.'
+            : d === 'outside'
+              ? 'Satellite del giorno disponibile solo nelle Alpi.'
+              : 'Nessun passaggio negli ultimi 90 giorni.';
       this.s2Row.replaceChildren(h('p', { class: 'empty' }, [msg]));
       return;
     }

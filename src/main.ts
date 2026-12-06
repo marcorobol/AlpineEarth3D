@@ -7,6 +7,7 @@ import './style.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
+import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
@@ -200,6 +201,14 @@ function applyS2Date(d: S2Date): void {
 async function refreshS2Dates(force = false): Promise<void> {
   if (!WORKER_URL) return;
   const c = map.getCenter();
+  const [w, s, e, n] = S2_REGION;
+  if (c.lng < w || c.lng > e || c.lat < s || c.lat > n) {
+    // Fuori area il Worker non serve tessere: niente date, solo l'avviso. Al rientro si ricerca.
+    s2QueryAt = null;
+    s2Dates = [];
+    sheet.setS2Dates('outside');
+    return;
+  }
   if (!force && s2QueryAt && Math.hypot((c.lng - s2QueryAt[0]) * 76, (c.lat - s2QueryAt[1]) * 111) < 25) return;
   if (force && s2QueryAt && s2Dates.length) return;
   s2QueryAt = [c.lng, c.lat];

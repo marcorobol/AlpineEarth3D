@@ -4,6 +4,7 @@
  * misurate nel renderer. Prove e link: SOURCES.md.
  */
 import { fmtDate, s2TileTemplate, seasonForDate } from '../lib/s2';
+import { S2_REGION } from '../../worker/s2Region';
 
 export type Bounds = [west: number, south: number, east: number, north: number];
 export type VerificationStatus = 'verified' | 'partial' | 'unverified';
@@ -418,12 +419,11 @@ function absoluteUrl(u: string | undefined): string | undefined {
 }
 
 export const S2_RECENT_ID = 's2-recent';
-const TAA_BOUNDS: Bounds = [10.2, 45.5, 12.7, 47.2];
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Sentinel-2 L2A di un giorno preciso (CDSE, via Worker). Tessere, data e stagione
- * cambiano con la data scelta: vedi setS2Date. Zoom 8–14 (10 m ≈ z14), solo in regione.
+ * cambiano con la data scelta: vedi setS2Date. Zoom 8–14 (10 m ≈ z14), solo nell'arco alpino (worker/s2Region.ts).
  */
 export const S2_RECENT: ImagerySource = {
   id: S2_RECENT_ID,
@@ -432,7 +432,7 @@ export const S2_RECENT: ImagerySource = {
   tiles: [s2TileTemplate(WORKER_URL ?? '', yesterday)],
   tileSize: 256,
   maxzoom: 14,
-  bounds: TAA_BOUNDS,
+  bounds: S2_REGION,
   resolutionM: 10,
   date: 'Data da scegliere',
   season: 'non-nota',
