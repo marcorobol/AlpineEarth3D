@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+### Corretto
+- Lago di Garda (e altre aree dove Mapterhorn si ferma prima di z15): zoomando, il terreno vicino alla camera scendeva a 0 m con uno scalino verticale. Il DEM HD ora usa la tessera Mapterhorn genitore quando quella richiesta risponde 404 (verificato a Riva: quota a terra 65 m invece di 0 m).
+
 ## 0.5.0 — 2026-12-06
 
 ### Fase 2 — valutazione CesiumJS

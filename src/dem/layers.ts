@@ -152,6 +152,12 @@ export interface XyzTerrariumOptions {
   minZoom?: number;
   /** Indice delle tessere esistenti: evita richieste (e 404) dove non ci sono dati. */
   hasTile?: (z: number, x: number, y: number) => boolean;
+  /**
+   * Se una tessera risponde 404 risale ai genitori (fino a z − N): Mapterhorn ferma lo zoom
+   * massimo dove le sorgenti sono meno dettagliate (verificato 2026-12-06: lago di Garda,
+   * z15 → 404, z14 presente). Senza risalita il terreno scendeva a 0 m vicino alla camera.
+   */
+  parentFallback?: number;
   onError?: (layerId: string, err: unknown) => void;
 }
 
@@ -187,6 +193,14 @@ export function xyzTerrariumLayer(o: XyzTerrariumOptions): DemLayer {
     }
     return p;
   };
+  /** Tessera (z, x, y) o, se manca, il genitore più vicino entro `parentFallback` livelli. */
+  const loadOrParent = async (z: number, x: number, y: number): Promise<Grid | null> => {
+    for (let d = 0; d <= (o.parentFallback ?? 0) && z - d >= 0; d++) {
+      const g = await load(z - d, x >> d, y >> d);
+      if (g) return g;
+    }
+    return null;
+  };
   return {
     id: o.id,
     label: o.label,
@@ -211,7 +225,7 @@ export function xyzTerrariumLayer(o: XyzTerrariumOptions): DemLayer {
           const tx = x0 + (k % (x1 - x0 + 1));
           const ty = y0 + Math.floor(k / (x1 - x0 + 1));
           const ok = !o.hasTile || o.hasTile(zs, tx, ty);
-          grids.set(`${tx}/${ty}`, ok ? await load(zs, tx, ty) : null);
+          grids.set(`${tx}/${ty}`, ok ? await loadOrParent(zs, tx, ty) : null);
         }),
       );
       if (![...grids.values()].some(Boolean)) return null;

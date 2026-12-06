@@ -61,6 +61,7 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
       tileSize: MAPTERHORN.tileSize,
       maxzoom: MAPTERHORN.maxzoom,
       resolutionM: MAPTERHORN.resolutionM ?? 5,
+      parentFallback: 6,
       onError: err('Mapterhorn'),
     }),
   ]);
