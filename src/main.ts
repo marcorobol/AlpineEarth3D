@@ -132,7 +132,9 @@ const sheet = new LayersSheet(
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }));
+      // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
+      // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }), { diff: false });
       map.once('style.load', applyImageryVisibility);
     },
     onHillshade: (on) => {
@@ -310,8 +312,8 @@ async function updateInfo(): Promise<void> {
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
         ? { label: 'Mapterhorn', detail: mapterhornDetail() }
-        : at.layer.id === HD_DEM.tn05.id || at.layer.id === HD_DEM.tnDsm05.id
-          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.id === HD_DEM.tnDsm05.id ? ', con edifici e alberi' : ''}` }
+        : at.layer.id === HD_DEM.tn05.id || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona
+          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
     terrain = { label: 'Mapterhorn', detail: mapterhornDetail() };

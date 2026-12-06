@@ -3,10 +3,11 @@
  * Solo nomi in DEM_ARCHIVES e solo da origini ammesse (come /s2/): i dati sono CC BY 4.0, ma le
  * letture R2 consumano la quota gratuita dell'account.
  */
+import { TN_DSM_ARCHIVES } from '../src/config/demArchives';
 import { corsHeaders, type Env as PatEnv } from './patProxy';
 
-/** Archivi pubblicabili (scripts/pack-pmtiles.ts). */
-export const DEM_ARCHIVES = ['tn-dsm-05', 'tn-dtm-05'] as const;
+/** Archivi pubblicabili (scripts/pack-pmtiles.ts): le zone DSM di src/config/demArchives.ts. */
+export const DEM_ARCHIVES: readonly string[] = TN_DSM_ARCHIVES;
 
 /** Sottoinsieme dell'API R2 usato qui (evita la dipendenza da @cloudflare/workers-types). */
 export interface R2Like {
@@ -55,7 +56,7 @@ export async function handleDem(req: Request, env: Env): Promise<Response> {
   if (!env.DEM_BUCKET) return new Response('bucket DEM non configurato', { status: 503, headers: cors });
 
   const m = /^\/dem\/([a-z0-9-]+)\.pmtiles$/.exec(new URL(req.url).pathname);
-  if (!m || !(DEM_ARCHIVES as readonly string[]).includes(m[1])) return new Response('archivio non ammesso', { status: 404, headers: cors });
+  if (!m || !DEM_ARCHIVES.includes(m[1])) return new Response('archivio non ammesso', { status: 404, headers: cors });
   const key = `${m[1]}.pmtiles`;
 
   const range = parseRange(req.headers.get('Range'));

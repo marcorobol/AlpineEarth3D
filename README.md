@@ -57,29 +57,35 @@ Il LiDAR PAT è distribuito in fogli ASCII da 500 m, non come servizio: va conve
 npm run tiles:tn
 ```
 
-Genera `data/tiles/tn-dtm-05/` (fuori da Git). Per il DSM (edifici e alberi, area di prova Canazei), con i fogli DSM First in `data/raw/tn-lidar-2014-dsmfirst-05/`:
+Genera `data/tiles/tn-dtm-05/` (fuori da Git). Per il DSM (edifici e alberi) in locale basta una cartella di fogli di una zona (vedi sotto, `npm run tiles:fetch`); `data/raw/tn-lidar-2014-dsmfirst-05/` è la cache di tutti i fogli e non va passata intera:
 
 ```bash
-npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05
+npm run tiles:tn -- data/raw/tn-dsmfirst-sella-1 data/tiles/tn-dsm-05
 ```
 
 Le tessere sono servite da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti.
 
-**DSM Trentino sul sito pubblicato** (GitHub Pages non può ospitare le tessere): si impacchettano in un archivio PMTiles e lo si carica nel bucket R2 `alpine-earth-dem`, che il Worker serve su `/dem/tn-dsm-05.pmtiles` con richieste Range, solo alle origini ammesse.
+**DSM Trentino sul sito pubblicato** (GitHub Pages non può ospitare le tessere): le zone di `src/config/demArchives.ts` (Sella-Pordoi-Canazei, Marmolada, Catinaccio-Vajolet, Pale di San Martino) diventano archivi PMTiles nel bucket R2 `alpine-earth-dem`, serviti dal Worker su `/dem/<id>.pmtiles` con richieste Range, solo alle origini ammesse. L'app legge un archivio solo quando la vista entra nella sua zona. Passi, dalla radice del repo:
 
 ```bash
-npm run tiles:pack -- data/tiles/tn-dsm-05 data/tiles/tn-dsm-05.pmtiles
+npm run tiles:fetch
+```
+
+Scarica i fogli DSM First delle zone (cache in `data/raw/tn-lidar-2014-dsmfirst-05/`, fogli fuori copertura in `missing.txt`) e prepara una cartella per archivio: le zone con `parts` > 1 sono divise in fasce est-ovest con una colonna di fogli in comune. Poi, per ogni archivio (`MAXZ=17` per le zone con `maxzoom: 17`):
+
+```bash
+MAXZ=18 npm run tiles:tn -- data/raw/tn-dsmfirst-sella-1 data/tiles/tn-dsm-sella-1
 ```
 
 ```bash
-npx wrangler r2 bucket create alpine-earth-dem
+npm run tiles:pack -- data/tiles/tn-dsm-sella-1 data/tiles/tn-dsm-sella-1.pmtiles
 ```
 
 ```bash
-npx wrangler r2 object put alpine-earth-dem/tn-dsm-05.pmtiles --file data/tiles/tn-dsm-05.pmtiles --remote --config worker/wrangler.toml
+npx wrangler r2 object put alpine-earth-dem/tn-dsm-sella-1.pmtiles --file data/tiles/tn-dsm-sella-1.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
 ```
 
-Il bucket va creato prima del deploy del Worker (il binding `DEM_BUCKET` è in `worker/wrangler.toml`). wrangler carica al più 315 MB per file: archivi più grandi richiedono il caricamento multiparte (rclone o API S3 di R2). L'app cerca l'archivio solo se la cartella locale manca; prova in locale con R2 simulato: `npx wrangler r2 object put … --local`, `npx wrangler dev --config worker/wrangler.toml`, poi `WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker VITE_LOCAL_DEM=off npm run dev`. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
+Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del deploy del Worker, che ha il binding `DEM_BUCKET` in `worker/wrangler.toml`. wrangler carica al più 315 MB per file: per questo le zone grandi sono divise in parti. Per aggiungere una zona: una voce in `demArchives.ts` (app e Worker la leggono da lì), i quattro passi sopra, poi il deploy. Prova in locale con R2 simulato: `npx wrangler r2 object put … --local`, `npx wrangler dev --config worker/wrangler.toml`, poi `WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker VITE_LOCAL_DEM=off npm run dev`. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
 ### Prototipo CesiumJS
 

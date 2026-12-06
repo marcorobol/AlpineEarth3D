@@ -1,5 +1,7 @@
 import { FetchSource, PMTiles } from 'pmtiles';
+import { TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
 import { HD_DEM, MAPTERHORN, WORKER_URL } from '../config/sources';
+import { groundPixelM } from '../lib/mercator';
 import { Semaphore } from '../lib/async';
 import { HdDem } from './hdDem';
 import { wcsLayer, xyzTerrariumLayer, type DemLayer } from './layers';
@@ -24,7 +26,7 @@ export interface HdDemSetup {
   dsmExtraAttribution: string[];
 }
 
-type LocalSource = { id: string; label: string; metadataUrl: string; tiles: string; archive?: boolean };
+type LocalSource = { id: string; label: string; metadataUrl: string; tiles: string };
 
 /** Metadati delle tessere locali, o null se assenti (o disattivate per il sito statico). */
 async function localMeta(src: LocalSource): Promise<LocalDemMeta | null> {
@@ -52,46 +54,40 @@ function localLayer(src: LocalSource, meta: LocalDemMeta, onError: (id: string, 
   });
 }
 
-/** Metadati scritti da scripts/pack-pmtiles.ts (quelli di metadata.json, senza indice). */
-type ArchiveMeta = Omit<LocalDemMeta, 'index'> & { label?: string };
+/** Margine (gradi) attorno alla zona: i fogli da 500 m e le tessere sporgono oltre il riquadro scelto. */
+const ZONE_MARGIN_DEG = 0.01;
 
 /**
- * Le stesse tessere in un archivio PMTiles servito dal Worker (`/dem/<id>.pmtiles`, bucket R2): così
- * il sito statico ha il LiDAR Trentino senza cartelle locali. null se il Worker non è configurato o
- * l'archivio non risponde (si ricade sugli strati successivi).
+ * Archivio PMTiles di una zona DSM servito dal Worker (`/dem/<id>.pmtiles`, bucket R2): così il sito
+ * statico ha il LiDAR Trentino senza cartelle locali. Confini e zoom vengono da TN_DSM_ZONES, quindi
+ * l'archivio viene letto solo quando la vista entra nella zona; tessere assenti → strati successivi.
  */
-async function archiveLayer(src: LocalSource, onError: (id: string, e: unknown) => void): Promise<{ layer: DemLayer; meta: LocalDemMeta } | null> {
-  if (!WORKER_URL || !src.archive) return null;
-  const archive = new PMTiles(new FetchSource(`${WORKER_URL}/dem/${src.id}.pmtiles`));
-  try {
-    const [header, raw] = await Promise.all([archive.getHeader(), archive.getMetadata() as Promise<ArchiveMeta>]);
-    const meta: LocalDemMeta = { ...raw, minzoom: header.minZoom, maxzoom: header.maxZoom, index: {} };
-    const layer = xyzTerrariumLayer({
-      id: src.id,
-      label: src.label,
-      url: '',
-      tileSize: meta.tileSize,
-      maxzoom: meta.maxzoom,
-      minZoom: meta.minzoom,
-      resolutionM: meta.resolutionM,
-      bounds: meta.bounds,
-      getTile: async (z, x, y) => {
-        const r = await archive.getZxy(z, x, y);
-        return r ? new Blob([r.data], { type: 'image/png' }) : null;
-      },
-      onError,
-    });
-    return { layer, meta };
-  } catch (e) {
-    console.info(`[dem] archivio ${src.label} non disponibile sul Worker`, e);
-    return null;
-  }
+function archiveLayer(id: string, zone: DsmZone, label: string, onError: (id: string, e: unknown) => void): DemLayer {
+  const archive = new PMTiles(new FetchSource(`${WORKER_URL}/dem/${id}.pmtiles`));
+  const [w, s, e, n] = zone.bbox;
+  return xyzTerrariumLayer({
+    id,
+    label,
+    url: '',
+    tileSize: 256,
+    maxzoom: zone.maxzoom,
+    minZoom: 12,
+    // Passo dei fogli 0,5 m; a z17 la tessera ne conserva ~0,8 m.
+    resolutionM: zone.maxzoom >= 18 ? 0.5 : +groundPixelM(zone.maxzoom, 256, (s + n) / 2).toFixed(2),
+    bounds: [w - ZONE_MARGIN_DEG, s - ZONE_MARGIN_DEG, e + ZONE_MARGIN_DEG, n + ZONE_MARGIN_DEG],
+    getTile: async (z, x, y) => {
+      const r = await archive.getZxy(z, x, y);
+      return r ? new Blob([r.data], { type: 'image/png' }) : null;
+    },
+    onError,
+  });
 }
 
-/** Strato da cartella locale (sviluppo) o, in sua assenza, dall'archivio sul Worker. */
-async function tnLayer(src: LocalSource, onError: (id: string, e: unknown) => void): Promise<{ layer: DemLayer; meta: LocalDemMeta } | null> {
-  const meta = await localMeta(src);
-  return meta ? { layer: localLayer(src, meta, onError), meta } : archiveLayer(src, onError);
+/** Strati DSM Trentino: cartella locale (sviluppo, area di prova) e archivi delle zone sul Worker. */
+function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e: unknown) => void): DemLayer[] {
+  const local = localMetaDsm ? [localLayer(HD_DEM.tnDsm05, localMetaDsm, onError)] : [];
+  if (!WORKER_URL) return local;
+  return [...local, ...TN_DSM_ZONES.flatMap((zone) => zoneArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tnDsm05.label, onError)))];
 }
 
 /**
@@ -101,12 +97,11 @@ async function tnLayer(src: LocalSource, onError: (id: string, e: unknown) => vo
  */
 export async function createHdDem(onError: (label: string, id: string, err: unknown) => void): Promise<HdDemSetup> {
   const err = (label: string) => (id: string, e: unknown) => onError(label, id, e);
-  const [tn, tnDsm] = await Promise.all([tnLayer(HD_DEM.tn05, err(HD_DEM.tn05.label)), tnLayer(HD_DEM.tnDsm05, err(HD_DEM.tnDsm05.label))]);
-  const tnMeta = tn?.meta ?? null;
-  const tnDsmMeta = tnDsm?.meta ?? null;
+  const [tnMeta, tnDsmMeta] = await Promise.all([localMeta(HD_DEM.tn05), localMeta(HD_DEM.tnDsm05)]);
+  const tnDsm = tnDsmLayers(tnDsmMeta, err(HD_DEM.tnDsm05.label));
   const wcsLimit = new Semaphore(6);
   const dtmLayers: DemLayer[] = [
-    ...(tn ? [tn.layer] : []),
+    ...(tnMeta ? [localLayer(HD_DEM.tn05, tnMeta, err(HD_DEM.tn05.label))] : []),
     wcsLayer({ ...HD_DEM.bz05, semaphore: wcsLimit, onError: err(HD_DEM.bz05.label) }),
     wcsLayer({ ...HD_DEM.bz25, semaphore: wcsLimit, onError: err(HD_DEM.bz25.label) }),
     xyzTerrariumLayer({
@@ -123,7 +118,7 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
   const hd = new HdDem(dtmLayers);
   // Il DSM c'è in Alto Adige e nelle aree locali del Trentino: altrove si ricade sul terreno nudo.
   const dsm = new HdDem([
-    ...(tnDsm ? [tnDsm.layer] : []),
+    ...tnDsm,
     wcsLayer({ ...HD_DEM.bzDsm05, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm05.label) }),
     wcsLayer({ ...HD_DEM.bzDsm25, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm25.label) }),
     ...dtmLayers,
@@ -134,6 +129,6 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     dsm,
     tnMeta,
     extraAttribution,
-    dsmExtraAttribution: [...(tnDsmMeta ? [HD_DEM.tnDsm05.attribution] : []), ...extraAttribution],
+    dsmExtraAttribution: [...(tnDsm.length ? [HD_DEM.tnDsm05.attribution] : []), ...extraAttribution],
   };
 }
