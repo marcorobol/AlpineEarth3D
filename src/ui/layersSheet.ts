@@ -73,9 +73,9 @@ export class LayersSheet {
       this.s2Row,
       h('h2', {}, ['Terreno']),
       h('div', { class: 'opts' }, [
-        terrainOpt('hd', 'Alta definizione', 'DTM provinciali: 0,5 m nei fondovalle altoatesini e al Sass Pordoi (LiDAR Trentino, area di prova), 2,5 m sul resto dell’Alto Adige, Mapterhorn altrove.'),
-        terrainOpt('dsm', 'Con edifici e alberi', 'DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5 m a Canazei (area di prova): tetti e chiome in rilievo. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
-        terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico pubblico: 2,5 m in Alto Adige, 5 m in Trentino, tessere fino a z15.'),
+        terrainOpt('hd', 'Alta definizione', 'Terreno nudo. In Alto Adige il DTM provinciale: 0,5 m nei fondovalle, 2,5 m altrove. Fuori dall’Alto Adige è lo stesso terreno di Mapterhorn (in Trentino 5 m): la fonte al centro è scritta in basso.'),
+        terrainOpt('dsm', 'Con edifici e alberi', 'Tetti e chiome in rilievo: DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e LiDAR Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
+        terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico di dati nazionali e regionali: Trentino 5 m, Alto Adige 2,5 m, Svizzera 0,5 m, Austria 1 m, Veneto e Friuli 10 m. Tessere fino a z15 (circa 1,6 m).'),
       ]),
       switchRow('Nomi di cime, paesi e strade', state.labels, (v) => this.cb.onLabels(v)),
       switchRow('Curve di livello', state.contours, (v) => this.cb.onContours(v)),

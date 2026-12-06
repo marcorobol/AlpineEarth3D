@@ -4,6 +4,7 @@ import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
+import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
@@ -109,6 +110,9 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     sources[CONTOURS_SOURCE_ID] = contourSource(o.contours.url);
     layers.push(...contourLayers(o.contours.visible));
   }
+  // Aree delle sorgenti Mapterhorn (invisibili): la barra informativa dice da quale dato viene il terreno.
+  sources[COVERAGE_SOURCE_ID] = coverageSource();
+  layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
   layers.push(...labelLayers(o.labels ?? false));
   return {

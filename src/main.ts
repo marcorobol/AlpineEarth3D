@@ -13,6 +13,8 @@ import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/cont
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
+import { mapterhornSourceAt } from './map/terrainCoverage';
+import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
@@ -312,22 +314,27 @@ async function updateInfo(): Promise<void> {
     .sort((a, b) => drawRank(b) - drawRank(a));
   const image = await topCoveringSource(stackTopFirst, c.lng, c.lat);
 
-  // Mapterhorn usa sorgenti diverse per area: il passo dipende dal punto. Il riquadro è largo (include
-  // parte del Veneto), quindi in regione si dichiarano entrambe le province; fuori non si inventa un valore.
-  const inRegion = c.lng >= 10.38 && c.lng <= 12.48 && c.lat >= 45.67 && c.lat <= 47.1;
-  const mapterhornDetail = (): string =>
-    inRegion ? 'passo 2,5 m in Alto Adige, 5 m in Trentino, più ampio fuori regione' : 'passo secondo la fonte dell’area (vedi attribuzioni)';
+  // Mapterhorn è un mosaico: le sue aree pubblicate dicono da quale dato viene il terreno al centro.
+  // Le tessere arrivano fino a z15, quindi una sorgente più fine di ~1,6 m qui non si vede intera.
+  const mapterhornAt = (): { label: string; detail: string } => {
+    const src = mapterhornSourceAt(map, c.lng, c.lat);
+    if (!src) return { label: 'Mapterhorn', detail: 'fonte dell’area in caricamento' };
+    if (!src.info) return { label: `Mapterhorn (${src.id})`, detail: 'fonte e passo: vedi attribuzioni Mapterhorn' };
+    const tileM = groundPixelM(MAPTERHORN.maxzoom, MAPTERHORN.tileSize, c.lat);
+    const capped = src.info.resolutionM < tileM ? `, qui circa ${fmtRes(Math.round(tileM * 10) / 10)} (tessere fino a z${MAPTERHORN.maxzoom})` : '';
+    return { label: src.info.label, detail: `passo ${fmtRes(src.info.resolutionM)}${capped}, tramite Mapterhorn` };
+  };
   let terrain: { label: string; detail: string } | null = null;
   if (state.terrain === 'hd' || state.terrain === 'dsm') {
     const at = activeHd().layerAt(c.lng, c.lat, HD_DEM.maxzoom);
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
-        ? { label: 'Mapterhorn', detail: mapterhornDetail() }
+        ? mapterhornAt()
         : at.layer.id === HD_DEM.tn05.id || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
-    terrain = { label: 'Mapterhorn', detail: mapterhornDetail() };
+    terrain = mapterhornAt();
   }
   info.update({ image, terrain, lat: c.lat, lng: c.lng, groundM: ground, cameraM: camera });
 
