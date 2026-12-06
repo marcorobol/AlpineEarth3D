@@ -10,6 +10,7 @@ export const ICON = {
   close: s('<path d="M6 6l12 12M18 6 6 18"/>'),
   chevron: s('<path d="m6 9 6 6 6-6"/>'),
   search: s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
+  locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
   /** Ago della bussola: punta nord colorata dal CSS. */
   compass:

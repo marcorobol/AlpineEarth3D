@@ -10,6 +10,7 @@ import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
+import { MyLocation } from './map/myLocation';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
@@ -102,8 +103,15 @@ const rail = new ControlRail(
     rotateBy: (deg) => map.easeTo({ bearing: map.getBearing() + deg, duration: 400 }),
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     setPitch: (deg) => map.jumpTo({ pitch: deg }),
+    locate: () => myLocation.toggle(),
   },
   { pitch: map.getPitch() },
+);
+
+const myLocation = new MyLocation(
+  map,
+  (s) => rail.setLocate(s),
+  (msg) => notices.message('posizione', `Posizione: ${msg}`),
 );
 
 const stats = new StatsPanel(state.stats);

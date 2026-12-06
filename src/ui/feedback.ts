@@ -4,6 +4,7 @@ import { h } from './dom';
 export class Notices {
   readonly root: HTMLElement;
   private readonly counts = new Map<string, { n: number; fallback: string }>();
+  private readonly messages = new Map<string, string>();
 
   constructor() {
     this.root = h('div', { class: 'notices', role: 'status', 'aria-live': 'polite' });
@@ -16,8 +17,21 @@ export class Notices {
     this.render();
   }
 
+  /** Messaggio libero (es. geolocalizzazione), che sostituisce il precedente con la stessa chiave e scompare da solo. */
+  message(key: string, text: string, ms = 8000): void {
+    this.messages.set(key, text);
+    this.render();
+    window.setTimeout(() => {
+      if (this.messages.get(key) === text) {
+        this.messages.delete(key);
+        this.render();
+      }
+    }, ms);
+  }
+
   private render(): void {
     this.root.replaceChildren(
+      ...[...this.messages.values()].map((t) => h('p', { class: 'notice' }, [t])),
       ...[...this.counts].map(([src, { n, fallback }]) =>
         h('p', { class: 'notice' }, [`${src}: ${n} ${n === 1 ? 'tessera non caricata' : 'tessere non caricate'}. ${fallback}`]),
       ),

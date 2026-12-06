@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 ### Aggiunto
+- Pulsante "La mia posizione": geolocalizzazione del browser, punto sul terreno 3D con cerchio di precisione, aggiornato finché attivo; zoom in base alla precisione; avvisi per permesso negato, posizione non disponibile o tempo scaduto. La posizione resta nel browser (informativa aggiornata). Verificato con posizione simulata al Passo Pordoi, cambio di terreno e permesso negato.
 - Informativa sulla privacy (`privacy.html`, art. 13 GDPR), collegata dal pannello Livelli: titolare, dati trattati, servizi esterni con link alle loro informative (verificati 2026-12-06), trasferimenti extra UE, diritti.
 - Statistiche delle visite sul sito pubblicato con Cloudflare Web Analytics (senza cookie), solo nelle build di GitHub Pages.
 - Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
