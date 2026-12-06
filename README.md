@@ -82,7 +82,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno, terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno, terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.

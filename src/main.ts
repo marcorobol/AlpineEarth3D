@@ -6,6 +6,7 @@ import './style.css';
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, START_PLACE, imageryById, type Place } from './config/sources';
+import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { topCoveringSource } from './map/coverage';
@@ -28,10 +29,11 @@ interface AppState {
   imagerySet: string;
   terrain: TerrainMode;
   hillshade: boolean;
+  labels: boolean;
   stats: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, stats: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -66,7 +68,7 @@ const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
 const hasHash = /^#\d/.test(location.hash);
 const map = new maplibregl.Map({
   container: 'map',
-  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution: demExtra(state.terrain) }),
+  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, extraDemAttribution: demExtra(state.terrain) }),
   center: START_PLACE.center,
   zoom: START_PLACE.zoom,
   pitch: START_PLACE.pitch,
@@ -100,7 +102,7 @@ const rail = new ControlRail(
 
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
-  { imagerySet: state.imagerySet, terrain: state.terrain, hillshade: state.hillshade, stats: state.stats },
+  { imagerySet: state.imagerySet, terrain: state.terrain, hillshade: state.hillshade, labels: state.labels, stats: state.stats },
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
@@ -112,12 +114,17 @@ const sheet = new LayersSheet(
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution: demExtra(mode) }));
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, extraDemAttribution: demExtra(mode) }));
     },
     onHillshade: (on) => {
       state.hillshade = on;
       save();
       map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', on ? 'visible' : 'none');
+    },
+    onLabels: (on) => {
+      state.labels = on;
+      save();
+      for (const id of LABEL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
     onStats: (on) => {
       state.stats = on;
@@ -158,6 +165,8 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
   const sourceId = (e as unknown as { sourceId?: string }).sourceId;
   if (sourceId === TERRAIN_SOURCE_ID || sourceId === HILLSHADE_SOURCE_ID) {
     notices.report('Terreno', 'Il terreno può risultare piatto in quest’area.');
+  } else if (sourceId === LABELS_SOURCE_ID) {
+    notices.report('Nomi (OpenFreeMap)', 'Le etichette non sono disponibili al momento.');
   } else if (sourceId && IMAGERY.some((s) => s.id === sourceId)) {
     notices.report(imageryById(sourceId).label, 'Si vede la fonte sottostante.');
   } else {

@@ -1,6 +1,7 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
-import { HD_DEM, IMAGERY, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
+import { HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
+import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
@@ -15,6 +16,8 @@ export interface StyleOptions {
   terrain: TerrainMode;
   imagerySet: ImagerySet;
   hillshade: boolean;
+  /** Nomi di cime, località, strade e acque (OpenFreeMap). */
+  labels?: boolean;
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
   extraDemAttribution?: string[];
 }
@@ -90,8 +93,11 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     layout: { visibility: o.hillshade ? 'visible' : 'none' },
     paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#1d2a36' },
   });
+  sources[LABELS_SOURCE_ID] = labelSource();
+  layers.push(...labelLayers(o.labels ?? false));
   return {
     version: 8,
+    glyphs: LABELS.glyphs,
     sources,
     layers,
     // Rilievo sempre in scala reale: nessuna esagerazione verticale (decisione 2026-12-06).

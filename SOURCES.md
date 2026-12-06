@@ -143,5 +143,15 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Mapterhorn | FATTO: nessun limite né chiave dichiarati per `tiles.mapterhorn.com` (pagina Data Access; infrastruttura sostenuta da Cloudflare). | https://mapterhorn.com/data-access/ |
 | EOxCloudless (EOX) | FATTO: uso non commerciale libero (CC BY-NC-SA), attribuzione visibile obbligatoria; nessun limite di richieste pubblicato per il WMTS. Uso commerciale = licenza EOX. | https://cloudless.eox.at/documentation/license |
 
+## Etichette (nomi di cime, località, strade) — opzioni verificate 2026-12-06
+
+| Fonte | Esito |
+|---|---|
+| OpenFreeMap | FATTO: TileJSON `https://tiles.openfreemap.org/planet` → tessere vettoriali OpenMapTiles z0–14 con strati `place`, `mountain_peak`, `transportation_name`, `water_name`, `poi`, `aerodrome_label`. Font `https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf` (Noto Sans Regular/Bold/Italic, HTTP 200). Dal sito ufficiale: gratuito, "no registration… no API keys", "no limits on the number of map views or requests", uso commerciale ammesso, attribuzione obbligatoria (OpenMapTiles, OpenStreetMap). Nessuno SLA. |
+| Uso nell'app | FATTO (misurato 2026-12-06 in Chromium, nessun errore HTTP): cime alla Sella a zoom 13,2: 40 etichette (es. Piz Boè 3152 m, Sasso Pordoi 2950 m, Passo Pordoi); Bolzano a zoom 13,5: 26 nomi di strade, 20 quartieri, 8 corsi d'acqua; Canazei a zoom 15,5: 11 strade, 7 corsi d'acqua. Nomi: `name:it`, altrimenti `name`. Alcuni nomi OSM sono ladini o misti (es. "Strèda Dolomites"), alcuni sentieri hanno come nome il numero ("3A"). |
+| VersaTiles | FATTO: TileJSON `https://tiles.versatiles.org/tiles/osm/tiles.json`, schema Shortbread z0–14 con `place_labels`, `mountain_peaks`, `street_labels`, `water_*_labels`. Termini d'uso non ancora letti. |
+| MapTiler, Protomaps API | IPOTESI: richiedono chiave API; esclusi per la regola "niente credenziali". |
+| Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
+
 ## Non ancora verificato
 TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

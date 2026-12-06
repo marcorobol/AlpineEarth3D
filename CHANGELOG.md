@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+### Aggiunto
+- Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
+
 ### Cambiato
 - Rotazione col mouse come in Google Earth: tasto destro (o Ctrl + trascina) gira e inclina attorno al punto del terreno sotto il cursore (`dragRotate` di MapLibre con `around: 'pointer'`). Il verso non dipende più da dove si clicca. Misurato in Chromium: il punto cliccato resta entro 0,1 px durante rotazioni e inclinazioni, contro 190 px con la rotazione attorno al centro. Al limite di inclinazione (85°) il punto può spostarsi. Se il trascinamento parte dal cielo si ruota attorno al centro.
 

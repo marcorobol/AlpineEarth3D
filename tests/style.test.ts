@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, SEASONS, imageryById } from '../src/config/sources';
+import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
+import { LABEL_LAYER_IDS } from '../src/map/labels';
 
 const set = IMAGERY_SETS.find((s) => s.id === 'recenti')!;
 const style = (terrain: 'hd' | 'dsm' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
@@ -25,17 +27,36 @@ describe('buildStyle', () => {
     expect(style('dsm').terrain?.exaggeration).toBe(1);
   });
 
+  it('passes the MapLibre style-spec validation in every mode, with and without labels', () => {
+    for (const terrain of ['hd', 'dsm', 'mapterhorn'] as const)
+      for (const labels of [true, false])
+        expect(validateStyleMin(buildStyle({ terrain, imagerySet: set, hillshade: true, labels }))).toEqual([]);
+  });
+
+  it('labels are drawn on top of imagery and hillshade, and follow the toggle', () => {
+    const on = buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels: true });
+    const ids = on.layers.map((l) => l.id);
+    expect(ids.slice(-LABEL_LAYER_IDS.length)).toEqual([...LABEL_LAYER_IDS]);
+    expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
+    expect(on.glyphs).toMatch(/^https:/);
+    const vis = (labels: boolean) =>
+      buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels }).layers.filter((l) => l.id.startsWith('label-')).map((l) => l.layout?.visibility);
+    expect(new Set(vis(true))).toEqual(new Set(['visible']));
+    expect(new Set(vis(false))).toEqual(new Set(['none']));
+  });
+
   it('Mapterhorn terrain keeps the measured maxzoom 15 and 512 px tiles', () => {
     expect(style('mapterhorn').sources['dem-terrain']).toMatchObject({ type: 'raster-dem', tileSize: 512, maxzoom: MAPTERHORN.maxzoom });
   });
 
-  it('draws Sentinel-2 below Trentino, Trentino below Alto Adige, hillshade on top', () => {
+  it('draws Sentinel-2 below Trentino, Trentino below Alto Adige, hillshade above all imagery', () => {
     const ids = style('hd').layers.map((l) => l.id);
     const s2 = ids.indexOf(imageryLayerId('s2cloudless-2024'));
     const tn = ids.indexOf(imageryLayerId('tn-2015'));
     for (const bz of IMAGERY.filter((s) => s.id.startsWith('bz-'))) expect(ids.indexOf(imageryLayerId(bz.id))).toBeGreaterThan(tn);
     expect(s2).toBeLessThan(tn);
-    expect(ids.at(-1)).toBe(HILLSHADE_LAYER_ID);
+    const lastImagery = Math.max(...IMAGERY.map((x) => ids.indexOf(imageryLayerId(x.id))));
+    expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBe(lastImagery + 1);
   });
 
   it('only the layers of the chosen set are visible', () => {
