@@ -94,5 +94,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 
 - Immagini datate: Sentinel-2 L2A dal CDSE (account dell'utente, piano gratuito, client OAuth nei secret del Worker). Prima fonte reale invernale/primaverile, ma a 10 m. Decisione 2026-12-06; quota circa 200 viste nuove al mese, da monitorare.
 
+- Statistiche: solo Cloudflare Web Analytics aggregato (senza cookie). Decisione 2026-12-06: niente statistiche sui luoghi o sulle zone visualizzate (né via percorso `/luogo/…` né via Worker). Informativa in `privacy.html`, senza nome né email del gestore (contatto tramite issue GitHub).
+
 ## Questioni aperte
 Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali ad alta risoluzione (Sentinel-2 datato copre solo i 10 m); resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Scaricata solo l'area di prova LiDAR PAT (2 × 2 km). Ancora aperti: estensione del LiDAR PAT (nuova autorizzazione); datum verticale al confine TN/BZ; ortofoto TN successive al 2015; fonti Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.
