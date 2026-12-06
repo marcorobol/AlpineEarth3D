@@ -2,19 +2,16 @@
 
 ## Non rilasciato
 
-### Cambiato
-- Il titolo in alto mostra la località al centro della vista (paese, frazione, cima con quota, o il luogo più vicino con la distanza), ricavata dai nomi OpenFreeMap già caricati, senza richieste in più. Cliccandolo, o premendo "/", diventa un campo di ricerca: luoghi salvati più suggerimenti Photon (OSM) in tutto il mondo con priorità ai luoghi vicini alla vista (fuori regione restano solo Sentinel-2 e Mapterhorn), frecce e Invio per scegliere, Esc per chiudere. Verificato in Chromium: Canazei → "Canazei, Paese", Piz Boè → "Cima, 3152 m"; "rifugio boe" → Rifugio Boé e volo sul punto.
-
 ### Aggiunto
 - Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
-
-### Cambiato
-- Rotazione col mouse come in Google Earth: tasto destro (o Ctrl + trascina) gira e inclina attorno al punto del terreno sotto il cursore (`dragRotate` di MapLibre con `around: 'pointer'`). Il verso non dipende più da dove si clicca. Misurato in Chromium: il punto cliccato resta entro 0,1 px durante rotazioni e inclinazioni, contro 190 px con la rotazione attorno al centro. Al limite di inclinazione (85°) il punto può spostarsi. Se il trascinamento parte dal cielo si ruota attorno al centro.
-
-### Aggiunto
+- "Satellite del giorno": Sentinel-2 L2A (10 m) di una data a scelta tra i passaggi degli ultimi 90 giorni sul centro della vista (catalogo STAC pubblico del CDSE), predefinita la più recente con nubi ≤ 20% sulla scena. Tessere dal Worker (`/s2/…`, Process API con OAuth nei secret Cloudflare): solo zoom 8–14, solo Trentino-Alto Adige, solo origini ammesse; cache di bordo e cache browser lunga per le date definitive; un nuovo tentativo sui 5xx. La stagione segue la data: a dicembre si attiva il filtro "Inverno". Verificato con l'anteprima del Worker: Sella e Marmolada del 5 dicembre 2026, 51 e 46 tessere per vista.
 - Terreno "Con edifici e alberi" nel pannello Livelli: DSM Alto Adige 0,5 m dove c'è, poi 2,5 m (WCS provinciale, CC0), e fuori provincia lo stesso terreno di Alta definizione. Misurato: a Ortisei il 53% della tessera centrale sta oltre 2 m sopra il terreno nudo, con il campanile a +42 m. Pareti stirate e boschi in rilievo sono limiti noti.
 - DSM Trentino 0,5 m (LiDAR PAT DSM First, CC BY 4.0) nell'area di prova di Canazei: 16 fogli scaricati con autorizzazione, tessere locali da `npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05`, prima scelta della modalità "Con edifici e alberi". La pipeline riconosce il DSM dal nome della cartella dei fogli.
 - Workflow `.github/workflows/worker.yml`: deploy automatico del Cloudflare Worker su push in `main` che tocca `worker/**` (typecheck, lint e test del Worker prima di `wrangler deploy`), o a mano. Richiede i secret `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Non ancora eseguito.
+
+### Cambiato
+- Il titolo in alto mostra la località al centro della vista (paese, frazione, cima con quota, o il luogo più vicino con la distanza), ricavata dai nomi OpenFreeMap già caricati, senza richieste in più. Cliccandolo, o premendo "/", diventa un campo di ricerca: luoghi salvati più suggerimenti Photon (OSM) in tutto il mondo con priorità ai luoghi vicini alla vista (fuori regione restano solo Sentinel-2 e Mapterhorn), frecce e Invio per scegliere, Esc per chiudere. Verificato in Chromium: Canazei → "Canazei, Paese", Piz Boè → "Cima, 3152 m"; "rifugio boe" → Rifugio Boé e volo sul punto.
+- Rotazione col mouse come in Google Earth: tasto destro (o Ctrl + trascina) gira e inclina attorno al punto del terreno sotto il cursore (`dragRotate` di MapLibre con `around: 'pointer'`). Il verso non dipende più da dove si clicca. Misurato in Chromium: il punto cliccato resta entro 0,1 px durante rotazioni e inclinazioni, contro 190 px con la rotazione attorno al centro. Al limite di inclinazione (85°) il punto può spostarsi. Se il trascinamento parte dal cielo si ruota attorno al centro.
 
 ### Corretto
 - Lago di Garda (e altre aree dove Mapterhorn si ferma prima di z15): zoomando, il terreno vicino alla camera scendeva a 0 m con uno scalino verticale. Il DEM HD ora usa la tessera Mapterhorn genitore quando quella richiesta risponde 404 (verificato a Riva: quota a terra 65 m invece di 0 m).

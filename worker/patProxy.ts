@@ -18,7 +18,7 @@ export interface Env {
   ALLOWED_ORIGINS?: string;
 }
 
-function corsHeaders(origin: string | null, env: Env): Record<string, string> {
+export function corsHeaders(origin: string | null, env: Env): Record<string, string> {
   const allowed = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
   const h: Record<string, string> = { Vary: 'Origin' };
   if (origin && allowed.includes(origin)) {

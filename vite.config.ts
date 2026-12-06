@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import type { ProxyOptions } from 'vite';
 import { localDem } from './scripts/vite/localDem';
 import { cesiumAssets } from './scripts/vite/cesiumAssets';
 
@@ -18,6 +19,25 @@ const patProxy = {
   },
 };
 
+/**
+ * Facoltativo, solo sviluppo: `/cf-worker/...` → Cloudflare Worker (WORKER_DEV_TARGET, es. l'anteprima
+ * `wrangler dev --remote` su http://127.0.0.1:8787 o il Worker distribuito). Con
+ * VITE_PAT_WMS_PROXY=/cf-worker il browser parla solo con il server di sviluppo: funziona anche
+ * aprendo l'app da un'altra macchina o tramite inoltro di porta. Le richieste same-origin non
+ * hanno Origin: il proxy ne imposta uno ammesso dal Worker.
+ */
+const workerDevTarget = process.env.WORKER_DEV_TARGET;
+const workerProxy: Record<string, ProxyOptions> = workerDevTarget
+  ? {
+      '/cf-worker': {
+        target: workerDevTarget,
+        changeOrigin: true,
+        headers: { Origin: 'http://localhost:5173' },
+        rewrite: (p: string) => p.replace(/^\/cf-worker/, ''),
+      },
+    }
+  : {};
+
 export default defineConfig({
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
@@ -26,7 +46,7 @@ export default defineConfig({
     target: 'es2022', // await di primo livello in main.ts
     rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html' } },
   },
-  server: { proxy: patProxy },
+  server: { proxy: { ...patProxy, ...workerProxy } },
   preview: { proxy: patProxy },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },
 });

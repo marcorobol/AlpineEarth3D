@@ -5,7 +5,8 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, SEARCH, START_PLACE, imageryById, type Place } from './config/sources';
+import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
+import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
@@ -112,14 +113,15 @@ const sheet = new LayersSheet(
     onImagerySet: (id) => {
       state.imagerySet = id;
       save();
-      const set = currentSet();
-      for (const s of IMAGERY) map.setLayoutProperty(imageryLayerId(s.id), 'visibility', set.layers.includes(s.id) ? 'visible' : 'none');
+      applyImageryVisibility();
+      if (id === S2_RECENT_ID) void refreshS2Dates(true);
       scheduleInfo();
     },
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
       map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, extraDemAttribution: demExtra(mode) }));
+      map.once('style.load', applyImageryVisibility);
     },
     onHillshade: (on) => {
       state.hillshade = on;
@@ -137,6 +139,7 @@ const sheet = new LayersSheet(
       stats.setVisible(on);
       updateStats();
     },
+    onS2Date: (d) => applyS2Date(d),
   },
 );
 const info = new InfoBar();
@@ -147,6 +150,53 @@ app.append(
   h('div', { class: 'bottom' }, [sheet.root, info.root]),
   stats.root,
 );
+
+// ------------------------------------------------------------------ Sentinel-2 del giorno
+/** Data scelta (null finché il catalogo non risponde: il layer resta nascosto). */
+let s2Date: S2Date | null = null;
+let s2Dates: S2Date[] = [];
+let s2QueryAt: [number, number] | null = null;
+
+function applyImageryVisibility(): void {
+  const set = currentSet();
+  for (const s of IMAGERY) {
+    const on = set.layers.includes(s.id) && (s.id !== S2_RECENT_ID || s2Date !== null);
+    if (map.getLayer(imageryLayerId(s.id))) map.setLayoutProperty(imageryLayerId(s.id), 'visibility', on ? 'visible' : 'none');
+  }
+}
+
+function applyS2Date(d: S2Date): void {
+  s2Date = d;
+  setS2Date(d.date, d.cloud);
+  (map.getSource(S2_RECENT_ID) as maplibregl.RasterTileSource | undefined)?.setTiles(S2_RECENT.tiles);
+  applyImageryVisibility();
+  sheet.setS2Dates(s2Dates, d.date);
+  scheduleInfo();
+}
+
+/**
+ * Passaggi del satellite sul centro della vista (catalogo STAC pubblico). Si ripete solo
+ * se il centro si sposta di oltre 25 km: la nuvolosità è per scena da 110 km.
+ */
+async function refreshS2Dates(force = false): Promise<void> {
+  if (!WORKER_URL) return;
+  const c = map.getCenter();
+  if (!force && s2QueryAt && Math.hypot((c.lng - s2QueryAt[0]) * 76, (c.lat - s2QueryAt[1]) * 111) < 25) return;
+  if (force && s2QueryAt && s2Dates.length) return;
+  s2QueryAt = [c.lng, c.lat];
+  if (!s2Dates.length) sheet.setS2Dates('loading');
+  try {
+    s2Dates = await searchS2Dates(c.lng, c.lat);
+  } catch (e) {
+    console.warn('[s2]', e);
+    sheet.setS2Dates('error');
+    return;
+  }
+  const keep = s2Date && s2Dates.find((d) => d.date === s2Date!.date);
+  const next = keep ?? pickDefaultDate(s2Dates);
+  if (next) applyS2Date(next);
+  else sheet.setS2Dates(s2Dates);
+}
 
 function placeLocality(p: Place): { name: string; meta: string } {
   return { name: p.name, meta: p.summitM ? `${p.group}, cima ${p.summitM.toLocaleString('it-IT')} m` : p.group };
@@ -162,7 +212,6 @@ function flyToPlace(p: Place | SearchResult): void {
   const view = 'bearing' in p ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
   map.flyTo({ center: p.center, zoom: p.zoom, ...view, duration: 2600, essential: true });
 }
-
 
 /** Località e cime con nome dalle tessere vettoriali già caricate (nessuna richiesta in più). */
 function namedPointsInView(): NamedPoint[] {
@@ -283,6 +332,12 @@ if (attrib) {
   sync();
 }
 map.on('moveend', scheduleInfo);
+map.on('moveend', () => {
+  if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates();
+});
+// Prima del primo passaggio noto il layer resta nascosto (niente tessere di una data a caso).
+map.once('style.load', applyImageryVisibility);
+if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates(true);
 map.on('idle', scheduleInfo);
 map.once('idle', () => {
   firstIdleMs = performance.now() - t0;

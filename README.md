@@ -33,6 +33,15 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
    - `CLOUDFLARE_API_TOKEN`: dashboard Cloudflare → My Profile → API Tokens → Create Token → modello *Edit Cloudflare Workers*, limitato al proprio account;
    - `CLOUDFLARE_ACCOUNT_ID`: ID dell'account (dashboard → Workers & Pages, colonna destra).
    Avvio manuale: Actions → *Deploy Cloudflare Worker (proxy PAT)* → Run workflow.
+   **Sentinel-2 del giorno** (percorso `/s2/` del Worker, `worker/s2.ts`): serve un client OAuth del Copernicus Data Space Ecosystem, *non* di tipo SPA (https://shapps.dataspace.copernicus.eu/dashboard/#/account/settings → OAuth clients), salvato solo come secret del Worker:
+   ```bash
+   cd worker && npx wrangler secret put CDSE_CLIENT_ID && npx wrangler secret put CDSE_CLIENT_SECRET
+   ```
+   Senza secret il percorso risponde 503 e l'app mostra il mosaico 2024. Prova in locale senza file di credenziali: in `worker/` `npx wrangler dev --remote` (codice locale, secret del Worker distribuito), poi
+   ```bash
+   WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker npm run dev
+   ```
+   Il server di sviluppo inoltra `/cf-worker/...` al Worker: il browser non deve raggiungere la porta 8787 (utile con inoltro di porta). Per usare il Worker distribuito: `WORKER_DEV_TARGET=https://alpine-earth-pat-proxy.alpine-earth.workers.dev`.
 2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
@@ -83,7 +92,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno, terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni, con la nuvolosità della scena), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
@@ -94,7 +103,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
-- `worker/`: Cloudflare Worker proxy CORS per il WMS PAT (`wrangler.toml`, `patProxy.ts`).
+- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`) e tessere Sentinel-2 datate dal CDSE (`s2.ts`). `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
 - `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
@@ -105,7 +114,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 ## Limiti noti
 - Dati locali solo per l'area di prova Trentino 2 × 2 km al Sass Pordoi; il resto in streaming da servizi pubblici.
 - Ortofoto Trentino ferma al 2015; Veneto senza ortofoto (resta Sentinel-2 10 m).
-- Nessuna immagine invernale/stagionale datata ancora.
+- Immagini stagionali datate solo da Sentinel-2 (10 m): nessuna ortofoto invernale ad alta risoluzione. La nuvolosità indicata è della scena intera, non della vista. Quota CDSE gratuita: circa 200 viste nuove al mese.
 - Ortofoto TN alle basse risoluzioni: nevai/ghiacciai estesi che toccano il bordo della tessera possono mostrare il layer sottostante (effetto del filtro "nessun dato").
 - Pareti verticali con texture stirata (ortofoto 2D su DEM).
 - DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
