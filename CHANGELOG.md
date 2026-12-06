@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+### Cambiato
+- Rotazione col mouse come in Google Earth: tasto destro (o Ctrl + trascina) gira e inclina attorno al punto del terreno sotto il cursore (`dragRotate` di MapLibre con `around: 'pointer'`). Il verso non dipende più da dove si clicca. Misurato in Chromium: il punto cliccato resta entro 0,1 px durante rotazioni e inclinazioni, contro 190 px con la rotazione attorno al centro. Al limite di inclinazione (85°) il punto può spostarsi. Se il trascinamento parte dal cielo si ruota attorno al centro.
+
 ### Aggiunto
 - Terreno "Con edifici e alberi" nel pannello Livelli: DSM Alto Adige 0,5 m dove c'è, poi 2,5 m (WCS provinciale, CC0), e fuori provincia lo stesso terreno di Alta definizione. Misurato: a Ortisei il 53% della tessera centrale sta oltre 2 m sopra il terreno nudo, con il campanile a +42 m. Pareti stirate e boschi in rilievo sono limiti noti.
 - DSM Trentino 0,5 m (LiDAR PAT DSM First, CC BY 4.0) nell'area di prova di Canazei: 16 fogli scaricati con autorizzazione, tessere locali da `npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05`, prima scelta della modalità "Con edifici e alberi". La pipeline riconosce il DSM dal nome della cartella dei fogli.

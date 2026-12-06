@@ -76,6 +76,10 @@ const map = new maplibregl.Map({
   attributionControl: { compact: false },
 });
 if (!hasHash) map.jumpTo({ center: START_PLACE.center, zoom: START_PLACE.zoom, pitch: START_PLACE.pitch, bearing: START_PLACE.bearing });
+// Rotazione col mouse (tasto destro o Ctrl + sinistro) attorno al punto del terreno sotto il cursore,
+// come in Google Earth: il punto resta fermo sullo schermo e il verso di rotazione non dipende da
+// dove si clicca (con 'center' MapLibre gira attorno al centro e inverte il verso sopra/sotto di esso).
+map.dragRotate.enable({ around: 'pointer' });
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), 'bottom-right');
 
 const t0 = performance.now();

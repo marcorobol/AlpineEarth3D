@@ -78,7 +78,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 
 ## Uso
 
-- Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare, rotellina per lo zoom.
+- Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare attorno al punto cliccato, che resta fermo sullo schermo, rotellina per lo zoom.
 - Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
