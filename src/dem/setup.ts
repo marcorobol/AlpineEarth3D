@@ -1,7 +1,7 @@
 import { HD_DEM, MAPTERHORN } from '../config/sources';
 import { Semaphore } from '../lib/async';
 import { HdDem } from './hdDem';
-import { wcsLayer, xyzTerrariumLayer } from './layers';
+import { wcsLayer, xyzTerrariumLayer, type DemLayer } from './layers';
 
 /** Metadati delle tessere locali Trentino 0,5 m (scripts/build-tn-tiles.ts). */
 export interface LocalDemMeta {
@@ -15,9 +15,40 @@ export interface LocalDemMeta {
 
 export interface HdDemSetup {
   hd: HdDem;
+  /** Superficie (edifici, alberi): DSM Trentino locale → DSM Alto Adige 0,5 → 2,5 m, poi gli strati di `hd`. */
+  dsm: HdDem;
   tnMeta: LocalDemMeta | null;
-  /** Attribuzioni degli strati facoltativi effettivamente attivi. */
+  /** Attribuzioni degli strati locali facoltativi effettivamente attivi, per modalità. */
   extraAttribution: string[];
+  dsmExtraAttribution: string[];
+}
+
+type LocalSource = { id: string; label: string; metadataUrl: string; tiles: string };
+
+/** Metadati delle tessere locali, o null se assenti (o disattivate per il sito statico). */
+async function localMeta(src: LocalSource): Promise<LocalDemMeta | null> {
+  if (import.meta.env.VITE_LOCAL_DEM === 'off') return null;
+  const meta = await fetch(src.metadataUrl)
+    .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? (r.json() as Promise<LocalDemMeta>) : null))
+    .catch(() => null);
+  if (!meta) console.info(`[dem] tessere ${src.label} assenti: vedi README (npm run tiles:tn)`);
+  return meta;
+}
+
+function localLayer(src: LocalSource, meta: LocalDemMeta, onError: (id: string, e: unknown) => void): DemLayer {
+  const index = new Set(Object.entries(meta.index).flatMap(([z, keys]) => keys.map((k) => `${z}/${k}`)));
+  return xyzTerrariumLayer({
+    id: src.id,
+    label: src.label,
+    url: src.tiles,
+    tileSize: meta.tileSize,
+    maxzoom: meta.maxzoom,
+    minZoom: meta.minzoom,
+    resolutionM: meta.resolutionM,
+    bounds: meta.bounds,
+    hasTile: (z, x, y) => index.has(`${z}/${x}/${y}`),
+    onError,
+  });
 }
 
 /**
@@ -26,32 +57,11 @@ export interface HdDemSetup {
  * `onError(label, id, err)` riceve gli errori di rete/decodifica per strato.
  */
 export async function createHdDem(onError: (label: string, id: string, err: unknown) => void): Promise<HdDemSetup> {
-  const tnMeta: LocalDemMeta | null = import.meta.env.VITE_LOCAL_DEM === 'off'
-    ? null
-    : await fetch(HD_DEM.tn05.metadataUrl)
-    .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? (r.json() as Promise<LocalDemMeta>) : null))
-    .catch(() => null);
-  if (!tnMeta) console.info('[dem] tessere Trentino 0,5 m assenti: vedi README (npm run tiles:tn)');
-  const tnIndex = new Set(Object.entries(tnMeta?.index ?? {}).flatMap(([z, keys]) => keys.map((k) => `${z}/${k}`)));
+  const [tnMeta, tnDsmMeta] = await Promise.all([localMeta(HD_DEM.tn05), localMeta(HD_DEM.tnDsm05)]);
   const err = (label: string) => (id: string, e: unknown) => onError(label, id, e);
   const wcsLimit = new Semaphore(6);
-  const hd = new HdDem([
-    ...(tnMeta
-      ? [
-          xyzTerrariumLayer({
-            id: HD_DEM.tn05.id,
-            label: HD_DEM.tn05.label,
-            url: HD_DEM.tn05.tiles,
-            tileSize: tnMeta.tileSize,
-            maxzoom: tnMeta.maxzoom,
-            minZoom: tnMeta.minzoom,
-            resolutionM: tnMeta.resolutionM,
-            bounds: tnMeta.bounds,
-            hasTile: (z, x, y) => tnIndex.has(`${z}/${x}/${y}`),
-            onError: err(HD_DEM.tn05.label),
-          }),
-        ]
-      : []),
+  const dtmLayers: DemLayer[] = [
+    ...(tnMeta ? [localLayer(HD_DEM.tn05, tnMeta, err(HD_DEM.tn05.label))] : []),
     wcsLayer({ ...HD_DEM.bz05, semaphore: wcsLimit, onError: err(HD_DEM.bz05.label) }),
     wcsLayer({ ...HD_DEM.bz25, semaphore: wcsLimit, onError: err(HD_DEM.bz25.label) }),
     xyzTerrariumLayer({
@@ -64,6 +74,21 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
       parentFallback: 6,
       onError: err('Mapterhorn'),
     }),
+  ];
+  const hd = new HdDem(dtmLayers);
+  // Il DSM c'è in Alto Adige e nelle aree locali del Trentino: altrove si ricade sul terreno nudo.
+  const dsm = new HdDem([
+    ...(tnDsmMeta ? [localLayer(HD_DEM.tnDsm05, tnDsmMeta, err(HD_DEM.tnDsm05.label))] : []),
+    wcsLayer({ ...HD_DEM.bzDsm05, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm05.label) }),
+    wcsLayer({ ...HD_DEM.bzDsm25, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm25.label) }),
+    ...dtmLayers,
   ]);
-  return { hd, tnMeta, extraAttribution: tnMeta ? [HD_DEM.tn05.attribution] : [] };
+  const extraAttribution = tnMeta ? [HD_DEM.tn05.attribution] : [];
+  return {
+    hd,
+    dsm,
+    tnMeta,
+    extraAttribution,
+    dsmExtraAttribution: [...(tnDsmMeta ? [HD_DEM.tnDsm05.attribution] : []), ...extraAttribution],
+  };
 }

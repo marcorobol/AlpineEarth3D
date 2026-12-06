@@ -3,7 +3,7 @@ import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, SEASONS, imageryById } from 
 import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
 
 const set = IMAGERY_SETS.find((s) => s.id === 'recenti')!;
-const style = (terrain: 'hd' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
+const style = (terrain: 'hd' | 'dsm' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
 
 describe('buildStyle', () => {
   it('draws the terrain at true scale (no vertical exaggeration)', () => {
@@ -15,6 +15,14 @@ describe('buildStyle', () => {
     expect(style('hd').sources['dem-terrain']).toMatchObject({
       type: 'raster-dem', tiles: ['hddem://{z}/{x}/{y}'], tileSize: 256, maxzoom: HD_DEM.maxzoom, encoding: 'terrarium',
     });
+  });
+
+  it('DSM terrain uses its own protocol and credits the Bolzano DSM; HD does not', () => {
+    const dem = style('dsm').sources['dem-terrain'] as { tiles: string[]; attribution: string };
+    expect(dem.tiles).toEqual(['hddsm://{z}/{x}/{y}']);
+    expect(dem.attribution).toContain('DSM 0,5 m');
+    expect((style('hd').sources['dem-terrain'] as { attribution: string }).attribution).not.toContain('DSM');
+    expect(style('dsm').terrain?.exaggeration).toBe(1);
   });
 
   it('Mapterhorn terrain keeps the measured maxzoom 15 and 512 px tiles', () => {

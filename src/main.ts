@@ -10,7 +10,7 @@ import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryL
 import { registerPatProtocol } from './map/patProtocol';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
-import { registerHdProtocol } from './dem/hdProtocol';
+import { DSM_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
 import { ControlRail } from './ui/controlRail';
 import { LayersSheet } from './ui/layersSheet';
@@ -51,18 +51,22 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
-const { hd, extraAttribution: extraDemAttribution } = await createHdDem((label, id, err) => {
+const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
   if (id === MAPTERHORN.id) notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.');
   else notices.report(label, 'Al suo posto si usa la fonte successiva (Mapterhorn).');
 });
-registerHdProtocol(hd);
+registerHdProtocol(dtm);
+registerHdProtocol(dsm, DSM_PROTOCOL);
+/** DEM HD della modalità attiva (statistiche e fonte al centro). */
+const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
+const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
 const map = new maplibregl.Map({
   container: 'map',
-  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution }),
+  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution: demExtra(state.terrain) }),
   center: START_PLACE.center,
   zoom: START_PLACE.zoom,
   pitch: START_PLACE.pitch,
@@ -104,7 +108,7 @@ const sheet = new LayersSheet(
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution }));
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution: demExtra(mode) }));
     },
     onHillshade: (on) => {
       state.hillshade = on;
@@ -182,14 +186,14 @@ async function updateInfo(): Promise<void> {
   const mapterhornDetail = (inBz: boolean | null): string =>
     inBz === null ? 'passo 2,5 m in Alto Adige, 5 m in Trentino' : inBz ? 'passo 2,5 m (fonte: DTM Alto Adige)' : 'passo 5 m in Trentino, 10–30 m in Veneto';
   let terrain: { label: string; detail: string } | null = null;
-  if (state.terrain === 'hd') {
-    const at = hd.layerAt(c.lng, c.lat, HD_DEM.maxzoom);
+  if (state.terrain === 'hd' || state.terrain === 'dsm') {
+    const at = activeHd().layerAt(c.lng, c.lat, HD_DEM.maxzoom);
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
         ? { label: 'Mapterhorn', detail: mapterhornDetail(false) }
-        : at.layer.id === HD_DEM.tn05.id
-          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014, tessere locali` }
-          : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale` };
+        : at.layer.id === HD_DEM.tn05.id || at.layer.id === HD_DEM.tnDsm05.id
+          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014, tessere locali${at.layer.id === HD_DEM.tnDsm05.id ? ', con edifici e alberi' : ''}` }
+          : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
     terrain = { label: 'Mapterhorn', detail: mapterhornDetail(null) };
   }
@@ -215,8 +219,8 @@ function updateStats(): void {
     ['Frame al secondo', `${fps}${fps === 0 ? ' (vista ferma)' : ''}`],
     ['Primo caricamento', firstIdleMs === null ? 'in corso' : `${(firstIdleMs / 1000).toFixed(1)} s`],
     ['Zoom', map.getZoom().toFixed(2)],
-    ['Tessere DEM HD create', `${hd.builtTiles()}`],
-    ['Tempo medio per tessera HD', `${hd.averageBuildMs().toFixed(0)} ms`],
+    ['Tessere DEM HD create', `${activeHd().builtTiles()}`],
+    ['Tempo medio per tessera HD', `${activeHd().averageBuildMs().toFixed(0)} ms`],
   ]);
 }
 
@@ -247,4 +251,4 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Solo in sviluppo: espone mappa e DEM per lo script di verifica (scripts/smoke.mjs).
-if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: hd, __state: state });
+if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: dtm, __dsm: dsm, __state: state });

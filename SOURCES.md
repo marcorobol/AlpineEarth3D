@@ -75,6 +75,27 @@ Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Ar
 
 Lettura: nei fondovalle altoatesini il DTM 0,5 m porta circa 7 volte più dettaglio; il DTM 2,5 m coincide con quello già usato da Mapterhorn (differenze di pochi cm in valle), quindi in montagna il guadagno è piccolo. Scostamento medio 0,5 m − 2,5 m: +0,33 m (epoche di rilievo diverse, IPOTESI).
 
+## DSM Alto Adige — superficie con edifici e alberi (verificato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Coperture | FATTO (GetCapabilities del WCS `geoservices9.civis.bz.it`): `p_bz-Elevation__DigitalElevationModel-0.5m` e `…-2.5m`, titolo "Modello Digitale della Superficie (DSM)" in m s.l.m. DescribeCoverage 0,5 m: EPSG:25832, NoData −9999. |
+| Licenza | FATTO (API del portale data.civis.bz.it): dataset `modello-digitale-della-superficie-dsm-05m` e `…-25m`, CC0. |
+| Copertura 0,5 m | IPOTESI: come il DTM 0,5 m, solo fondovalle e centri abitati; dove manca si usa il DSM 2,5 m. Fuori dall'Alto Adige non c'è DSM e si ricade sul terreno nudo. |
+| DSM − DTM (misurato in Chromium dall'app, tessera z17 al centro, 129 × 129 campioni) | Selva di Val Gardena: mediana +0,5 m, 90° percentile +10,5 m, massimo +22,3 m; 37% dei campioni oltre +2 m. Ortisei: mediana +2,7 m, 90° percentile +15,5 m, massimo +42,0 m (campanile); 53% oltre +2 m. Tessera di 129² campioni in 0,2–0,4 s. |
+| Resa | FATTO (screenshot a zoom 16,8): edifici, campanili e boschi in rilievo. Limiti: le pareti sono stirate (ortofoto 2D), gli edifici hanno spigoli arrotondati e l'ortofoto non è "true ortho", quindi alcuni tetti non coincidono con il loro volume. Quote e pendenze includono gli alberi. |
+
+## DSM Trentino — LiDAR PAT 2014/2018 (verificato 2026-12-06; area di prova Canazei scaricata)
+
+| Voce | Esito |
+|---|---|
+| Distribuzione | FATTO: stessi fogli ASCII 500 × 500 m del DTM, in due varianti: `stemdata/2014_lidar_dsmfirst_asc/5hEEEENNNNN_DSMFirst.asc` (primo ritorno: chiome e tetti) e `stemdata/2014_lidar_dsmlast_asc/5hEEEENNNNN_DSMLast.asc` (ultimo ritorno: edifici, vegetazione in parte attraversata). Foglio 5h714551520: HTTP 200, 8.001.106 byte per entrambe le varianti, uguale al DTM. Il percorso `2014_lidar_dsm_asc` dà 404. |
+| Servizi | FATTO: nessun WCS/WMTS per il DSM; esistono solo ombreggiature pronte (`2014_lidar_dsmfirst_hs135_tif`, `…dsmlast_hs135_tif`). Come per il DTM serve la conversione in tessere locali. |
+| Licenza | FATTO: record RNDT `p_TN:9bb00ab2-8c9e-4afd-aac4-8b6caef3edc9` "LiDAR DSM First – Modello Digitale della Superficie First Pulse – PAT 2014 / 2018", CC BY 4.0, passo 0,5 m, primo ritorno, rilievo 2013–2015 aggiornato con voli 2018. https://geodati.gov.it/geoportal-catalog/rest/metadata/item/p_TN:9bb00ab2-8c9e-4afd-aac4-8b6caef3edc9/html |
+| Area di prova | FATTO: scaricati con autorizzazione 16 fogli DSM First attorno a Canazei (E 711500–713500, N 5149500–5151500; 123 MB, fuori da Git) in `data/raw/tn-lidar-2014-dsmfirst-05/`. Mosaico 4000 × 4000 a 0,5 m, valido 100%, quote 1417,6–2104,3 m. Tessere `data/tiles/tn-dsm-05/` z12–z18 (585 tessere, 56 MB) in 6,3 s. |
+| DSM − terreno HD (misurato in Chromium dall'app, tessera z17 al centro di Canazei) | Mediana +0,4 m, 90° percentile +12,7 m, massimo +25,8 m; 37% dei campioni oltre +2 m. Qui il terreno HD è Mapterhorn 5 m (il DTM 0,5 m locale copre solo il Pordoi), quindi lo scarto include anche la differenza di risoluzione. |
+| Limiti | Al bordo dell'area di prova il DSM 0,5 m passa al terreno nudo Mapterhorn 5 m: si vede un gradino dove il bordo taglia edifici o bosco. DSM Last non scaricato. |
+
 ## DTM Trentino — LiDAR PAT 2014/2018 (verificato 2026-12-06; area di prova scaricata)
 
 | Voce | Esito |

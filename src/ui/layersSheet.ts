@@ -62,6 +62,7 @@ export class LayersSheet {
       h('h2', {}, ['Terreno']),
       h('div', { class: 'opts' }, [
         terrainOpt('hd', 'Alta definizione', 'DTM provinciali: 0,5 m nei fondovalle altoatesini e al Sass Pordoi (LiDAR Trentino, area di prova), 2,5 m sul resto dell’Alto Adige, Mapterhorn altrove.'),
+        terrainOpt('dsm', 'Con edifici e alberi', 'DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5 m a Canazei (area di prova): tetti e chiome in rilievo. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
         terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico pubblico: 2,5 m in Alto Adige, 5 m in Trentino, tessere fino a z15.'),
       ]),
       switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),

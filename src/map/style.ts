@@ -1,12 +1,13 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
 import { HD_DEM, IMAGERY, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
-import { HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
+import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
 export const HILLSHADE_LAYER_ID = 'hillshade';
 
-export type TerrainMode = 'hd' | 'mapterhorn';
+/** hd = terreno nudo (DTM); dsm = superficie con edifici e alberi (solo Alto Adige). */
+export type TerrainMode = 'hd' | 'dsm' | 'mapterhorn';
 
 export const imageryLayerId = (id: string): string => `img-${id}`;
 
@@ -19,14 +20,14 @@ export interface StyleOptions {
 }
 
 export function demSource(mode: TerrainMode, extra: string[] = []): SourceSpecification {
-  if (mode === 'hd') {
+  if (mode === 'hd' || mode === 'dsm') {
     return {
       type: 'raster-dem',
-      tiles: [`${HD_PROTOCOL}://{z}/{x}/{y}`],
+      tiles: [`${mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL}://{z}/{x}/{y}`],
       tileSize: HD_TILE_SIZE,
       maxzoom: HD_DEM.maxzoom,
       encoding: 'terrarium',
-      attribution: [...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
+      attribution: [...(mode === 'dsm' ? [HD_DEM.dsmAttribution] : []), ...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
     };
   }
   return {

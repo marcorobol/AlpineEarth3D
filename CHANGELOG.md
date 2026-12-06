@@ -2,6 +2,10 @@
 
 ## Non rilasciato
 
+### Aggiunto
+- Terreno "Con edifici e alberi" nel pannello Livelli: DSM Alto Adige 0,5 m dove c'è, poi 2,5 m (WCS provinciale, CC0), e fuori provincia lo stesso terreno di Alta definizione. Misurato: a Ortisei il 53% della tessera centrale sta oltre 2 m sopra il terreno nudo, con il campanile a +42 m. Pareti stirate e boschi in rilievo sono limiti noti.
+- DSM Trentino 0,5 m (LiDAR PAT DSM First, CC BY 4.0) nell'area di prova di Canazei: 16 fogli scaricati con autorizzazione, tessere locali da `npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05`, prima scelta della modalità "Con edifici e alberi". La pipeline riconosce il DSM dal nome della cartella dei fogli.
+
 ### Corretto
 - Lago di Garda (e altre aree dove Mapterhorn si ferma prima di z15): zoomando, il terreno vicino alla camera scendeva a 0 m con uno scalino verticale. Il DEM HD ora usa la tessera Mapterhorn genitore quando quella richiesta risponde 404 (verificato a Riva: quota a terra 65 m invece di 0 m).
 

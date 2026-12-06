@@ -1,10 +1,11 @@
 /**
- * DTM LiDAR PAT 0,5 m (fogli ESRI ASCII, EPSG:25832) → tessere Terrarium PNG 256 px in Web Mercator.
+ * LiDAR PAT 0,5 m (fogli ESRI ASCII, EPSG:25832) → tessere Terrarium PNG 256 px in Web Mercator.
  * Uso: npm run tiles:tn -- [cartella fogli] [cartella uscita]
+ * Prodotto: DTM (predefinito) o DSM First se la cartella dei fogli contiene "dsmfirst".
  * Le tessere restano fuori da Git (data/ è in .gitignore).
  */
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { parseEsriAscii, mosaic, downsampleQuad } from '../src/dem/ascii';
 import { sampleBilinear } from '../src/dem/grid';
 import { tileBounds3857, m3857ToLngLat, HALF } from '../src/lib/mercator';
@@ -18,6 +19,10 @@ const OUT = process.argv[3] ?? 'data/tiles/tn-dtm-05';
 const N = 256;
 const MAXZ = 18; // ~0,41 m/px a 46,5° N: il primo livello più fine del passo 0,5 m
 const MINZ = 12;
+const DSM = /dsmfirst/i.test(SRC);
+const PRODUCT = DSM
+  ? { label: 'Trentino LiDAR DSM First 0,5 m', source: 'Provincia Autonoma di Trento - Servizio Geologico, LiDAR 2014 DSM First 0,5 m (voli 2013–2015, 2018)' }
+  : { label: 'Trentino LiDAR DTM 0,5 m', source: 'Provincia Autonoma di Trento - Servizio Geologico, LiDAR 2014 DTM 0,5 m (voli 2013–2015, 2018)' };
 
 const t0 = Date.now();
 const files = readdirSync(SRC).filter((f) => f.toLowerCase().endsWith('.asc')).sort();
@@ -98,8 +103,8 @@ for (let z = MAXZ - 1; z >= MINZ; z--) {
 const [w, s] = m3857ToLngLat(minX, minY);
 const [e, n] = m3857ToLngLat(maxX, maxY);
 const meta = {
-  id: 'tn-dtm-05',
-  label: 'Trentino LiDAR DTM 0,5 m',
+  id: basename(OUT),
+  label: PRODUCT.label,
   resolutionM: g.resX,
   bounds: [w, s, e, n].map((v) => +v.toFixed(6)),
   utmExtent: { minE: E0, maxE: E1, minN: N0, maxN: N1 },
@@ -111,7 +116,7 @@ const meta = {
   sheets: files,
   validPercent: +((100 * valid) / g.data.length).toFixed(2),
   elevationRangeM: [+lo.toFixed(2), +hi.toFixed(2)],
-  source: 'Provincia Autonoma di Trento - Servizio Geologico, LiDAR 2014 DTM 0,5 m (voli 2013–2015, 2018)',
+  source: PRODUCT.source,
   license: 'CC BY 4.0',
   crsAssumed: 'EPSG:25832 (ETRF2000), quote ortometriche ITALGEO 2005',
   generated: new Date().toISOString(),

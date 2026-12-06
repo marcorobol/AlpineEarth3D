@@ -91,6 +91,16 @@ export const HD_DEM = {
       '<a href="https://siat.provincia.tn.it/stem/" target="_blank" rel="noopener">' +
       'Provincia Autonoma di Trento – Servizio Geologico, LiDAR DTM 0,5 m</a> (CC BY 4.0)',
   },
+  /** DSM First LiDAR PAT 0,5 m, tessere locali come tn05 (area di prova Canazei). */
+  tnDsm05: {
+    id: 'tn-dsm-05',
+    label: 'DSM Trentino LiDAR 0,5 m',
+    metadataUrl: '/local-dem/tn-dsm-05/metadata.json',
+    tiles: '/local-dem/tn-dsm-05/{z}/{x}/{y}.png',
+    attribution:
+      '<a href="https://siat.provincia.tn.it/stem/" target="_blank" rel="noopener">' +
+      'Provincia Autonoma di Trento – Servizio Geologico, LiDAR DSM First 0,5 m</a> (CC BY 4.0)',
+  },
   bz05: {
     id: 'bz-dtm-05',
     label: 'DTM Alto Adige 0,5 m',
@@ -111,6 +121,31 @@ export const HD_DEM = {
     bounds: BZ_BOUNDS,
     note: 'Intera provincia.',
   },
+  /**
+   * DSM (superficie: edifici, alberi, ponti) dello stesso WCS. Verificato 2026-12-06:
+   * coperture "Modello Digitale della Superficie", EPSG:25832, NoData −9999, CC0.
+   */
+  bzDsm05: {
+    id: 'bz-dsm-05',
+    label: 'DSM Alto Adige 0,5 m',
+    endpoint: BZ_WCS,
+    coverageId: 'p_bz-Elevation__DigitalElevationModel-0.5m',
+    resolutionM: 0.5,
+    minZoom: 16,
+    bounds: BZ_BOUNDS,
+  },
+  bzDsm25: {
+    id: 'bz-dsm-25',
+    label: 'DSM Alto Adige 2,5 m',
+    endpoint: BZ_WCS,
+    coverageId: 'p_bz-Elevation__DigitalElevationModel-2.5m',
+    resolutionM: 2.5,
+    minZoom: 12,
+    bounds: BZ_BOUNDS,
+  },
+  dsmAttribution:
+    '<a href="https://data.civis.bz.it/dataset/modello-digitale-della-superficie-dsm-05m" target="_blank" rel="noopener">' +
+    'Provincia autonoma di Bolzano – DSM 0,5 m / 2,5 m</a> (CC0)',
   attribution:
     '<a href="https://data.civis.bz.it/dataset/modello-digitale-del-terreno-dtm-05m" target="_blank" rel="noopener">' +
     'Provincia autonoma di Bolzano – DTM 0,5 m / 2,5 m</a> (CC0)',

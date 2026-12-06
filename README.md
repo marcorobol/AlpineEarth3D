@@ -42,7 +42,13 @@ Il LiDAR PAT è distribuito in fogli ASCII da 500 m, non come servizio: va conve
 npm run tiles:tn
 ```
 
-Genera `data/tiles/tn-dtm-05/` (fuori da Git), servita da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
+Genera `data/tiles/tn-dtm-05/` (fuori da Git). Per il DSM (edifici e alberi, area di prova Canazei), con i fogli DSM First in `data/raw/tn-lidar-2014-dsmfirst-05/`:
+
+```bash
+npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05
+```
+
+Le tessere sono servite da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
 ### Prototipo CesiumJS
 
@@ -72,7 +78,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno, terreno Alta definizione o Mapterhorn, ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno, terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
@@ -80,7 +86,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 ## Struttura
 
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
-- `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocollo `hddem://` per MapLibre).
+- `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
 - `worker/`: Cloudflare Worker proxy CORS per il WMS PAT (`wrangler.toml`, `patProxy.ts`).
