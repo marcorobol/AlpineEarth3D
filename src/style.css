@@ -100,6 +100,11 @@ output,
   position: relative;
 }
 
+/* `hidden` deve vincere sui display dei singoli elementi (titolo ⇄ campo di ricerca). */
+.place [hidden] {
+  display: none !important;
+}
+
 /* Il titolo sta direttamente sulla mappa: niente pannello, solo tipografia leggibile. */
 .place-button {
   display: inline-flex;
@@ -131,9 +136,6 @@ output,
   transition: transform 160ms ease;
 }
 
-.place-button[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
 
 .place-meta {
   display: block;
@@ -142,6 +144,65 @@ output,
   font-size: 15px;
   font-weight: 480;
   text-shadow: 0 1px 2px rgba(29, 42, 54, 0.6);
+}
+
+/* In ricerca il titolo diventa il campo: stessa voce tipografica, una riga chiara sotto. */
+.place-input {
+  display: block;
+  width: min(520px, calc(100vw - 110px));
+  border: 0;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.8);
+  background: none;
+  padding: 0 0 4px;
+  color: #fff;
+  font: inherit;
+  font-size: clamp(26px, 3.4vw, 42px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  font-stretch: 92%;
+  text-shadow: 0 1px 2px rgba(29, 42, 54, 0.55), 0 4px 18px rgba(29, 42, 54, 0.45);
+  outline: none;
+  caret-color: var(--enrosadira);
+}
+
+.place-input::placeholder {
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.place-input:focus-visible {
+  border-bottom-color: var(--enrosadira);
+}
+
+.place-input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.place-button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+
+.place-status:empty {
+  display: none;
+}
+
+.place-status {
+  margin: 8px 0 0;
+  color: #fff;
+  font-size: 13.5px;
+  text-shadow: 0 1px 2px rgba(29, 42, 54, 0.7);
+}
+
+.place-list {
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  min-width: min(360px, calc(100vw - 40px));
+}
+
+.place-list li[aria-selected='true'] button {
+  background: rgba(29, 42, 54, 0.09);
+  box-shadow: inset 3px 0 0 var(--enrosadira);
 }
 
 .place-list {

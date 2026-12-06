@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest';
+import { pickLocality, type NamedPoint } from '../src/map/locality';
+import { toResult } from '../src/search/photon';
+
+const canazei: NamedPoint = { name: 'Canazei', kind: 'village', lng: 11.77, lat: 46.4766 };
+const alba: NamedPoint = { name: 'Alba', kind: 'hamlet', lng: 11.787, lat: 46.4705 };
+const pizBoe: NamedPoint = { name: 'Piz Boè', kind: 'peak', lng: 11.8283, lat: 46.5089, ele: 3152 };
+const pordoi: NamedPoint = { name: 'Passo Pordoi', kind: 'saddle', lng: 11.8126, lat: 46.4877, ele: 2239 };
+
+describe('pickLocality', () => {
+  it('names the village when the view centre is inside it', () => {
+    expect(pickLocality(11.7705, 46.477, [canazei, alba, pizBoe])).toEqual({ name: 'Canazei', meta: 'Paese' });
+  });
+
+  it('prefers the small hamlet you are in over the bigger village nearby', () => {
+    expect(pickLocality(11.7868, 46.4707, [canazei, alba])?.name).toBe('Alba');
+  });
+
+  it('names a summit with its height when centred on it', () => {
+    expect(pickLocality(11.8285, 46.5087, [pizBoe, pordoi])).toEqual({ name: 'Piz Boè', meta: 'Cima, 3152 m' });
+  });
+
+  it('outside every radius gives the nearest named place with its distance', () => {
+    const r = pickLocality(11.82, 46.495, [pizBoe, pordoi, canazei]);
+    expect(r?.name).toBe('Passo Pordoi');
+    expect(r?.meta).toMatch(/^a \d.*, passo, 2239 m$/);
+  });
+
+  it('returns null when nothing is within reach', () => {
+    expect(pickLocality(12.5, 47, [canazei])).toBeNull();
+  });
+});
+
+describe('Photon result', () => {
+  it('maps a peak to a readable line and a close zoom', () => {
+    const r = toResult({
+      geometry: { coordinates: [11.8283, 46.5089] },
+      properties: { name: 'Piz Boè', osm_key: 'natural', osm_value: 'peak', county: 'Provincia di Trento', country: 'Italia' },
+    });
+    expect(r).toEqual({ name: 'Piz Boè', detail: 'Cima, Provincia di Trento', center: [11.8283, 46.5089], zoom: 14 });
+  });
+
+  it('skips unnamed features', () => {
+    expect(toResult({ geometry: { coordinates: [0, 0] }, properties: {} })).toBeNull();
+  });
+});

@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+### Cambiato
+- Il titolo in alto mostra la località al centro della vista (paese, frazione, cima con quota, o il luogo più vicino con la distanza), ricavata dai nomi OpenFreeMap già caricati, senza richieste in più. Cliccandolo, o premendo "/", diventa un campo di ricerca: luoghi salvati più suggerimenti Photon (OSM) in tutto il mondo con priorità ai luoghi vicini alla vista (fuori regione restano solo Sentinel-2 e Mapterhorn), frecce e Invio per scegliere, Esc per chiudere. Verificato in Chromium: Canazei → "Canazei, Paese", Piz Boè → "Cima, 3152 m"; "rifugio boe" → Rifugio Boé e volo sul punto.
+
 ### Aggiunto
 - Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
 

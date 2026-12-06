@@ -85,6 +85,18 @@ export const LABELS = {
   glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
 } as const;
 
+/**
+ * Ricerca luoghi con suggerimenti mentre si scrive: Photon (komoot, dati OpenStreetMap).
+ * Verificato 2026-12-06: gratuito, senza chiave, "please be fair - extensive usage will be throttled",
+ * nessuna garanzia di disponibilità; lingue default/de/en/fr (niente `it`: si usa il nome locale).
+ * Nominatim è escluso: la sua policy vieta l'autocompletamento lato client.
+ */
+export const SEARCH = {
+  endpoint: 'https://photon.komoot.io/api/',
+  limit: 8,
+  attribution: '<a href="https://photon.komoot.io" target="_blank" rel="noopener">Ricerca: Photon</a>',
+} as const;
+
 /** Strati del DEM HD, in ordine di priorità. */
 export const HD_DEM = {
   /**

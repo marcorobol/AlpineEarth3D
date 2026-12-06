@@ -5,7 +5,7 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, START_PLACE, imageryById, type Place } from './config/sources';
+import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, SEARCH, START_PLACE, imageryById, type Place } from './config/sources';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
@@ -13,6 +13,8 @@ import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
+import { searchPlaces, type SearchResult } from './search/photon';
+import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
 import { LayersSheet } from './ui/layersSheet';
 import { InfoBar } from './ui/infoBar';
@@ -75,7 +77,7 @@ const map = new maplibregl.Map({
   bearing: START_PLACE.bearing,
   maxPitch: 85,
   hash: true,
-  attributionControl: { compact: false },
+  attributionControl: { compact: false, customAttribution: SEARCH.attribution },
 });
 if (!hasHash) map.jumpTo({ center: START_PLACE.center, zoom: START_PLACE.zoom, pitch: START_PLACE.pitch, bearing: START_PLACE.bearing });
 // Rotazione col mouse (tasto destro o Ctrl + sinistro) attorno al punto del terreno sotto il cursore,
@@ -87,8 +89,11 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), '
 const t0 = performance.now();
 let firstIdleMs: number | null = null;
 
-const title = new PlaceTitle((p) => flyToPlace(p));
-title.set(START_PLACE);
+const title = new PlaceTitle({
+  onPick: (p) => flyToPlace(p),
+  search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
+});
+title.set(placeLocality(START_PLACE));
 
 const rail = new ControlRail(
   {
@@ -143,21 +148,52 @@ app.append(
   stats.root,
 );
 
-function flyToPlace(p: Place): void {
-  map.flyTo({ center: p.center, zoom: p.zoom, pitch: p.pitch, bearing: p.bearing, duration: 2600, essential: true });
+function placeLocality(p: Place): { name: string; meta: string } {
+  return { name: p.name, meta: p.summitM ? `${p.group}, cima ${p.summitM.toLocaleString('it-IT')} m` : p.group };
 }
 
-// Titolo: luogo noto più vicino al centro (entro 6 km), altrimenti l'area generica.
-function nearestPlace(lng: number, lat: number): Place | null {
+/** Ultimo luogo scelto dalla ricerca: resta nel titolo finché la vista non se ne allontana. */
+let picked: { name: string; meta: string; lng: number; lat: number } | null = null;
+
+function flyToPlace(p: Place | SearchResult): void {
+  const meta = 'detail' in p ? p.detail : placeLocality(p).meta;
+  picked = { name: p.name, meta, lng: p.center[0], lat: p.center[1] };
+  // I luoghi salvati hanno una vista scelta; i risultati di ricerca tengono l'orientamento attuale.
+  const view = 'bearing' in p ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
+  map.flyTo({ center: p.center, zoom: p.zoom, ...view, duration: 2600, essential: true });
+}
+
+
+/** Località e cime con nome dalle tessere vettoriali già caricate (nessuna richiesta in più). */
+function namedPointsInView(): NamedPoint[] {
+  if (!map.getSource(LABELS_SOURCE_ID)) return [];
+  const out: NamedPoint[] = [];
+  for (const sourceLayer of ['place', 'mountain_peak']) {
+    for (const f of map.querySourceFeatures(LABELS_SOURCE_ID, { sourceLayer })) {
+      if (f.geometry.type !== 'Point') continue;
+      const pr = f.properties as Record<string, string | number | undefined>;
+      const name = (pr['name:it'] ?? pr.name) as string | undefined;
+      if (!name) continue;
+      const [lng, lat] = f.geometry.coordinates;
+      out.push({ name, kind: String(pr.class ?? ''), lng, lat, ele: typeof pr.ele === 'number' ? pr.ele : undefined });
+    }
+  }
+  return out;
+}
+
+// Titolo: località al centro della vista dai dati OSM; se mancano, il luogo salvato più vicino.
+function currentLocality(lng: number, lat: number): { name: string; meta: string } {
+  if (picked && distanceKm(lng, lat, picked.lng, picked.lat) < 0.5) return picked;
+  picked = null;
+  const fromTiles = pickLocality(lng, lat, namedPointsInView());
+  if (fromTiles) return fromTiles;
   let best: Place | null = null;
   let bestKm = 6;
   for (const p of PLACES) {
-    const dx = (p.center[0] - lng) * 111.32 * Math.cos((lat * Math.PI) / 180);
-    const dy = (p.center[1] - lat) * 110.57;
-    const km = Math.hypot(dx, dy);
+    const km = distanceKm(lng, lat, p.center[0], p.center[1]);
     if (km < bestKm) [best, bestKm] = [p, km];
   }
-  return best;
+  return best ? placeLocality(best) : { name: 'Dolomiti', meta: 'Trentino-Alto Adige' };
 }
 
 // ------------------------------------------------------------------ errori tessere
@@ -195,26 +231,26 @@ async function updateInfo(): Promise<void> {
     .sort((a, b) => drawRank(b) - drawRank(a));
   const image = await topCoveringSource(stackTopFirst, c.lng, c.lat);
 
-  // Mapterhorn usa sorgenti diverse per provincia: il passo dipende dal punto.
-  const mapterhornDetail = (inBz: boolean | null): string =>
-    inBz === null ? 'passo 2,5 m in Alto Adige, 5 m in Trentino' : inBz ? 'passo 2,5 m (fonte: DTM Alto Adige)' : 'passo 5 m in Trentino, 10–30 m in Veneto';
+  // Mapterhorn usa sorgenti diverse per area: il passo dipende dal punto. Il riquadro è largo (include
+  // parte del Veneto), quindi in regione si dichiarano entrambe le province; fuori non si inventa un valore.
+  const inRegion = c.lng >= 10.38 && c.lng <= 12.48 && c.lat >= 45.67 && c.lat <= 47.1;
+  const mapterhornDetail = (): string =>
+    inRegion ? 'passo 2,5 m in Alto Adige, 5 m in Trentino, più ampio fuori regione' : 'passo secondo la fonte dell’area (vedi attribuzioni)';
   let terrain: { label: string; detail: string } | null = null;
   if (state.terrain === 'hd' || state.terrain === 'dsm') {
     const at = activeHd().layerAt(c.lng, c.lat, HD_DEM.maxzoom);
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
-        ? { label: 'Mapterhorn', detail: mapterhornDetail(false) }
+        ? { label: 'Mapterhorn', detail: mapterhornDetail() }
         : at.layer.id === HD_DEM.tn05.id || at.layer.id === HD_DEM.tnDsm05.id
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014, tessere locali${at.layer.id === HD_DEM.tnDsm05.id ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
-    terrain = { label: 'Mapterhorn', detail: mapterhornDetail(null) };
+    terrain = { label: 'Mapterhorn', detail: mapterhornDetail() };
   }
   info.update({ image, terrain, lat: c.lat, lng: c.lng, groundM: ground, cameraM: camera });
 
-  const near = nearestPlace(c.lng, c.lat);
-  if (near) title.set(near);
-  else title.set({ ...START_PLACE, name: 'Dolomiti', group: 'Trentino-Alto Adige', summitM: undefined });
+  title.set(currentLocality(c.lng, c.lat));
 }
 
 // ------------------------------------------------------------------ misure

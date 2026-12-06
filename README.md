@@ -80,6 +80,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 
 - Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare attorno al punto cliccato, che resta fermo sullo schermo, rotellina per lo zoom.
 - Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
+- Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
 - "Livelli": fotografie per stagione e anno, terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), ombreggiatura, misure.
