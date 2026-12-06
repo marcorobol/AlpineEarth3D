@@ -1,5 +1,8 @@
 import { defineConfig } from 'vitest/config';
 
+// Solo per leggere BASE_PATH senza dipendere da @types/node (tsconfig usa i tipi del browser).
+declare const process: { env: Record<string, string | undefined> };
+
 /**
  * Proxy locale per il WMS ortofoto PAT 2015: il servizio è pubblico e gratuito
  * (AccessConstraints/Fees: NONE nei GetCapabilities, licenza CC BY 2.5 IT) ma non
