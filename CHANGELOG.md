@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 — 2026-12-06
+
+### Aggiunto
+- Deploy su GitHub Pages: workflow `.github/workflows/pages.yml` (check, build con `BASE_PATH`, `actions/deploy-pages`).
+- Cloudflare Worker `worker/patProxy.ts` come proxy CORS per il WMS PAT 2015 nelle build statiche: solo GetMap di `ecw-rgb-2015`, EPSG:3857, tessere ≤ 512 px; CORS solo per le origini in `ALLOWED_ORIGINS`; cache 7 giorni. URL passato al build con `VITE_PAT_WMS_PROXY` (variabile di repo `PAT_WMS_PROXY`).
+- Test del Worker (filtri, CORS, preflight) e della risoluzione dell'URL PAT.
+
+### Verificato (2026-12-06)
+- Logica del Worker eseguita in Node contro il vero WMS PAT: 200, `image/png`, CORS per l'origine ammessa.
+- Build con `BASE_PATH=/AlpineEarth3D/` servita staticamente sotto `/AlpineEarth3D/` + Worker simulato su un'altra porta (cross-origin reale), Chromium headless su Canazei z16.5: 70 tessere PAT via Worker, 0 errori di rete o console.
+
+### Non verificato
+- Worker distribuito davvero su Cloudflare (richiede l'account dell'utente) e sito pubblicato su `github.io` (CORS del WMTS BZ verso quell'origine incluso): da controllare dopo il primo deploy.
+
 ## 0.1.1 — 2026-12-05
 
 ### Corretto

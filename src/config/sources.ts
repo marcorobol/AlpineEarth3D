@@ -114,7 +114,8 @@ export const IMAGERY: ImagerySource[] = [
     kind: 'imagery',
     imageryType: 'real',
     label: 'Ortofoto Trentino 2015 (20 cm)',
-    // Proxy locale Vite (il WMS non invia CORS) + protocollo patmask che toglie il bianco
+    // Proxy (il WMS non invia CORS): Vite in dev/preview, Cloudflare Worker nelle build statiche,
+    // vedi src/lib/patUrl.ts + protocollo patmask che toglie il bianco
     // di "nessun dato" dalle tessere di panoramica. Vedi vite.config.ts e src/lib/nodataMask.ts.
     tiles: [
       'patmask:///proxy/pat-wms/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ecw-rgb-2015&STYLES=' +
@@ -133,7 +134,7 @@ export const IMAGERY: ImagerySource[] = [
     status: 'verified',
     verifiedOn: '2026-12-05',
     notes:
-      'WMS senza CORS: funziona solo con il proxy di dev/preview. Le panoramiche (z≤14) hanno "nessun dato" bianco: ' +
+      'WMS senza CORS: serve un proxy (Vite in dev/preview, Cloudflare Worker su GitHub Pages). Le panoramiche (z≤14) hanno "nessun dato" bianco: ' +
       'filtrato; nevai/ghiacciai estesi sul bordo tessera possono mostrare il layer sottostante.',
     drawOrder: 1,
   },
