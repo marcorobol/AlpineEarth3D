@@ -45,7 +45,7 @@ export default defineConfig({
   plugins: [localDem(), cesiumAssets(), webAnalytics()],
   build: {
     target: 'es2022', // await di primo livello in main.ts
-    rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html' } },
+    rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html', privacy: 'privacy.html' } },
   },
   server: { proxy: { ...patProxy, ...workerProxy } },
   preview: { proxy: patProxy },

@@ -45,7 +45,7 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
 2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
-**Statistiche delle visite**: Cloudflare Web Analytics (senza cookie, nessun tracciamento tra siti). Lo script è aggiunto solo alle build con `CF_WEB_ANALYTICS_TOKEN` (impostato nel workflow Pages; token pubblico del sito), quindi `npm run dev` e `npm run preview` non vengono contati. Dati: dashboard Cloudflare → Analytics & Logs → Web Analytics. Plugin: `scripts/vite/webAnalytics.ts`.
+**Statistiche delle visite**: Cloudflare Web Analytics (senza cookie, nessun tracciamento tra siti). Lo script è aggiunto solo alle build con `CF_WEB_ANALYTICS_TOKEN` (impostato nel workflow Pages; token pubblico del sito), quindi `npm run dev` e `npm run preview` non vengono contati. Dati: dashboard Cloudflare → Analytics & Logs → Web Analytics. Informativa sulla privacy: `privacy.html` (collegata dal pannello Livelli); aggiornarla se si aggiungono servizi esterni. Plugin: `scripts/vite/webAnalytics.ts`.
 
 Senza `PAT_WMS_PROXY` il sito funziona, ma il layer Trentino 2015 dà errori di tessera (resta Sentinel-2 sotto). Build locale equivalente: `BASE_PATH=/AlpineEarth3D/ VITE_PAT_WMS_PROXY=<url> npm run build`.
 
