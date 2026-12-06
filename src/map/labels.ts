@@ -24,6 +24,15 @@ const HALO = { 'text-halo-color': 'rgba(20, 26, 32, 0.85)', 'text-halo-width': 1
 export function labelLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   return [
+    // Sempre attivo e trasparente: tiene caricate le tessere anche a etichette spente, perché il
+    // titolo in alto ricava da lì la località al centro della vista.
+    {
+      id: 'label-anchor',
+      type: 'circle',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'place',
+      paint: { 'circle-radius': 0, 'circle-opacity': 0, 'circle-stroke-width': 0 },
+    },
     {
       id: 'label-water',
       type: 'symbol',

@@ -40,9 +40,12 @@ describe('buildStyle', () => {
     expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
     expect(on.glyphs).toMatch(/^https:/);
     const vis = (labels: boolean) =>
-      buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels }).layers.filter((l) => l.id.startsWith('label-')).map((l) => l.layout?.visibility);
+      buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels }).layers.filter((l) => (LABEL_LAYER_IDS as readonly string[]).includes(l.id)).map((l) => l.layout?.visibility);
     expect(new Set(vis(true))).toEqual(new Set(['visible']));
     expect(new Set(vis(false))).toEqual(new Set(['none']));
+    // L'ancora resta visibile anche a etichette spente: serve al titolo della località.
+    const anchor = buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels: false }).layers.find((l) => l.id === 'label-anchor');
+    expect(anchor?.layout?.visibility).not.toBe('none');
   });
 
   it('Mapterhorn terrain keeps the measured maxzoom 15 and 512 px tiles', () => {
