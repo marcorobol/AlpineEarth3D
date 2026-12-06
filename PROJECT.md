@@ -45,7 +45,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 - Il WMS PAT 2015 restituisce bianco di "nessun dato" alle basse risoluzioni: mitigato con ordine dei layer e filtro mirato; soluzione definitiva = ortofoto TN locali in COG nella pipeline propria.
 - Fatto rilevante: Mapterhorn usa per la regione DTM a 5 m (TN) e 2,5 m (BZ), maxzoom effettivo z15. Per arrivare a 0,5-1 m serve una pipeline propria dai DTM provinciali originali (punto 4).
 - Decisione provvisoria: MapLibre GL JS 6 per l'MVP; confronto con CesiumJS rimandato al benchmark.
-- Il WMS PAT non invia CORS: proxy locale Vite in sviluppo; per GitHub Pages un Cloudflare Worker ristretto (solo GetMap del layer 2015, origini ammesse, cache 7 giorni). Decisione 2026-12-06. Il deploy del Worker richiede l'account Cloudflare dell'utente (piano gratuito); non ancora distribuito.
+- Il WMS PAT non invia CORS: proxy locale Vite in sviluppo; per GitHub Pages un Cloudflare Worker ristretto (solo GetMap del layer 2015, origini ammesse, cache 7 giorni). Decisione 2026-12-06. Worker distribuito (account Cloudflare dell'utente, piano gratuito); sito pubblico https://marcorobol.github.io/AlpineEarth3D/ verificato con tutte le sorgenti.
 
 ## Questioni aperte
 Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali HD; resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Nessun dataset scaricato. Ancora aperti: ortofoto TN successive al 2015; fonti Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.

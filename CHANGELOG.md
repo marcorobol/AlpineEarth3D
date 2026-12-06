@@ -11,8 +11,10 @@
 - Logica del Worker eseguita in Node contro il vero WMS PAT: 200, `image/png`, CORS per l'origine ammessa.
 - Build con `BASE_PATH=/AlpineEarth3D/` servita staticamente sotto `/AlpineEarth3D/` + Worker simulato su un'altra porta (cross-origin reale), Chromium headless su Canazei z16.5: 70 tessere PAT via Worker, 0 errori di rete o console.
 
-### Non verificato
-- Worker distribuito davvero su Cloudflare (richiede l'account dell'utente) e sito pubblicato su `github.io` (CORS del WMTS BZ verso quell'origine incluso): da controllare dopo il primo deploy.
+- In produzione (2026-12-06): Worker distribuito su `alpine-earth-pat-proxy.alpine-earth.workers.dev` (200 `image/png`, CORS solo per github.io, `GetCapabilities` e altri percorsi → 400). Sito https://marcorobol.github.io/AlpineEarth3D/ aperto in Chromium headless su Canazei z16.5: 70 tessere PAT via Worker, 70 BZ, 27 Mapterhorn, 17 EOX, tutte 200, nessun errore in console.
+
+### Corretto
+- Build CI: `process` tipizzato in `vite.config.ts` senza `@types/node`.
 
 ## 0.1.1 — 2026-12-05
 

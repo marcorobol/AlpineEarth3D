@@ -29,7 +29,7 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
    ```
    Restituisce un URL tipo `https://alpine-earth-pat-proxy.<account>.workers.dev`. Le origini ammesse sono in `worker/wrangler.toml` (`ALLOWED_ORIGINS`).
    Il Worker (`worker/patProxy.ts`) inoltra solo GetMap del layer `ecw-rgb-2015` in EPSG:3857 con tessere ≤ 512 px e mette in cache le risposte per 7 giorni sul bordo Cloudflare.
-2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker (come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
+2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
 Senza `PAT_WMS_PROXY` il sito funziona, ma il layer Trentino 2015 dà errori di tessera (resta Sentinel-2 sotto). Build locale equivalente: `BASE_PATH=/AlpineEarth3D/ VITE_PAT_WMS_PROXY=<url> npm run build`.
