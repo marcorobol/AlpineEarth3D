@@ -2,6 +2,7 @@ import { defineConfig } from 'vitest/config';
 import type { ProxyOptions } from 'vite';
 import { localDem } from './scripts/vite/localDem';
 import { cesiumAssets } from './scripts/vite/cesiumAssets';
+import { webAnalytics } from './scripts/vite/webAnalytics';
 
 /**
  * Proxy locale per il WMS ortofoto PAT 2015: il servizio è pubblico e gratuito
@@ -41,10 +42,10 @@ const workerProxy: Record<string, ProxyOptions> = workerDevTarget
 export default defineConfig({
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [localDem(), cesiumAssets()],
+  plugins: [localDem(), cesiumAssets(), webAnalytics()],
   build: {
     target: 'es2022', // await di primo livello in main.ts
-    rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html' } },
+    rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html', privacy: 'privacy.html' } },
   },
   server: { proxy: { ...patProxy, ...workerProxy } },
   preview: { proxy: patProxy },

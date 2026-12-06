@@ -91,6 +91,7 @@ export class LayersSheet {
         },
         ['Apri questa vista nel prototipo CesiumJS'],
       ),
+      h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
     ]);
 
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
