@@ -8,6 +8,7 @@ export const PAT_LOCAL_PREFIX = '/proxy/pat-wms';
  */
 export function resolvePatUrl(path: string, origin: string, proxyBase?: string): URL {
   const base = proxyBase?.trim().replace(/\/+$/, '');
-  if (base && path.startsWith(PAT_LOCAL_PREFIX)) return new URL(base + path.slice(PAT_LOCAL_PREFIX.length));
+  // `base` può essere relativo (es. "/cf-worker", proxy di sviluppo): si risolve sull'origine della pagina.
+  if (base && path.startsWith(PAT_LOCAL_PREFIX)) return new URL(base + path.slice(PAT_LOCAL_PREFIX.length), origin);
   return new URL(path, origin);
 }

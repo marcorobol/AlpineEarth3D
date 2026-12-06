@@ -255,7 +255,14 @@ export const IMAGERY: ImagerySource[] = [
 ];
 
 /** URL del Cloudflare Worker (proxy PAT e Sentinel-2 datato); assente in locale senza .env. */
-export const WORKER_URL = import.meta.env.VITE_PAT_WMS_PROXY?.trim().replace(/\/+$/, '') || undefined;
+export const WORKER_URL = absoluteUrl(import.meta.env.VITE_PAT_WMS_PROXY?.trim().replace(/\/+$/, ''));
+
+/** Un percorso relativo (proxy di sviluppo "/cf-worker") diventa assoluto: MapLibre scarica le tessere in un web worker. */
+function absoluteUrl(u: string | undefined): string | undefined {
+  if (!u) return undefined;
+  if (/^https?:\/\//.test(u) || typeof location === 'undefined') return u;
+  return new URL(u, location.origin).href.replace(/\/+$/, '');
+}
 
 export const S2_RECENT_ID = 's2-recent';
 const TAA_BOUNDS: Bounds = [10.2, 45.5, 12.7, 47.2];

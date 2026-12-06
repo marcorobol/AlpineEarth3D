@@ -37,7 +37,11 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
    ```bash
    cd worker && npx wrangler secret put CDSE_CLIENT_ID && npx wrangler secret put CDSE_CLIENT_SECRET
    ```
-   Senza secret il percorso risponde 503 e l'app mostra il mosaico 2024. Prova in locale senza file di credenziali: `npx wrangler dev --remote` (usa i secret del Worker distribuito) e `VITE_PAT_WMS_PROXY=http://127.0.0.1:8787 npm run dev`.
+   Senza secret il percorso risponde 503 e l'app mostra il mosaico 2024. Prova in locale senza file di credenziali: in `worker/` `npx wrangler dev --remote` (codice locale, secret del Worker distribuito), poi
+   ```bash
+   WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker npm run dev
+   ```
+   Il server di sviluppo inoltra `/cf-worker/...` al Worker: il browser non deve raggiungere la porta 8787 (utile con inoltro di porta). Per usare il Worker distribuito: `WORKER_DEV_TARGET=https://alpine-earth-pat-proxy.alpine-earth.workers.dev`.
 2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
