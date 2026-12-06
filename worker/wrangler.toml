@@ -1,8 +1,13 @@
 # Deploy: dalla radice del repo `npx wrangler deploy --config worker/wrangler.toml`
 # (piano gratuito Cloudflare Workers; richiede `npx wrangler login`). Vedi README.
 name = "alpine-earth-pat-proxy"
-main = "patProxy.ts"
+main = "index.ts"
 compatibility_date = "2026-12-01"
 
 [vars]
 ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173"
+
+# Secret (NON qui): credenziale OAuth del Copernicus Data Space Ecosystem per /s2/...
+#   npx wrangler secret put CDSE_CLIENT_ID     --config worker/wrangler.toml
+#   npx wrangler secret put CDSE_CLIENT_SECRET --config worker/wrangler.toml
+# In locale (`wrangler dev`): file worker/.dev.vars, ignorato da Git.

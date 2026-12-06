@@ -1,4 +1,5 @@
-import { IMAGERY_SETS, SEASONS, imageryById, type ImagerySet, type Season } from '../config/sources';
+import { IMAGERY_SETS, S2_RECENT_ID, SEASONS, imageryById, type ImagerySet, type Season } from '../config/sources';
+import { fmtDate, type S2Date } from '../lib/s2';
 import type { TerrainMode } from '../map/style';
 import { fmt, h, svg } from './dom';
 import { ICON } from './icons';
@@ -15,6 +16,8 @@ export interface SheetCallbacks {
   onTerrain(mode: TerrainMode): void;
   onHillshade(on: boolean): void;
   onStats(on: boolean): void;
+  /** Data scelta per Sentinel-2 del giorno. */
+  onS2Date?(d: S2Date): void;
 }
 
 const seasonOf = (s: ImagerySet): Season => imageryById(s.primary).season;
@@ -27,6 +30,9 @@ export class LayersSheet {
   private readonly setList: HTMLElement;
   private readonly chips: HTMLElement;
   private season: Season | 'tutte' = 'tutte';
+  private readonly s2Row: HTMLElement;
+  private s2Dates: S2Date[] | 'loading' | 'error' = 'loading';
+  private s2Selected?: string;
 
   constructor(
     private state: SheetState,
@@ -40,6 +46,7 @@ export class LayersSheet {
 
     this.chips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Stagione' });
     this.setList = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Fotografie' });
+    this.s2Row = h('div', { class: 's2-row', hidden: true });
 
     const terrainOpt = (mode: TerrainMode, title: string, desc: string): HTMLElement =>
       h('label', { class: 'opt' }, [
@@ -59,6 +66,7 @@ export class LayersSheet {
       ]),
       this.chips,
       this.setList,
+      this.s2Row,
       h('h2', {}, ['Terreno']),
       h('div', { class: 'opts' }, [
         terrainOpt('hd', 'Alta definizione', 'DTM provinciali: 0,5 m nei fondovalle altoatesini e al Sass Pordoi (LiDAR Trentino, area di prova), 2,5 m sul resto dell’Alto Adige, Mapterhorn altrove.'),
@@ -91,6 +99,14 @@ export class LayersSheet {
 
   setImagerySet(id: string): void {
     this.state = { ...this.state, imagerySet: id };
+    this.renderSets();
+  }
+
+  /** Date disponibili per Sentinel-2 del giorno (dal catalogo STAC) e data attiva. */
+  setS2Dates(dates: S2Date[] | 'loading' | 'error', selected?: string): void {
+    this.s2Dates = dates;
+    this.s2Selected = selected;
+    this.renderChips();
     this.renderSets();
   }
 
@@ -147,5 +163,32 @@ export class LayersSheet {
       }),
     );
     if (!sets.length) this.setList.append(h('p', { class: 'empty' }, ['Nessuna fotografia reale per questa stagione.']));
+    this.renderS2Row();
+  }
+
+  private renderS2Row(): void {
+    const show = this.state.imagerySet === S2_RECENT_ID;
+    this.s2Row.hidden = !show;
+    if (!show) return;
+    const d = this.s2Dates;
+    if (d === 'loading' || d === 'error' || !d.length) {
+      const msg = d === 'loading' ? 'Cerco i passaggi del satellite…' : d === 'error' ? 'Catalogo Copernicus non raggiungibile.' : 'Nessun passaggio negli ultimi 90 giorni.';
+      this.s2Row.replaceChildren(h('p', { class: 'empty' }, [msg]));
+      return;
+    }
+    const select = h(
+      'select',
+      { id: 's2-date', onchange: (e: Event) => {
+        const v = (e.target as HTMLSelectElement).value;
+        const found = d.find((x) => x.date === v);
+        if (found) this.cb.onS2Date?.(found);
+      } },
+      d.map((x) => h('option', { value: x.date, selected: x.date === this.s2Selected }, [`${fmtDate(x.date)} · nubi ${Math.round(x.cloud)}%`])),
+    );
+    this.s2Row.replaceChildren(
+      h('label', { for: 's2-date' }, ['Data del passaggio']),
+      select,
+      h('p', { class: 'opt-desc' }, ['10 m per pixel. Le nubi indicate sono quelle della scena intera (110 km), non della vista.']),
+    );
   }
 }

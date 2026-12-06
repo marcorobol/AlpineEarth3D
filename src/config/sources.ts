@@ -3,6 +3,7 @@
  * è soltanto dichiarato dal fornitore. Le risoluzioni sono quelle DICHIARATE, non
  * misurate nel renderer. Prove e link: SOURCES.md.
  */
+import { fmtDate, s2TileTemplate, seasonForDate } from '../lib/s2';
 
 export type Bounds = [west: number, south: number, east: number, north: number];
 export type VerificationStatus = 'verified' | 'partial' | 'unverified';
@@ -12,8 +13,8 @@ export type Season = 'estate-autunno' | 'inverno' | 'primavera' | 'annuale' | 'n
 
 export const SEASONS: { id: Season; label: string; hint: string }[] = [
   { id: 'estate-autunno', label: 'Estate e autunno', hint: 'Voli documentati tra luglio e ottobre' },
-  { id: 'inverno', label: 'Inverno', hint: 'Nessuna fonte reale verificata per ora (Fase 3)' },
-  { id: 'primavera', label: 'Primavera', hint: 'Nessuna fonte reale verificata per ora (Fase 3)' },
+  { id: 'inverno', label: 'Inverno', hint: 'Dicembre–febbraio: solo Sentinel-2 del giorno, se la data scelta è invernale' },
+  { id: 'primavera', label: 'Primavera', hint: 'Marzo–maggio: solo Sentinel-2 del giorno, se la data scelta è primaverile' },
   { id: 'annuale', label: 'Mosaico annuale', hint: 'Composito senza nubi, non una data precisa' },
   { id: 'non-nota', label: 'Data non indicata', hint: 'Il fornitore non indica i mesi di volo' },
 ];
@@ -253,6 +254,48 @@ export const IMAGERY: ImagerySource[] = [
   },
 ];
 
+/** URL del Cloudflare Worker (proxy PAT e Sentinel-2 datato); assente in locale senza .env. */
+export const WORKER_URL = import.meta.env.VITE_PAT_WMS_PROXY?.trim().replace(/\/+$/, '') || undefined;
+
+export const S2_RECENT_ID = 's2-recent';
+const TAA_BOUNDS: Bounds = [10.2, 45.5, 12.7, 47.2];
+const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+
+/**
+ * Sentinel-2 L2A di un giorno preciso (CDSE, via Worker). Tessere, data e stagione
+ * cambiano con la data scelta: vedi setS2Date. Zoom 8–14 (10 m ≈ z14), solo in regione.
+ */
+export const S2_RECENT: ImagerySource = {
+  id: S2_RECENT_ID,
+  label: 'Sentinel-2 del giorno',
+  provider: 'Copernicus Data Space Ecosystem (Sentinel-2 L2A)',
+  tiles: [s2TileTemplate(WORKER_URL ?? '', yesterday)],
+  tileSize: 256,
+  maxzoom: 14,
+  bounds: TAA_BOUNDS,
+  resolutionM: 10,
+  date: 'Data da scegliere',
+  season: 'non-nota',
+  attribution:
+    '<a href="https://dataspace.copernicus.eu" target="_blank" rel="noopener">Copernicus Data Space Ecosystem</a> ' +
+    `(Contains modified Copernicus Sentinel data ${new Date().getFullYear()})`,
+  license: 'Dati Copernicus Sentinel: accesso libero e gratuito, con attribuzione',
+  licenseUrl: 'https://dataspace.copernicus.eu/terms-and-conditions',
+  status: 'partial',
+  verifiedOn: '2026-12-06',
+  notes: 'Colori naturali con alte luci compresse (neve leggibile). Nuvolosità indicata = quella della scena di 110 km, non locale.',
+};
+
+/** Aggiorna la fonte Sentinel-2 datata (mutazione voluta: stile, legenda e copertura la leggono da qui). */
+export function setS2Date(date: string, cloud: number): void {
+  if (!WORKER_URL) return;
+  S2_RECENT.tiles = [s2TileTemplate(WORKER_URL, date)];
+  S2_RECENT.date = `${fmtDate(date)} · nubi ${Math.round(cloud)}% sulla scena`;
+  S2_RECENT.season = seasonForDate(date);
+}
+
+if (WORKER_URL) IMAGERY.push(S2_RECENT);
+
 export const imageryById = (id: string): ImagerySource => {
   const s = IMAGERY.find((i) => i.id === id);
   if (!s) throw new Error(`Sorgente immagini sconosciuta: ${id}`);
@@ -284,6 +327,7 @@ export const IMAGERY_SETS: ImagerySet[] = [
   { id: 'bz-1999', label: '1999', primary: 'bz-1999', layers: withBase('bz-1999') },
   { id: 'bz-1982', label: '1982–85', primary: 'bz-1982', layers: withBase('bz-1982') },
   { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'] },
+  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite del giorno', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID] }] : []),
 ];
 
 // ---------------------------------------------------------------- luoghi

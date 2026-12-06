@@ -14,3 +14,6 @@ cache/
 .env.*
 screenshots/
 .claude/worktrees/
+# segreti locali di wrangler dev (credenziali CDSE)
+.dev.vars
+.wrangler/
