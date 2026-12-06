@@ -100,3 +100,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
+
+## Licenza
+
+Codice sotto licenza MIT (vedi `LICENSE`). Ortofoto e dati altimetrici non fanno parte del codice: restano sotto le licenze delle rispettive fonti, elencate in `SOURCES.md` (EOxCloudless solo per uso non commerciale).
