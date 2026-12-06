@@ -30,7 +30,7 @@ describe('Sentinel-2 del giorno', () => {
   });
 
   it('builds the worker template and the STAC query', () => {
-    expect(s2TileTemplate('https://w.dev', '2026-12-05')).toBe('https://w.dev/s2/2026-12-05/{z}/{x}/{y}.png');
+    expect(s2TileTemplate('https://w.dev', '2026-12-05')).toBe('https://w.dev/s2/2026-12-05/{z}/{x}/{y}.png?v=2');
     const b = stacSearchBody(11.8, 46.5, new Date('2026-12-06T00:00:00Z'), 30) as { datetime: string; intersects: unknown };
     expect(b.datetime).toBe('2026-11-06T00:00:00.000Z/2026-12-06T00:00:00.000Z');
     expect(b.intersects).toEqual({ type: 'Point', coordinates: [11.8, 46.5] });

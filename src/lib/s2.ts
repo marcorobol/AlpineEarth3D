@@ -1,4 +1,5 @@
 import type { Season } from '../config/sources';
+import { S2_RENDER_VERSION } from '../../worker/s2Version';
 
 /** Catalogo STAC pubblico del CDSE (verificato 2026-12-06: nessuna credenziale, CORS `*`). */
 export const STAC_SEARCH = 'https://catalogue.dataspace.copernicus.eu/stac/search';
@@ -10,7 +11,7 @@ export interface S2Date {
   cloud: number;
 }
 
-export const s2TileTemplate = (workerBase: string, date: string): string => `${workerBase}/s2/${date}/{z}/{x}/{y}.png`;
+export const s2TileTemplate = (workerBase: string, date: string): string => `${workerBase}/s2/${date}/{z}/{x}/{y}.png?v=${S2_RENDER_VERSION}`;
 
 export function seasonForDate(date: string): Season {
   const m = Number(date.slice(5, 7));

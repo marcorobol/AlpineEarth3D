@@ -132,10 +132,23 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Passo mesh | FATTO: vedi tabella in PROJECT.md (Fase 2). Cesium 129 = MapLibre al centro, 2× in primo piano; Cesium 257 = 2× ovunque; memoria JS 2,5–3×. |
 | Ortofoto PAT | FATTO: le panoramiche col bianco di "nessun dato" sono evitate mostrando il layer solo su tessere di terreno ≥ livello 14 (`minimumTerrainLevel`). |
 
+## Sentinel-2 L2A datato — Copernicus Data Space Ecosystem (verificato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Pagina EUSPA | FATTO: https://eu-space.europa.eu/earth-observation è istituzionale (Copernicus, EOGS), senza dati né API. L'accesso ai dati è il CDSE. |
+| Catalogo STAC | FATTO: `POST https://catalogue.dataspace.copernicus.eu/stac/search`, collezione `sentinel-2-l2a`, nessuna credenziale, CORS `*` (anche preflight POST). Sulla Sella (11,8063 E, 46,5085 N): 27 giorni con passaggi in 90 giorni (circa uno ogni 2–3 giorni), granuli T32TPS/T32TQS. `eo:cloud_cover` è per granulo (110 km), non locale. |
+| Process API | FATTO: `POST https://sh.dataspace.copernicus.eu/api/v1/process` con token OAuth `client_credentials` da `https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token`. Bbox in `http://www.opengis.net/def/crs/EPSG/0/3857` accettato; tessera z13 della Sella del 2026-12-05 → 200, PNG 256×256 RGBA, 1,4 s. Client OAuth di tipo non-SPA (il secret resta nel Worker). |
+| Quota gratuita | FATTO (documentazione Quotas, lettura parziale): 10.000 richieste e 10.000 PU al mese, 300 al minuto. PU di una tessera 256×256 a 3 bande: 0,25 (IPOTESI dalla formula; non misurato sul conto). Misura 2026-12-06: 51 tessere alla vista Sella z12,6, 46 a Marmolada z13 → circa 200 viste nuove al mese; le tessere già servite escono dalla cache di bordo (`X-Cache: HIT` verificato in anteprima `wrangler dev --remote`) e del browser. |
+| Errori | FATTO: 2 risposte 5xx momentanee su 97 tessere; riprovate → 200. Il Worker riprova una volta. |
+| Resa | DECISIONE: curva a radice quadrata (non il guadagno lineare 2,5 degli esempi CDSE) per non saturare la neve; verificata visivamente su Sella e Marmolada il 2026-12-05. |
+| Licenza | IPOTESI da confermare sul testo legale: dati Copernicus Sentinel liberi e gratuiti con attribuzione "Contains modified Copernicus Sentinel data [anno]". La pagina Terms della documentazione CDSE risponde 404. |
+
 ## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
 
 | Servizio | Limite | Fonte |
 |---|---|---|
+| CDSE Sentinel Hub (piano gratuito) | FATTO: 10.000 richieste/mese, 300/minuto (vedi sezione Sentinel-2). Oltre: le tessere "Sentinel-2 del giorno" falliscono e si vede il mosaico 2024. | https://documentation.dataspace.copernicus.eu/Quotas.html |
 | Cloudflare Worker (piano gratuito) | FATTO: 100.000 richieste/giorno, azzerate a mezzanotte UTC; oltre → errore 1027 (solo l'ortofoto Trentino smette di caricare, il resto funziona). 10 ms di CPU per richiesta, nessun limite al secondo. Ogni tessera PAT servita dal Worker conta, anche se in cache sul bordo; il Worker imposta `Cache-Control: max-age` 7 giorni, quindi le visite ripetute dallo stesso browser non contano. Misura 2026-12-06: 43–66 tessere PAT per vista al primo caricamento → stima (IPOTESI) ~500–2000 sessioni al giorno sul Trentino prima del limite. | https://developers.cloudflare.com/workers/platform/limits/ |
 | GitHub Pages | FATTO: sito ≤ 1 GB (build attuale ~14 MB, Cesium incluso), 100 GB/mese di banda (limite "soft"), possibili risposte 429. | https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
 | WMS PAT | FATTO: GetCapabilities `Fees: NONE`, `AccessConstraints: NONE`; nessun limite di richieste pubblicato trovato. La cache del Worker (7 giorni) riduce le richieste al server provinciale. | GetCapabilities WMS PAT |
@@ -144,4 +157,4 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | EOxCloudless (EOX) | FATTO: uso non commerciale libero (CC BY-NC-SA), attribuzione visibile obbligatoria; nessun limite di richieste pubblicato per il WMTS. Uso commerciale = licenza EOX. | https://cloudless.eox.at/documentation/license |
 
 ## Non ancora verificato
-TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
+TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

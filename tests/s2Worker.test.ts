@@ -4,7 +4,7 @@ import { handleS2, parseS2Path, processBody, PROCESS_URL, resetTokenCache, tileB
 const ENV = { ALLOWED_ORIGINS: 'https://marcorobol.github.io', CDSE_CLIENT_ID: 'id', CDSE_CLIENT_SECRET: 'secret' };
 const TODAY = new Date('2026-12-06T12:00:00Z');
 // Sella, z13: x=4364, y=2897
-const SELLA = '/s2/2026-12-05/13/4364/2897.png';
+const SELLA = '/s2/2026-12-05/13/4364/2897.png?v=2';
 const req = (path: string, origin: string | null = 'https://marcorobol.github.io') =>
   new Request(`https://w.dev${path}`, { headers: origin ? { Origin: origin } : {} });
 
@@ -21,7 +21,7 @@ beforeEach(() => resetTokenCache());
 
 describe('parseS2Path', () => {
   it('accepts a Sella tile', () => {
-    expect(parseS2Path(SELLA, TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4364, y: 2897 });
+    expect(parseS2Path(SELLA.split('?')[0], TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4364, y: 2897 });
   });
   it.each([
     ['bad date', '/s2/2026-02-30/13/4364/2897.png'],
@@ -63,8 +63,15 @@ describe('handleS2', () => {
   });
 
   it('caches old dates for a long time', async () => {
-    const res = await handleS2(req('/s2/2026-11-05/13/4364/2897.png'), ENV, fakeFetch(), TODAY);
+    const res = await handleS2(req('/s2/2026-11-05/13/4364/2897.png?v=2'), ENV, fakeFetch(), TODAY);
     expect(res.headers.get('Cache-Control')).toContain('immutable');
+  });
+
+  it('requires the current render version', async () => {
+    const f = fakeFetch();
+    expect((await handleS2(req('/s2/2026-12-05/13/4364/2897.png'), ENV, f, TODAY)).status).toBe(400);
+    expect((await handleS2(req('/s2/2026-12-05/13/4364/2897.png?v=1'), ENV, f, TODAY)).status).toBe(400);
+    expect(f).not.toHaveBeenCalled();
   });
 
   it('refuses unknown or missing origins without calling upstream', async () => {
@@ -72,6 +79,16 @@ describe('handleS2', () => {
     expect((await handleS2(req(SELLA, 'https://evil.example'), ENV, f, TODAY)).status).toBe(403);
     expect((await handleS2(req(SELLA, null), ENV, f, TODAY)).status).toBe(403);
     expect(f).not.toHaveBeenCalled();
+  });
+
+  it('retries once on a transient 5xx', async () => {
+    let n = 0;
+    const f = vi.fn(async (url: string | URL | Request) => {
+      if (String(url) === TOKEN_URL) return Response.json({ access_token: 'tok', expires_in: 600 });
+      return ++n === 1 ? new Response('busy', { status: 503 }) : new Response('PNG', { status: 200 });
+    });
+    expect((await handleS2(req(SELLA), ENV, f, TODAY)).status).toBe(200);
+    expect(n).toBe(2);
   });
 
   it('reports missing credentials and upstream errors', async () => {

@@ -3,11 +3,12 @@
  * (Sentinel Hub Process API). La credenziale OAuth (client credentials) resta nei
  * secret del Worker (CDSE_CLIENT_ID, CDSE_CLIENT_SECRET): mai nel browser né in Git.
  *
- * Percorso: /s2/AAAA-MM-GG/{z}/{x}/{y}.png. Limiti per proteggere la quota gratuita
+ * Percorso: /s2/AAAA-MM-GG/{z}/{x}/{y}.png?v=<S2_RENDER_VERSION>. Limiti per proteggere la quota gratuita
  * (10.000 richieste/mese): zoom 8–14, solo tessere che toccano il Trentino-Alto Adige,
  * solo origini ammesse; cache sul bordo dove disponibile e cache lunga nel browser.
  */
 import { corsHeaders, type Env as BaseEnv } from './patProxy';
+import { S2_RENDER_VERSION } from './s2Version';
 
 export interface Env extends BaseEnv {
   CDSE_CLIENT_ID?: string;
@@ -67,17 +68,16 @@ export function parseS2Path(pathname: string, today = new Date()): S2Tile | stri
 }
 
 /**
- * Colori naturali (B04, B03, B02) con trasparenza dove non ci sono dati. Guadagno 2,5
- * come negli esempi CDSE, con compressione delle alte luci per non bruciare la neve.
+ * Colori naturali (B04, B03, B02) con trasparenza dove non ci sono dati. Curva a radice
+ * quadrata invece del guadagno lineare 2,5 degli esempi CDSE: la neve (riflettanza
+ * 0,6–1) resta leggibile invece di saturare, le ombre dei versanti nord si schiariscono.
  */
 export const EVALSCRIPT = `//VERSION=3
 function setup() {
   return { input: ["B02", "B03", "B04", "dataMask"], output: { bands: 4, sampleType: "UINT8" } };
 }
 function tone(v) {
-  v = 2.5 * v;
-  if (v > 0.75) v = 0.75 + (v - 0.75) * 0.3;
-  return Math.max(0, Math.min(1, v)) * 255;
+  return Math.min(1, Math.sqrt(Math.max(0, v * 1.05))) * 255;
 }
 function evaluatePixel(s) {
   return [tone(s.B04), tone(s.B03), tone(s.B02), 255 * s.dataMask];
@@ -139,8 +139,10 @@ export async function handleS2(req: Request, env: Env, fetchFn: typeof fetch = f
   const url = new URL(req.url);
   const tile = parseS2Path(url.pathname, today);
   if (typeof tile === 'string') return new Response(tile, { status: 400, headers: cors });
+  // Solo la versione corrente: altri valori aggirerebbero la cache consumando quota.
+  if (url.search !== `?v=${S2_RENDER_VERSION}`) return new Response(`serve ?v=${S2_RENDER_VERSION}`, { status: 400, headers: cors });
 
-  const cacheKey = new Request(`${url.origin}${url.pathname}`);
+  const cacheKey = new Request(`${url.origin}${url.pathname}${url.search}`);
   const cache = edgeCache();
   const hit = await cache?.match(cacheKey);
   if (hit) {
@@ -156,11 +158,15 @@ export async function handleS2(req: Request, env: Env, fetchFn: typeof fetch = f
   } catch (e) {
     return new Response(String(e), { status: 502, headers: cors });
   }
-  const upstream = await fetchFn(PROCESS_URL, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json', Accept: 'image/png' },
-    body: JSON.stringify(processBody(tile)),
-  });
+  const call = () =>
+    fetchFn(PROCESS_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json', Accept: 'image/png' },
+      body: JSON.stringify(processBody(tile)),
+    });
+  // Errori 5xx momentanei osservati (2 su 97 tessere il 2026-12-06): un solo nuovo tentativo.
+  let upstream = await call();
+  if (upstream.status >= 500) upstream = await call();
   if (!upstream.ok) {
     if (upstream.status === 401) resetTokenCache();
     const msg = (await upstream.text()).slice(0, 300);
