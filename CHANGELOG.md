@@ -2,6 +2,11 @@
 
 ## Non rilasciato
 
+### Aggiunto
+- Workflow `.github/workflows/worker.yml`: deploy automatico del Cloudflare Worker su push in `main` che tocca `worker/**` (typecheck, lint e test del Worker prima di `wrangler deploy`), o a mano. Richiede i secret `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Non ancora eseguito.
+
+## Non rilasciato
+
 ### Corretto
 - Lago di Garda (e altre aree dove Mapterhorn si ferma prima di z15): zoomando, il terreno vicino alla camera scendeva a 0 m con uno scalino verticale. Il DEM HD ora usa la tessera Mapterhorn genitore quando quella richiesta risponde 404 (verificato a Riva: quota a terra 65 m invece di 0 m).
 

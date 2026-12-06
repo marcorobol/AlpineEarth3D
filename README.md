@@ -29,6 +29,10 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
    ```
    Restituisce un URL tipo `https://alpine-earth-pat-proxy.<account>.workers.dev`. Le origini ammesse sono in `worker/wrangler.toml` (`ALLOWED_ORIGINS`).
    Il Worker (`worker/patProxy.ts`) inoltra solo GetMap del layer `ecw-rgb-2015` in EPSG:3857 con tessere ≤ 512 px e mette in cache le risposte per 7 giorni sul bordo Cloudflare.
+   **Deploy automatico del Worker** (`.github/workflows/worker.yml`): a ogni push su `main` che tocca `worker/**` esegue typecheck, lint e test del Worker, poi `wrangler deploy`. Richiede due *secret* di repo:
+   - `CLOUDFLARE_API_TOKEN`: dashboard Cloudflare → My Profile → API Tokens → Create Token → modello *Edit Cloudflare Workers*, limitato al proprio account;
+   - `CLOUDFLARE_ACCOUNT_ID`: ID dell'account (dashboard → Workers & Pages, colonna destra).
+   Avvio manuale: Actions → *Deploy Cloudflare Worker (proxy PAT)* → Run workflow.
 2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
