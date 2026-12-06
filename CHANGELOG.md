@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 ### Aggiunto
+- Ortofoto nazionali AGEA 2023 (Trentino-Alto Adige, Friuli) e 2024 (Veneto, Lombardia, Piemonte, Valle d'Aosta), 20 cm, CC BY 4.0, dal geoportale AGEA senza credenziali né Worker. Il set "Più recenti" mette l'Alto Adige 2023 sopra, poi AGEA 2023 e 2024, poi Sentinel-2; nuovi set "AGEA 2023–2024 (nazionale)" e "Trentino 2015". Verificato a Canazei (AGEA 2023), Arabba e Marmolada sud (AGEA 2024), Selva (Alto Adige 2023): 470 tessere, tutte 200. Informativa aggiornata.
 - Pulsante "La mia posizione": geolocalizzazione del browser, punto sul terreno 3D con cerchio di precisione, aggiornato finché attivo; zoom in base alla precisione; avvisi per permesso negato, posizione non disponibile o tempo scaduto. La posizione resta nel browser (informativa aggiornata). Verificato con posizione simulata al Passo Pordoi, cambio di terreno e permesso negato.
 - Curve di livello (interruttore nel pannello Livelli, spento di default): calcolate nel browser con maplibre-contour dalle tessere Mapterhorn, equidistanza da 200 m a 20 m secondo lo zoom (mai sotto 20 m), direttrici ogni 5 curve con la quota. Funzionano ovunque; nessun dato o servizio nuovo.
 - Informativa sulla privacy (`privacy.html`, art. 13 GDPR), collegata dal pannello Livelli: titolare, dati trattati, servizi esterni con link alle loro informative (verificati 2026-12-06), trasferimenti extra UE, diritti.

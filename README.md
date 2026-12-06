@@ -116,7 +116,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 
 ## Limiti noti
 - Dati locali solo per l'area di prova Trentino 2 × 2 km al Sass Pordoi; il resto in streaming da servizi pubblici.
-- Ortofoto Trentino ferma al 2015; Veneto senza ortofoto (resta Sentinel-2 10 m).
+- Ortofoto recenti di Trentino e Veneto da AGEA (2023 e 2024, 20 cm), senza mese di volo dichiarato; l'ortofoto provinciale del Trentino resta ferma al 2015 (set "Trentino 2015").
 - Immagini stagionali datate solo da Sentinel-2 (10 m): nessuna ortofoto invernale ad alta risoluzione. La nuvolosità indicata è della scena intera, non della vista. Quota CDSE gratuita: circa 200 viste nuove al mese.
 - Ortofoto TN alle basse risoluzioni: nevai/ghiacciai estesi che toccano il bordo della tessera possono mostrare il layer sottostante (effetto del filtro "nessun dato").
 - Ortofoto TN fuori dal confine provinciale (es. Pordoi verso il Veneto): il riempimento bianco del WMS viene tolto anche a piena risoluzione, e lì si vede Sentinel-2 a 10 m. Neve sovraesposta perfettamente piatta, se tocca il bordo della tessera per più di 512 px, verrebbe trattata allo stesso modo.
