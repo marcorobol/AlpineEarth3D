@@ -17,7 +17,8 @@ import { encodePngRgba } from './lib/png';
 const SRC = process.argv[2] ?? 'data/raw/tn-lidar-2014-dtm-05';
 const OUT = process.argv[3] ?? 'data/tiles/tn-dtm-05';
 const N = 256;
-const MAXZ = 18; // ~0,41 m/px a 46,5° N: il primo livello più fine del passo 0,5 m
+// z18 ≈ 0,41 m/px a 46,5° N, il primo livello più fine del passo 0,5 m; MAXZ=17 per le aree grandi.
+const MAXZ = Number(process.env.MAXZ ?? 18);
 const MINZ = 12;
 const DSM = /dsmfirst/i.test(SRC);
 const PRODUCT = DSM

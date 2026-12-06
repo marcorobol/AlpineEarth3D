@@ -158,7 +158,17 @@ export interface XyzTerrariumOptions {
    * z15 → 404, z14 presente). Senza risalita il terreno scendeva a 0 m vicino alla camera.
    */
   parentFallback?: number;
+  /** Lettura alternativa della tessera (es. archivio PMTiles): null = assente. Sostituisce `url`. */
+  getTile?: (z: number, x: number, y: number) => Promise<Blob | null>;
   onError?: (layerId: string, err: unknown) => void;
+}
+
+/** Scarica una tessera XYZ da URL; null se il server risponde 404. */
+async function fetchTile(url: string, z: number, x: number, y: number): Promise<Blob | null> {
+  const res = await fetch(url.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`));
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return res.blob();
 }
 
 /** Strato da tessere Terrarium XYZ (es. Mapterhorn); oltre maxzoom ricampiona dal genitore. */
@@ -169,10 +179,9 @@ export function xyzTerrariumLayer(o: XyzTerrariumOptions): DemLayer {
     let p = cache.get(key);
     if (!p) {
       p = (async () => {
-        const res = await fetch(o.url.replace('{z}', `${z}`).replace('{x}', `${x}`).replace('{y}', `${y}`));
-        if (res.status === 404) return null;
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const bmp = await createImageBitmap(await res.blob());
+        const blob = await (o.getTile ? o.getTile(z, x, y) : fetchTile(o.url, z, x, y));
+        if (!blob) return null;
+        const bmp = await createImageBitmap(blob);
         const c = new OffscreenCanvas(bmp.width, bmp.height);
         const ctx = c.getContext('2d', { willReadFrequently: true })!;
         ctx.drawImage(bmp, 0, 0);
