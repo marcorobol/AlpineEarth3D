@@ -95,6 +95,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 - Immagini datate: Sentinel-2 L2A dal CDSE (account dell'utente, piano gratuito, client OAuth nei secret del Worker). Prima fonte reale invernale/primaverile, ma a 10 m. Decisione 2026-12-06; quota circa 200 viste nuove al mese, da monitorare.
 
 - Ortofoto recenti fuori Alto Adige: AGEA nazionale (2023 TN/FVG, 2024 Veneto/Lombardia/Piemonte/VdA), 20 cm, CC BY 4.0, direttamente dal browser. Decisione 2026-12-06: chiude il "Veneto senza ortofoto" e copre tutte le regioni alpine italiane con una sola fonte. Limite: mesi di volo non dichiarati.
+- Paesi confinanti: le immagini contano più del terreno (indicazione dell'utente, 2026-12-06). Ortofoto nazionali di Svizzera, Austria, Baviera e Francia dirette dal browser; terreno Mapterhorn invariato (già 0,5–1 m alla fonte all'estero, misurato). Veneto e Friuli restano a 10 m di terreno (TINITALY): DTM regionale Veneto 5 m solo come immagine WMS, da scaricare con autorizzazione. Slovenia rinviata (WMTS in EPSG:3794).
 - Statistiche: solo Cloudflare Web Analytics aggregato (senza cookie). Decisione 2026-12-06: niente statistiche sui luoghi o sulle zone visualizzate (né via percorso `/luogo/…` né via Worker). Informativa in `privacy.html`, senza nome né email del gestore (contatto tramite issue GitHub).
 
 ## Questioni aperte

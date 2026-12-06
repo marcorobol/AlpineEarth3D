@@ -50,6 +50,16 @@ export interface ImagerySource extends SourceBase {
   season: Season;
   /** Usata come fallback dichiarato dove manca l'ortofoto ufficiale. */
   fallback?: boolean;
+  /**
+   * Fuori copertura il servizio restituisce tessere bianche opache: il protocollo
+   * `whitemask://` (src/map/whiteMaskProtocol.ts) rende trasparente il bianco piatto.
+   */
+  whiteNoData?: boolean;
+  /**
+   * Primo livello usato. Sotto, alcuni servizi mostrano immagini anche fuori dal proprio paese
+   * (panoramiche satellitari) che coprirebbero le fonti sottostanti.
+   */
+  minzoom?: number;
 }
 
 // ---------------------------------------------------------------- terreno
@@ -242,6 +252,97 @@ function agea(year: number, regions: string): ImagerySource {
   };
 }
 
+/** Ortofoto nazionali dei paesi alpini confinanti (servizi WMTS ufficiali, CORS `*`, verificati 2026-12-06). */
+const ALPINE_NEIGHBOURS: ImagerySource[] = [
+  {
+    id: 'ch-swissimage',
+    label: 'SWISSIMAGE (Svizzera)',
+    provider: 'swisstopo – Ufficio federale di topografia',
+    tiles: ['https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg'],
+    tileSize: 256,
+    minzoom: 10,
+    maxzoom: 20,
+    bounds: [5.9, 45.8, 10.5, 47.85],
+    resolutionM: 0.1,
+    date: 'Aggiornamento a rotazione (ciclo di 3 anni), data per zona non indicata',
+    season: 'non-nota',
+    whiteNoData: true,
+    attribution: '<a href="https://www.swisstopo.admin.ch/en/orthoimage-swissimage-10" target="_blank" rel="noopener">© swisstopo</a> SWISSIMAGE',
+    license: 'Open Government Data swisstopo (uso libero con citazione della fonte)',
+    licenseUrl: 'https://www.geo.admin.ch/en/general-terms-of-use-fsdi',
+    status: 'verified',
+    verifiedOn: '2026-12-06',
+    notes: 'Fair use WMTS: 1200 richieste/minuto. Da z10: sotto, panoramiche anche fuori dalla Svizzera. Fuori copertura tessere bianche (tolte dal filtro).',
+  },
+  {
+    id: 'at-basemap',
+    label: 'Ortofoto basemap.at (Austria)',
+    provider: 'basemap.at – geoland.at (Länder austriaci)',
+    tiles: ['https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg'],
+    tileSize: 256,
+    minzoom: 10,
+    maxzoom: 19,
+    bounds: [9.5, 46.35, 17.2, 49.05],
+    resolutionM: 0.29,
+    date: 'Aggiornamento annuale a rotazione, data per zona non indicata',
+    season: 'non-nota',
+    whiteNoData: true,
+    attribution: 'Datenquelle: <a href="https://basemap.at" target="_blank" rel="noopener">basemap.at</a> (CC BY 4.0)',
+    license: 'CC BY 4.0 (Open Government Data Österreich)',
+    licenseUrl: 'https://basemap.at/en',
+    status: 'verified',
+    verifiedOn: '2026-12-06',
+    notes: '29 cm in generale, 15 cm nelle aree di dettaglio (dichiarato). Fuori dall’Austria tessere bianche (tolte dal filtro) o 404.',
+  },
+  {
+    id: 'de-by-dop',
+    label: 'Ortofoto Baviera',
+    provider: 'Bayerische Vermessungsverwaltung',
+    tiles: ['https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}'],
+    tileSize: 256,
+    maxzoom: 19,
+    bounds: [8.95, 47.25, 13.85, 50.6],
+    resolutionM: 0.4,
+    date: 'Data non indicata',
+    season: 'non-nota',
+    whiteNoData: true,
+    attribution:
+      '© Datenquellen: <a href="https://geodaten.bayern.de/odd/m/3/pdf/WMTS_Nutzungshinweise.pdf" target="_blank" rel="noopener">Bayerische Vermessungsverwaltung</a>, ' +
+      'Europäische Union, enthält Copernicus Sentinel-2 Daten 2018, verarbeitet durch das BKG',
+    license: 'Uso libero, anche commerciale, con citazione della fonte (note d’uso WMTS)',
+    licenseUrl: 'https://geodaten.bayern.de/odd/m/3/pdf/WMTS_Nutzungshinweise.pdf',
+    status: 'partial',
+    verifiedOn: '2026-12-06',
+    notes: 'Risoluzione del WMTS non indicata (0,4 m è quella del WMS DOP40: ipotesi). Fuori dalla Baviera tessere bianche.',
+  },
+  {
+    id: 'fr-ign',
+    label: 'BD ORTHO IGN (Francia)',
+    provider: 'IGN – Institut national de l’information géographique et forestière',
+    tiles: [
+      'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS&STYLE=normal' +
+        '&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+    ],
+    tileSize: 256,
+    // Fino a z12 il servizio mostra un satellitare con nubi anche fuori dalla Francia.
+    minzoom: 13,
+    // Nessun bianco, ma il 404 fuori copertura deve diventare una tessera vuota: altrimenti
+    // MapLibre stira la tessera genitore.
+    whiteNoData: true,
+    maxzoom: 19,
+    bounds: [5.0, 43.5, 7.8, 46.6],
+    resolutionM: 0.2,
+    date: 'Voli a ciclo triennale, data per zona non indicata',
+    season: 'non-nota',
+    attribution: '<a href="https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO" target="_blank" rel="noopener">IGN – BD ORTHO®</a> (Licence Ouverte)',
+    license: 'Licence Ouverte / Open Licence',
+    licenseUrl: 'https://cartes.gouv.fr/rechercher-une-donnee/dataset/IGNF_BD-ORTHO',
+    status: 'verified',
+    verifiedOn: '2026-12-06',
+    notes: 'Limitata alle Alpi francesi (bounds), da z13. Fuori copertura 404 (diventa una tessera vuota).',
+  },
+];
+
 export const IMAGERY: ImagerySource[] = [
   bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
   bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),
@@ -256,6 +357,7 @@ export const IMAGERY: ImagerySource[] = [
   bz('bz-1982', 'Aerial-1982-1985-BW', 'Ortofoto Alto Adige 1982–85 (bianco e nero)', 1, '1982–1985', 'non-nota'),
   agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
   agea(2024, 'Veneto, Lombardia, Piemonte, Valle d’Aosta (e regioni non alpine)'),
+  ...ALPINE_NEIGHBOURS,
   {
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
@@ -376,7 +478,7 @@ const withBase = (primary: string): string[] => ['s2cloudless-2024', 'tn-2015', 
 
 export const IMAGERY_SETS: ImagerySet[] = [
   // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
-  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023', 'bz-2023'] },
+  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'] },
   { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023'] },
   { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', 'tn-2015'] },
   { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },

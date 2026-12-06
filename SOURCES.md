@@ -183,6 +183,21 @@ Nel visualizzatore le tessere Mapterhorn arrivano fino a z15. IPOTESI: dove la f
 | Licenza | FATTO: dati cartografici regionali in IODL 2.0 con attribuzione alla Regione del Veneto (https://www.regione.veneto.it/web/ambiente-e-territorio/condizioni-di-utilizzo-geoportale). |
 | Scaricamento | NON VERIFICATO: il geoportale https://idt2.regione.veneto.it/ risponde "il servizio non è disponibile" dal browser automatico (2026-12-06). Contatto indicato dalla Regione: idt@regione.veneto.it. |
 
+## Ortofoto dei paesi alpini confinanti (verificato 2026-12-06)
+
+Tutti i servizi: WMTS in EPSG:3857, tessere 256 px, CORS `Access-Control-Allow-Origin: *`, nessuna credenziale. Prova di tessera da origine github.io.
+
+| Paese | Endpoint | Zoom | Fuori copertura | Licenza e limiti |
+|---|---|---|---|---|
+| Svizzera | `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg` | fino a z20 (z21 → 400) | bianco opaco da z10; z8–9 panoramica anche oltre confine | FATTO: geodati gratuiti swisstopo, uso libero anche commerciale con citazione della fonte; fair use WMTS 1200 richieste/minuto, 631 milioni/anno (https://www.geo.admin.ch/en/general-terms-of-use-fsdi). IPOTESI: dicitura "© swisstopo" (record INSPIRE, non la pagina "source reference", che non si è caricata). |
+| Austria | `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg` | fino a z19 | bianco opaco o 404 **senza CORS** (il browser lo vede come errore di rete); z8 panoramica oltre confine | FATTO: CC BY 4.0 (OGD Österreich), dicitura "Datenquelle: basemap.at" con link (https://basemap.at/en). 29 cm, 15 cm nelle aree di dettaglio (dichiarato). Limiti di richieste non trovati. |
+| Baviera | `https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}` (dal GetCapabilities ufficiale `geoservices.bayern.de/od/wmts/geobasis/v1`) | fino a z19 | bianco opaco a ogni zoom | FATTO: `Fees: kostenfrei`; uso commerciale e non, con la dicitura delle note d'uso (https://geodaten.bayern.de/odd/m/3/pdf/WMTS_Nutzungshinweise.pdf). Risoluzione del WMTS non indicata (0,4 m: IPOTESI dal WMS DOP40). |
+| Francia | `https://data.geopf.fr/wmts?…LAYER=ORTHOIMAGERY.ORTHOPHOTOS&TILEMATRIXSET=PM…` | fino a z19 | 404 da z13; **fino a z12 satellitare con nubi anche fuori dalla Francia** | FATTO: BD ORTHO, Licence Ouverte (scheda cartes.gouv.fr IGNF_BD-ORTHO), 20 cm, ciclo triennale. Limiti di richieste: pagina "Limite d'usage" non letta. |
+
+Scelte nel visualizzatore (misurate in Chromium, 2026-12-06): il bianco piatto si toglie con il filtro già usato per il Trentino (protocollo `whitemask://`), che trasforma anche 404 ed errori di rete in tessera vuota (altrimenti MapLibre stira la tessera genitore: visto a Zermatt con la Francia z12). Livello minimo: z10 per Svizzera e Austria, z13 per la Francia. Ordine: Baviera < Svizzera < AGEA/Austria/Francia < Alto Adige. Viste controllate: Zermatt (SWISSIMAGE), Cervino lato italiano (AGEA 2024), Engadina (SWISSIMAGE), confine Svizzera–Italia al Passo del Groppo, Innsbruck e Zugspitze (basemap.at), Chamonix (IGN). Slovenia: ortofoto GURS CC BY 4.0, ma il WMTS è in EPSG:3794 (IPOTESI dai metadati): non usabile senza riproiezione, rinviata.
+
+Terreno a confronto (misura 2026-12-06): le tessere Mapterhorn oltre z15 esistono in Svizzera e Austria (z17) e Slovenia (z16); rispetto a z15 ingrandita, scarto RMS 1,3 m al Cervino (max 34 m), 0,4 m al Grossglockner, 0,3 m al Triglav, 0,05 m all'Ortles (z17 ricampionata). A vista la differenza al Cervino è minima: lasciato maxzoom 15.
+
 ## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
 
 | Servizio | Limite | Fonte |

@@ -3,6 +3,7 @@ import { HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySourc
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
+import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
@@ -49,8 +50,9 @@ export function demSource(mode: TerrainMode, extra: string[] = []): SourceSpecif
 function rasterSource(s: ImagerySource): SourceSpecification {
   return {
     type: 'raster',
-    tiles: s.tiles,
+    tiles: s.whiteNoData ? s.tiles.map((t) => `${WHITE_MASK_PROTOCOL}://${t}`) : s.tiles,
     tileSize: s.tileSize,
+    ...(s.minzoom ? { minzoom: s.minzoom } : {}),
     maxzoom: s.maxzoom,
     ...(s.bounds ? { bounds: s.bounds } : {}),
     attribution: s.attribution,
@@ -58,13 +60,17 @@ function rasterSource(s: ImagerySource): SourceSpecification {
 }
 
 /**
- * Ordine di disegno: fallback in fondo, poi Trentino e AGEA nazionale, poi Alto Adige
- * (tutte trasparenti fuori copertura, quindi la fonte provinciale vince dove c'è).
+ * Ordine di disegno: fallback in fondo; poi le fonti che alle basse risoluzioni mostrano
+ * immagini anche oltre confine (Baviera, poi Svizzera); poi Trentino, AGEA, Austria e Francia;
+ * in cima l'Alto Adige. Fuori copertura sono tutte trasparenti, quindi dove ci sono più fonti
+ * vince quella più in alto.
  */
 export function drawRank(s: ImagerySource): number {
   if (s.fallback) return 0;
-  if (s.id.startsWith('tn-') || s.id.startsWith('agea-')) return 1;
-  return 2;
+  if (s.id.startsWith('de-')) return 1;
+  if (s.id.startsWith('ch-')) return 2;
+  if (/^(tn|agea|at|fr)-/.test(s.id)) return 3;
+  return 4;
 }
 
 /**

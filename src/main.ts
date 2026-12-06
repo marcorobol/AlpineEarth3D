@@ -11,6 +11,7 @@ import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
+import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { MyLocation } from './map/myLocation';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
@@ -28,6 +29,7 @@ const fmtRes = fmt.res;
 
 maplibregl.setWorkerUrl(workerUrl);
 registerPatProtocol();
+registerWhiteMaskProtocol();
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
 const contoursUrl = setupContours(maplibregl as unknown as Parameters<typeof setupContours>[0]);
 
