@@ -9,6 +9,7 @@ export interface SheetState {
   terrain: TerrainMode;
   hillshade: boolean;
   labels: boolean;
+  contours: boolean;
   stats: boolean;
 }
 
@@ -17,6 +18,7 @@ export interface SheetCallbacks {
   onTerrain(mode: TerrainMode): void;
   onHillshade(on: boolean): void;
   onLabels(on: boolean): void;
+  onContours(on: boolean): void;
   onStats(on: boolean): void;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
@@ -76,6 +78,7 @@ export class LayersSheet {
         terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico pubblico: 2,5 m in Alto Adige, 5 m in Trentino, tessere fino a z15.'),
       ]),
       switchRow('Nomi di cime, paesi e strade', state.labels, (v) => this.cb.onLabels(v)),
+      switchRow('Curve di livello', state.contours, (v) => this.cb.onContours(v)),
       switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
       h(

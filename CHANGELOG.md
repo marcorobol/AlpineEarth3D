@@ -4,6 +4,7 @@
 
 ### Aggiunto
 - Pulsante "La mia posizione": geolocalizzazione del browser, punto sul terreno 3D con cerchio di precisione, aggiornato finché attivo; zoom in base alla precisione; avvisi per permesso negato, posizione non disponibile o tempo scaduto. La posizione resta nel browser (informativa aggiornata). Verificato con posizione simulata al Passo Pordoi, cambio di terreno e permesso negato.
+- Curve di livello (interruttore nel pannello Livelli, spento di default): calcolate nel browser con maplibre-contour dalle tessere Mapterhorn, equidistanza da 200 m a 20 m secondo lo zoom (mai sotto 20 m), direttrici ogni 5 curve con la quota. Funzionano ovunque; nessun dato o servizio nuovo.
 - Informativa sulla privacy (`privacy.html`, art. 13 GDPR), collegata dal pannello Livelli: titolare, dati trattati, servizi esterni con link alle loro informative (verificati 2026-12-06), trasferimenti extra UE, diritti.
 - Statistiche delle visite sul sito pubblicato con Cloudflare Web Analytics (senza cookie), solo nelle build di GitHub Pages.
 - Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
@@ -17,6 +18,7 @@
 - Rotazione col mouse come in Google Earth: tasto destro (o Ctrl + trascina) gira e inclina attorno al punto del terreno sotto il cursore (`dragRotate` di MapLibre con `around: 'pointer'`). Il verso non dipende più da dove si clicca. Misurato in Chromium: il punto cliccato resta entro 0,1 px durante rotazioni e inclinazioni, contro 190 px con la rotazione attorno al centro. Al limite di inclinazione (85°) il punto può spostarsi. Se il trascinamento parte dal cielo si ruota attorno al centro.
 
 ### Corretto
+- Zone bianche sull'ortofoto Trentino 2015 al Pordoi (e lungo il confine provinciale). Fuori dalla copertura il WMS PAT restituisce, anche a piena risoluzione, un riempimento quasi-bianco piatto e opaco. Prima il filtro valeva solo per le panoramiche. Ora sulle tessere sotto i 2 km si tolgono le regioni quasi-bianche (≥ 246 per canale) che toccano il bordo, sono piatte (salti ≤ 3 tra pixel vicini) e superano i 512 px: sotto si vede Sentinel-2. Misurato su tessere reali: Pordoi z16–z18 tolto al 100%; neve e calcare di Marmolada, Pale e Adamello a z17–z18 intatti (0 px tolti); tetti di Canazei intatti. Verificato in Chromium sulle viste del Pordoi.
 - Lago di Garda (e altre aree dove Mapterhorn si ferma prima di z15): zoomando, il terreno vicino alla camera scendeva a 0 m con uno scalino verticale. Il DEM HD ora usa la tessera Mapterhorn genitore quando quella richiesta risponde 404 (verificato a Riva: quota a terra 65 m invece di 0 m).
 
 ## 0.5.0 — 2026-12-06

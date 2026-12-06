@@ -3,6 +3,7 @@ import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, SEASONS, imageryById } from 
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
 import { LABEL_LAYER_IDS } from '../src/map/labels';
+import { CONTOUR_LAYER_IDS, CONTOUR_THRESHOLDS } from '../src/map/contours';
 
 const set = IMAGERY_SETS.find((s) => s.id === 'recenti')!;
 const style = (terrain: 'hd' | 'dsm' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
@@ -31,6 +32,24 @@ describe('buildStyle', () => {
     for (const terrain of ['hd', 'dsm', 'mapterhorn'] as const)
       for (const labels of [true, false])
         expect(validateStyleMin(buildStyle({ terrain, imagerySet: set, hillshade: true, labels }))).toEqual([]);
+  });
+
+  it('contours: valid style, below the labels, following the toggle, never closer than 20 m', () => {
+    const url = 'dem-contour://{z}/{x}/{y}?thresholds=x';
+    for (const visible of [true, false]) {
+      const st = buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels: true, contours: { url, visible } });
+      expect(validateStyleMin(st)).toEqual([]);
+      const ids = st.layers.map((l) => l.id);
+      for (const id of CONTOUR_LAYER_IDS) {
+        expect(ids.indexOf(id)).toBeLessThan(ids.indexOf('label-anchor'));
+        expect(st.layers.find((l) => l.id === id)?.layout?.visibility).toBe(visible ? 'visible' : 'none');
+      }
+    }
+    expect(buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true }).sources.contours).toBeUndefined();
+    for (const [minor, major] of Object.values(CONTOUR_THRESHOLDS)) {
+      expect(minor).toBeGreaterThanOrEqual(20);
+      expect(major % minor).toBe(0);
+    }
   });
 
   it('labels are drawn on top of imagery and hillshade, and follow the toggle', () => {

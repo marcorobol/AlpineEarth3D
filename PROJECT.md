@@ -85,7 +85,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 ## Stato al 2026-12-06 (v0.3.0)
 - Fase 1, verifica endpoint: Mapterhorn, WMTS ortofoto BZ, WMS ortofoto TN 2015 ed EOxCloudless verificati (HTTPS, CORS, CRS, zoom, licenze) — dettagli in SOURCES.md.
 - Fase 1, MVP implementato (MapLibre) e verificato visivamente con Chromium headless (rendering software): 4 viste della Sella, primo caricamento 4–8 s; FPS su GPU reale non ancora misurati. Vedi CHANGELOG 0.1.1.
-- Il WMS PAT 2015 restituisce bianco di "nessun dato" alle basse risoluzioni: mitigato con ordine dei layer e filtro mirato; soluzione definitiva = ortofoto TN locali in COG nella pipeline propria.
+- Il WMS PAT 2015 restituisce bianco di "nessun dato" alle basse risoluzioni e, fuori dal confine provinciale, anche a piena risoluzione (riempimento quasi-bianco piatto, misurato al Pordoi il 2026-12-06): mitigato con ordine dei layer e due filtri mirati (connesso al bordo per le panoramiche, piatto per la piena risoluzione); soluzione definitiva = ortofoto TN locali in COG nella pipeline propria.
 - Fatto rilevante: Mapterhorn usa per la regione DTM a 5 m (TN) e 2,5 m (BZ), maxzoom effettivo z15. Per arrivare a 0,5-1 m serve una pipeline propria dai DTM provinciali originali (Fase 2).
 - Decisione: MapLibre GL JS 6 (prototipo CesiumJS misurato, vedi Fase 2). Rilievo sempre in scala reale: rimosso il controllo di esagerazione verticale (richiesta dell'utente, 2026-12-06).
 - Fase 2: DEM HD per l'Alto Adige operativo; nei fondovalle ~7× dettaglio rispetto a Mapterhorn, in montagna guadagno minimo (stessa fonte 2,5 m). Il vero salto in quota richiede il LiDAR PAT 0,5 m (Trentino) e, per le pareti, mesh fotogrammetriche.

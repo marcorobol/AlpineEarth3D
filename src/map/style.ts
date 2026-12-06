@@ -2,6 +2,7 @@ import type { StyleSpecification, SourceSpecification, LayerSpecification } from
 import { HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
+import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
@@ -18,6 +19,8 @@ export interface StyleOptions {
   hillshade: boolean;
   /** Nomi di cime, località, strade e acque (OpenFreeMap). */
   labels?: boolean;
+  /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
+  contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
   extraDemAttribution?: string[];
 }
@@ -93,6 +96,10 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     layout: { visibility: o.hillshade ? 'visible' : 'none' },
     paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#1d2a36' },
   });
+  if (o.contours) {
+    sources[CONTOURS_SOURCE_ID] = contourSource(o.contours.url);
+    layers.push(...contourLayers(o.contours.visible));
+  }
   sources[LABELS_SOURCE_ID] = labelSource();
   layers.push(...labelLayers(o.labels ?? false));
   return {
