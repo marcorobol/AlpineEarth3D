@@ -156,6 +156,33 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Limiti d'uso | Non trovati: nessun limite di richieste pubblicato. Il servizio è chiamato direttamente dal browser, senza Worker. |
 | Prova nel visualizzatore | FATTO (2026-12-06, Chromium, set "Più recenti"): Canazei → AGEA 2023 al centro; Arabba e Marmolada sud (Veneto) → AGEA 2024; Selva → Alto Adige 2023 (la fonte provinciale resta sopra). 470 tessere AGEA, tutte 200. A z18 il dettaglio è paragonabile all'ortofoto TN 2015. |
 
+## Terreno fuori dal Trentino-Alto Adige — verifica 2026-12-06
+
+### Cosa usa Mapterhorn (fatto: https://download.mapterhorn.com/attribution.json)
+| Zona | Fonte Mapterhorn | Passo |
+|---|---|---|
+| Svizzera | swissALTI3D (swisstopo, OGD) | 0,5 m |
+| Austria | ALS-DGM BEV (CC BY 4.0); Carinzia, Salisburgo 1 m | 1 m |
+| Baviera | DGM1 (CC BY 4.0) | 1 m |
+| Slovenia | DMR ARSO (CC BY 4.0) | 1 m |
+| Francia | IGN LiDAR HD (Licence Ouverte 2.0) | 0,5 m |
+| Valle d'Aosta | DTM regionale (CC BY 4.0) | 2 m |
+| Alto Adige | DGM 2,5 m (CC0) | 2,5 m |
+| Trentino | LiDAR PAT 2014/2018 (CC BY 2.5) | 5 m |
+| Lombardia | DTM 5×5 ed. 2015 (CC BY 4.0) | 5 m |
+| Piemonte | DTM 5 ICE 2009–2011 (CC BY 4.0) | 5 m |
+| Veneto, Friuli | nessuna fonte regionale nell'elenco → TINITALY (INGV, CC BY 4.0) | 10 m |
+
+Nel visualizzatore le tessere Mapterhorn arrivano fino a z15. IPOTESI: dove la fonte è a 0,5–1 m il dettaglio è comunque limitato da z15, non dalla fonte.
+
+### Veneto
+| Voce | Esito |
+|---|---|
+| DTM regionale | FATTO (poster ASITA 2024, Regione Veneto): DTM "derivato" a 5 m da oltre 40 rilievi LiDAR, copertura LiDAR ~80% della regione; DTM 1 m da LiDAR 2017 e 2021 su Cortina. https://www.asita.it/wp-content/uploads/2024/12/poster_vincenzi_asita.pdf |
+| Servizio | FATTO: `https://idt2-geoserver.regione.veneto.it/geoserver/ows` — WMS con `rv:DTM_RV_5m_3003` (10,56–13,25 E, 44,72–46,75 N) e `rv:DTM_2m_clip` (Cortina, 11,99–12,26 E, 46,46–46,68 N); `Fees`/`AccessConstraints` NONE; CORS rimanda l'origine (verificato con github.io). WCS **disabilitato** ("Service WCS is disabled"). `GetMap` in `image/geotiff` restituisce un'immagine colorata (palette/RGB), non le quote: **non usabile come terreno**. |
+| Licenza | FATTO: dati cartografici regionali in IODL 2.0 con attribuzione alla Regione del Veneto (https://www.regione.veneto.it/web/ambiente-e-territorio/condizioni-di-utilizzo-geoportale). |
+| Scaricamento | NON VERIFICATO: il geoportale https://idt2.regione.veneto.it/ risponde "il servizio non è disponibile" dal browser automatico (2026-12-06). Contatto indicato dalla Regione: idt@regione.veneto.it. |
+
 ## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
 
 | Servizio | Limite | Fonte |
@@ -183,4 +210,4 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
 
 ## Non ancora verificato
-TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
+TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
