@@ -28,6 +28,8 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /${{ github.event.repository.name }}/
+          # Cloudflare Web Analytics (senza cookie): token pubblico del sito, non un segreto.
+          CF_WEB_ANALYTICS_TOKEN: a4f2eb20cd2e48949f4f0a25f22c6bbe
           # URL del Cloudflare Worker: variable o secret di repo PAT_WMS_PROXY (non è un dato
           # riservato: finisce nel JS pubblico). Se manca, il layer Ortofoto Trentino 2015 non
           # carica su Pages (le altre sorgenti sì).

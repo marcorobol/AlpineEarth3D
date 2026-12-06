@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 ### Aggiunto
+- Statistiche delle visite sul sito pubblicato con Cloudflare Web Analytics (senza cookie), solo nelle build di GitHub Pages.
 - Nomi di cime (con quota), passi, paesi e frazioni, strade, laghi e fiumi, da OpenFreeMap (OpenStreetMap, gratuito, senza chiave): interruttore "Nomi di cime, paesi e strade" nel pannello Livelli, attivo di default. Etichette vettoriali dritte sullo schermo alla quota del terreno, in italiano dove OSM lo ha. Stile controllato con il validatore ufficiale di MapLibre nei test.
 
 ### Cambiato
