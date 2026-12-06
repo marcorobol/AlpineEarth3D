@@ -57,10 +57,13 @@ function rasterSource(s: ImagerySource): SourceSpecification {
   };
 }
 
-/** Ordine di disegno: fallback in fondo, poi Trentino, poi Alto Adige (trasparente fuori provincia). */
+/**
+ * Ordine di disegno: fallback in fondo, poi Trentino e AGEA nazionale, poi Alto Adige
+ * (tutte trasparenti fuori copertura, quindi la fonte provinciale vince dove c'è).
+ */
 export function drawRank(s: ImagerySource): number {
   if (s.fallback) return 0;
-  if (s.id.startsWith('tn-')) return 1;
+  if (s.id.startsWith('tn-') || s.id.startsWith('agea-')) return 1;
   return 2;
 }
 

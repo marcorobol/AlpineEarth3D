@@ -217,6 +217,33 @@ function bz(
   };
 }
 
+/**
+ * Ortofoto nazionali AGEA (servizio di tessere ArcGIS, EPSG:3857, 256 px). Verificato 2026-12-06:
+ * CORS presente, JPEG dentro la copertura e PNG trasparente fuori, pixel dichiarato 0,2 m,
+ * licenza CC BY 4.0 (note legali del Geoportale AGEA). Ogni anno copre un gruppo di regioni;
+ * mesi di volo non indicati nel catalogo. Fonte dell'idea: TopoAlpin; dati verificati su AGEA.
+ */
+function agea(year: number, regions: string): ImagerySource {
+  return {
+    id: `agea-${year}`,
+    label: `Ortofoto AGEA ${year}`,
+    provider: 'AGEA – Agenzia per le Erogazioni in Agricoltura',
+    tiles: [`https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_${year}/ImageServer/tile/{z}/{y}/{x}`],
+    tileSize: 256,
+    maxzoom: 19,
+    bounds: [6.6, 35.4, 18.6, 47.1],
+    resolutionM: 0.2,
+    date: `${year}, mesi non indicati`,
+    season: 'non-nota',
+    attribution: `<a href="https://geoportale.agea.gov.it/legal-notes" target="_blank" rel="noopener">AGEA – Ortofoto ${year}</a> (CC BY 4.0)`,
+    license: 'CC BY 4.0',
+    licenseUrl: 'https://geoportale.agea.gov.it/legal-notes',
+    status: 'verified',
+    verifiedOn: '2026-12-06',
+    notes: `Copertura ${year}: ${regions}.`,
+  };
+}
+
 export const IMAGERY: ImagerySource[] = [
   bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
   bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),
@@ -229,6 +256,8 @@ export const IMAGERY: ImagerySource[] = [
   bz('bz-2006', 'Aerial-2006-RGB', 'Ortofoto Alto Adige 2006', 0.5, '2006, mesi non indicati', 'non-nota'),
   bz('bz-1999', 'Aerial-1999-RGB', 'Ortofoto Alto Adige 1999', 1, '1999, mesi non indicati', 'non-nota'),
   bz('bz-1982', 'Aerial-1982-1985-BW', 'Ortofoto Alto Adige 1982–85 (bianco e nero)', 1, '1982–1985', 'non-nota'),
+  agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
+  agea(2024, 'Veneto, Lombardia, Piemonte, Valle d’Aosta (e regioni non alpine)'),
   {
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
@@ -348,7 +377,10 @@ export interface ImagerySet {
 const withBase = (primary: string): string[] => ['s2cloudless-2024', 'tn-2015', primary];
 
 export const IMAGERY_SETS: ImagerySet[] = [
-  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: withBase('bz-2023') },
+  // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
+  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023', 'bz-2023'] },
+  { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023'] },
+  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', 'tn-2015'] },
   { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },
   { id: 'bz-2015', label: '2015', primary: 'bz-2015', layers: withBase('bz-2015') },
   { id: 'bz-2014-agea', label: '2014 AGEA', primary: 'bz-2014-agea', layers: withBase('bz-2014-agea') },

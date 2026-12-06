@@ -793,3 +793,44 @@ output,
   border-radius: var(--r-s);
   background: rgba(255, 255, 255, 0.7);
 }
+
+/* ------------------------------------------------ la mia posizione */
+.locate-btn[data-state='on'] {
+  color: #2f7fe0;
+}
+
+.locate-btn[data-state='locating'] svg {
+  animation: locate-blink 1s ease-in-out infinite;
+}
+
+@keyframes locate-blink {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.my-location {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #2f7fe0;
+  border: 3px solid #fff;
+  box-shadow: 0 0 0 0 rgba(47, 127, 224, 0.5), 0 1px 4px rgba(0, 0, 0, 0.35);
+  animation: my-location-pulse 2s ease-out infinite;
+}
+
+@keyframes my-location-pulse {
+  70% {
+    box-shadow: 0 0 0 14px rgba(47, 127, 224, 0), 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(47, 127, 224, 0), 0 1px 4px rgba(0, 0, 0, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .my-location,
+  .locate-btn[data-state='locating'] svg {
+    animation: none;
+  }
+}

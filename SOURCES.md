@@ -153,6 +153,18 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Resa | DECISIONE: curva a radice quadrata (non il guadagno lineare 2,5 degli esempi CDSE) per non saturare la neve; verificata visivamente su Sella e Marmolada il 2026-12-05. |
 | Licenza | IPOTESI da confermare sul testo legale: dati Copernicus Sentinel liberi e gratuiti con attribuzione "Contains modified Copernicus Sentinel data [anno]". La pagina Terms della documentazione CDSE risponde 404. |
 
+## Ortofoto nazionali AGEA 2023/2024 — ImageServer ArcGIS (verificato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Segnalazione | FATTO: TopoAlpin (topoalpin.app) scarica le tessere del Trentino da `geoportale.agea.gov.it` (segnalato dall'utente). |
+| Endpoint | FATTO: `https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_{anno}/ImageServer/tile/{z}/{y}/{x}` — EPSG:3857, tessere 256 px, pixel 0,2 m (fino a z19). JPEG dentro la copertura, PNG trasparente fuori. CORS: rimanda l'origine richiesta. Nessuna credenziale. |
+| Copertura | FATTO (servizi per anno): 2022 Abruzzo, Liguria, Marche, Puglia, Sardegna, Sicilia, Toscana; 2023 Basilicata, Campania, Emilia-Romagna, Friuli Venezia Giulia, Lazio, Trentino-Alto Adige, Umbria; 2024 Calabria, Lombardia, Molise, Piemonte, Valle d'Aosta, Veneto. Mesi di volo non indicati. |
+| Licenza | FATTO: note legali del geoportale (https://geoportale.agea.gov.it/legal-notes): ortofoto RGB in riuso con CC BY 4.0, dati di elevato valore (Reg. UE 2023/138). IPOTESI: la licenza vale anche per le tessere del servizio, non solo per i GeoTIFF scaricabili citati dal testo. |
+| Informativa | FATTO: https://geoportale.agea.gov.it/privacy-cookie (titolare AGEA, Roma). |
+| Limiti d'uso | Non trovati: nessun limite di richieste pubblicato. Il servizio è chiamato direttamente dal browser, senza Worker. |
+| Prova nel visualizzatore | FATTO (2026-12-06, Chromium, set "Più recenti"): Canazei → AGEA 2023 al centro; Arabba e Marmolada sud (Veneto) → AGEA 2024; Selva → Alto Adige 2023 (la fonte provinciale resta sopra). 470 tessere AGEA, tutte 200. A z18 il dettaglio è paragonabile all'ortofoto TN 2015. |
+
 ## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
 
 | Servizio | Limite | Fonte |
@@ -180,4 +192,4 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
 
 ## Non ancora verificato
-TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
+TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
