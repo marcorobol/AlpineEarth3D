@@ -1,5 +1,5 @@
 import { addProtocol } from 'maplibre-gl';
-import { bboxWidthFromUrl, maskConnectedNearWhite, PAT_MASK_MIN_TILE_M } from '../lib/nodataMask';
+import { bboxWidthFromUrl, maskConnectedNearWhite, maskFlatNearWhite, PAT_MASK_MIN_TILE_M } from '../lib/nodataMask';
 import { resolvePatUrl } from '../lib/patUrl';
 
 /**
@@ -19,15 +19,18 @@ export function registerPatProtocol(): void {
     if (!res.ok) throw new Error(`PAT WMS ${res.status}`);
     const blob = await res.blob();
     const width = bboxWidthFromUrl(path);
-    // Tessere ad alta risoluzione: già pulite, nessuna elaborazione.
-    if (width === null || width < PAT_MASK_MIN_TILE_M) return { data: await blob.arrayBuffer() };
+    if (width === null) return { data: await blob.arrayBuffer() };
 
     const bmp = await createImageBitmap(blob);
     const canvas = new OffscreenCanvas(bmp.width, bmp.height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(bmp, 0, 0);
     const img = ctx.getImageData(0, 0, bmp.width, bmp.height);
-    maskConnectedNearWhite(img.data, bmp.width, bmp.height);
+    // Panoramiche: bianco sfumato dal ricampionamento. Piena risoluzione: solo riempimento piatto
+    // (fuori dal confine provinciale, es. Pordoi), così neve e calcare restano.
+    const cleared =
+      width >= PAT_MASK_MIN_TILE_M ? maskConnectedNearWhite(img.data, bmp.width, bmp.height) : maskFlatNearWhite(img.data, bmp.width, bmp.height);
+    if (cleared === 0) return { data: await blob.arrayBuffer() };
     ctx.putImageData(img, 0, 0);
     const out = await canvas.convertToBlob({ type: 'image/png' });
     return { data: await out.arrayBuffer() };

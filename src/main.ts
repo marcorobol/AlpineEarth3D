@@ -8,6 +8,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
+import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { topCoveringSource } from './map/coverage';
@@ -26,6 +27,8 @@ const fmtRes = fmt.res;
 
 maplibregl.setWorkerUrl(workerUrl);
 registerPatProtocol();
+// Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
+const contoursUrl = setupContours(maplibregl as unknown as Parameters<typeof setupContours>[0]);
 
 // ------------------------------------------------------------------ stato
 interface AppState {
@@ -33,10 +36,11 @@ interface AppState {
   terrain: TerrainMode;
   hillshade: boolean;
   labels: boolean;
+  contours: boolean;
   stats: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, contours: false, stats: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -71,7 +75,7 @@ const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
 const hasHash = /^#\d/.test(location.hash);
 const map = new maplibregl.Map({
   container: 'map',
-  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, extraDemAttribution: demExtra(state.terrain) }),
+  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain) }),
   center: START_PLACE.center,
   zoom: START_PLACE.zoom,
   pitch: START_PLACE.pitch,
@@ -108,7 +112,7 @@ const rail = new ControlRail(
 
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
-  { imagerySet: state.imagerySet, terrain: state.terrain, hillshade: state.hillshade, labels: state.labels, stats: state.stats },
+  { imagerySet: state.imagerySet, terrain: state.terrain, hillshade: state.hillshade, labels: state.labels, contours: state.contours, stats: state.stats },
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
@@ -120,7 +124,7 @@ const sheet = new LayersSheet(
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, extraDemAttribution: demExtra(mode) }));
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }));
       map.once('style.load', applyImageryVisibility);
     },
     onHillshade: (on) => {
@@ -132,6 +136,11 @@ const sheet = new LayersSheet(
       state.labels = on;
       save();
       for (const id of LABEL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    },
+    onContours: (on) => {
+      state.contours = on;
+      save();
+      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
     onStats: (on) => {
       state.stats = on;
@@ -250,6 +259,8 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
   const sourceId = (e as unknown as { sourceId?: string }).sourceId;
   if (sourceId === TERRAIN_SOURCE_ID || sourceId === HILLSHADE_SOURCE_ID) {
     notices.report('Terreno', 'Il terreno può risultare piatto in quest’area.');
+  } else if (sourceId === CONTOURS_SOURCE_ID) {
+    notices.report('Curve di livello', 'Non disponibili in quest’area al momento.');
   } else if (sourceId === LABELS_SOURCE_ID) {
     notices.report('Nomi (OpenFreeMap)', 'Le etichette non sono disponibili al momento.');
   } else if (sourceId && IMAGERY.some((s) => s.id === sourceId)) {

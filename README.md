@@ -92,7 +92,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni, con la nuvolosità della scena), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni, con la nuvolosità della scena), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), curve di livello (fino a 20 m), ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
@@ -116,6 +116,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Ortofoto Trentino ferma al 2015; Veneto senza ortofoto (resta Sentinel-2 10 m).
 - Immagini stagionali datate solo da Sentinel-2 (10 m): nessuna ortofoto invernale ad alta risoluzione. La nuvolosità indicata è della scena intera, non della vista. Quota CDSE gratuita: circa 200 viste nuove al mese.
 - Ortofoto TN alle basse risoluzioni: nevai/ghiacciai estesi che toccano il bordo della tessera possono mostrare il layer sottostante (effetto del filtro "nessun dato").
+- Ortofoto TN fuori dal confine provinciale (es. Pordoi verso il Veneto): il riempimento bianco del WMS viene tolto anche a piena risoluzione, e lì si vede Sentinel-2 a 10 m. Neve sovraesposta perfettamente piatta, se tocca il bordo della tessera per più di 512 px, verrebbe trattata allo stesso modo.
 - Pareti verticali con texture stirata (ortofoto 2D su DEM).
 - DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
