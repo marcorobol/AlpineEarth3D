@@ -94,6 +94,8 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 
 - Immagini datate: Sentinel-2 L2A dal CDSE (account dell'utente, piano gratuito, client OAuth nei secret del Worker). Prima fonte reale invernale/primaverile, ma a 10 m. Decisione 2026-12-06; quota circa 200 viste nuove al mese, da monitorare.
 
+- DSM Trentino sul sito pubblico: la PAT non ha servizi dal vivo per il DSM (ricontrollato 2026-12-06: WCS vuoto, WMS solo ombreggiature). Decisione 2026-12-06: tessere proprie in archivio PMTiles su Cloudflare R2 (account dell'utente, piano gratuito 10 GB), servite dal Worker su `/dem/<id>.pmtiles`. Nel piano gratuito sta il Trentino fino a z16 più la piena risoluzione (z18) su aree scelte. Il download dei fogli oltre Canazei richiede autorizzazione esplicita (~31 MB di ASC per km²).
+
 - Statistiche: solo Cloudflare Web Analytics aggregato (senza cookie). Decisione 2026-12-06: niente statistiche sui luoghi o sulle zone visualizzate (né via percorso `/luogo/…` né via Worker). Informativa in `privacy.html`, senza nome né email del gestore (contatto tramite issue GitHub).
 
 ## Questioni aperte

@@ -114,12 +114,14 @@ export const HD_DEM = {
       '<a href="https://siat.provincia.tn.it/stem/" target="_blank" rel="noopener">' +
       'Provincia Autonoma di Trento – Servizio Geologico, LiDAR DTM 0,5 m</a> (CC BY 4.0)',
   },
-  /** DSM First LiDAR PAT 0,5 m, tessere locali come tn05 (area di prova Canazei). */
+  /** DSM First LiDAR PAT 0,5 m: tessere locali come tn05, oppure archivio PMTiles sul Worker. */
   tnDsm05: {
     id: 'tn-dsm-05',
     label: 'DSM Trentino LiDAR 0,5 m',
     metadataUrl: '/local-dem/tn-dsm-05/metadata.json',
     tiles: '/local-dem/tn-dsm-05/{z}/{x}/{y}.png',
+    /** Pubblicato anche come archivio PMTiles sul Worker (`/dem/tn-dsm-05.pmtiles`, bucket R2). */
+    archive: true,
     attribution:
       '<a href="https://siat.provincia.tn.it/stem/" target="_blank" rel="noopener">' +
       'Provincia Autonoma di Trento – Servizio Geologico, LiDAR DSM First 0,5 m</a> (CC BY 4.0)',

@@ -303,7 +303,7 @@ async function updateInfo(): Promise<void> {
       terrain = at.layer.id === MAPTERHORN.id
         ? { label: 'Mapterhorn', detail: mapterhornDetail() }
         : at.layer.id === HD_DEM.tn05.id || at.layer.id === HD_DEM.tnDsm05.id
-          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014, tessere locali${at.layer.id === HD_DEM.tnDsm05.id ? ', con edifici e alberi' : ''}` }
+          ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.id === HD_DEM.tnDsm05.id ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
     terrain = { label: 'Mapterhorn', detail: mapterhornDetail() };

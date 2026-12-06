@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 ### Aggiunto
+- DSM Trentino anche sul sito pubblicato: `npm run tiles:pack` impacchetta le tessere in un archivio PMTiles v3 (scrittore proprio, verificato nei test con il lettore ufficiale `pmtiles`); il Worker lo serve da un bucket Cloudflare R2 su `/dem/tn-dsm-05.pmtiles` (richieste Range, solo origini ammesse) e l'app lo usa quando la cartella locale manca. Verificato con Worker e R2 simulati in locale: a Canazei 48 richieste all'archivio, stessa quota (1.463 m) e immagine identica alle tessere locali. Area: per ora solo Canazei (4 km², 54 MiB); il resto del Trentino richiede il download dei fogli.
 - Curve di livello (interruttore nel pannello Livelli, spento di default): calcolate nel browser con maplibre-contour dalle tessere Mapterhorn, equidistanza da 200 m a 20 m secondo lo zoom (mai sotto 20 m), direttrici ogni 5 curve con la quota. Funzionano ovunque; nessun dato o servizio nuovo.
 - Informativa sulla privacy (`privacy.html`, art. 13 GDPR), collegata dal pannello Livelli: titolare, dati trattati, servizi esterni con link alle loro informative (verificati 2026-12-06), trasferimenti extra UE, diritti.
 - Statistiche delle visite sul sito pubblicato con Cloudflare Web Analytics (senza cookie), solo nelle build di GitHub Pages.

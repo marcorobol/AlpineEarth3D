@@ -63,7 +63,23 @@ Genera `data/tiles/tn-dtm-05/` (fuori da Git). Per il DSM (edifici e alberi, are
 npm run tiles:tn -- data/raw/tn-lidar-2014-dsmfirst-05 data/tiles/tn-dsm-05
 ```
 
-Le tessere sono servite da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
+Le tessere sono servite da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti.
+
+**DSM Trentino sul sito pubblicato** (GitHub Pages non può ospitare le tessere): si impacchettano in un archivio PMTiles e lo si carica nel bucket R2 `alpine-earth-dem`, che il Worker serve su `/dem/tn-dsm-05.pmtiles` con richieste Range, solo alle origini ammesse.
+
+```bash
+npm run tiles:pack -- data/tiles/tn-dsm-05 data/tiles/tn-dsm-05.pmtiles
+```
+
+```bash
+npx wrangler r2 bucket create alpine-earth-dem
+```
+
+```bash
+npx wrangler r2 object put alpine-earth-dem/tn-dsm-05.pmtiles --file data/tiles/tn-dsm-05.pmtiles --remote --config worker/wrangler.toml
+```
+
+Il bucket va creato prima del deploy del Worker (il binding `DEM_BUCKET` è in `worker/wrangler.toml`). wrangler carica al più 315 MB per file: archivi più grandi richiedono il caricamento multiparte (rclone o API S3 di R2). L'app cerca l'archivio solo se la cartella locale manca; prova in locale con R2 simulato: `npx wrangler r2 object put … --local`, `npx wrangler dev --config worker/wrangler.toml`, poi `WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker VITE_LOCAL_DEM=off npm run dev`. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
 ### Prototipo CesiumJS
 
@@ -105,7 +121,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
-- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`) e tessere Sentinel-2 datate dal CDSE (`s2.ts`). `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
+- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`) e archivi DEM PMTiles dal bucket R2 (`dem.ts`). `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
 - `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.

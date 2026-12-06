@@ -7,6 +7,14 @@ compatibility_date = "2026-12-01"
 [vars]
 ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:4173"
 
+# Archivi DEM PMTiles per /dem/<id>.pmtiles (scripts/pack-pmtiles.ts). Il bucket va creato prima del
+# deploy: `npx wrangler r2 bucket create alpine-earth-dem`; caricamento con
+#   npx wrangler r2 object put alpine-earth-dem/tn-dsm-05.pmtiles --file data/tiles/tn-dsm-05.pmtiles --remote --config worker/wrangler.toml
+# (wrangler carica al più 315 MB per file; oltre serve il caricamento multiparte: rclone o l'API S3 di R2).
+[[r2_buckets]]
+binding = "DEM_BUCKET"
+bucket_name = "alpine-earth-dem"
+
 # Secret (NON qui): credenziale OAuth del Copernicus Data Space Ecosystem per /s2/...
 #   npx wrangler secret put CDSE_CLIENT_ID     --config worker/wrangler.toml
 #   npx wrangler secret put CDSE_CLIENT_SECRET --config worker/wrangler.toml

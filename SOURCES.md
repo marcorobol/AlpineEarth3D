@@ -90,11 +90,20 @@ Lettura: nei fondovalle altoatesini il DTM 0,5 m porta circa 7 volte più dettag
 | Voce | Esito |
 |---|---|
 | Distribuzione | FATTO: stessi fogli ASCII 500 × 500 m del DTM, in due varianti: `stemdata/2014_lidar_dsmfirst_asc/5hEEEENNNNN_DSMFirst.asc` (primo ritorno: chiome e tetti) e `stemdata/2014_lidar_dsmlast_asc/5hEEEENNNNN_DSMLast.asc` (ultimo ritorno: edifici, vegetazione in parte attraversata). Foglio 5h714551520: HTTP 200, 8.001.106 byte per entrambe le varianti, uguale al DTM. Il percorso `2014_lidar_dsm_asc` dà 404. |
-| Servizi | FATTO: nessun WCS/WMTS per il DSM; esistono solo ombreggiature pronte (`2014_lidar_dsmfirst_hs135_tif`, `…dsmlast_hs135_tif`). Come per il DTM serve la conversione in tessere locali. |
+| Servizi | FATTO: nessun WCS/WMTS per il DSM; esistono solo ombreggiature pronte (`2014_lidar_dsmfirst_hs135_tif`, `…dsmlast_hs135_tif`). Come per il DTM serve la conversione in tessere locali. Ricontrollato 2026-12-07: WCS 2.0.1 `https://siat.provincia.tn.it/geoserver/ows` risponde con `<wcs:Contents/>` vuoto; WMTS "No service"; nel WMS i layer DSM (`stem:2014_agg_2018_dsmf_135_10`, `…dsml_…`, `stem:dsm_135_wg`, …) sono ombreggiature o quadri d'unione (`inq…`); il record RNDT elenca solo `stemdata/2014_lidar_dsmfirst_asc` e `…_xyz`. Il WMS PCN (MASE) `LIDAR_TRENTO` ha DSM 1 m solo sui corridoi fluviali (da risultato di ricerca, non provato). Decisione: tessere proprie in PMTiles su storage statico (Cloudflare R2), vedi PROJECT.md. |
 | Licenza | FATTO: record RNDT `p_TN:9bb00ab2-8c9e-4afd-aac4-8b6caef3edc9` "LiDAR DSM First – Modello Digitale della Superficie First Pulse – PAT 2014 / 2018", CC BY 4.0, passo 0,5 m, primo ritorno, rilievo 2013–2015 aggiornato con voli 2018. https://geodati.gov.it/geoportal-catalog/rest/metadata/item/p_TN:9bb00ab2-8c9e-4afd-aac4-8b6caef3edc9/html |
 | Area di prova | FATTO: scaricati con autorizzazione 16 fogli DSM First attorno a Canazei (E 711500–713500, N 5149500–5151500; 123 MB, fuori da Git) in `data/raw/tn-lidar-2014-dsmfirst-05/`. Mosaico 4000 × 4000 a 0,5 m, valido 100%, quote 1417,6–2104,3 m. Tessere `data/tiles/tn-dsm-05/` z12–z18 (585 tessere, 56 MB) in 6,3 s. |
 | DSM − terreno HD (misurato in Chromium dall'app, tessera z17 al centro di Canazei) | Mediana +0,4 m, 90° percentile +12,7 m, massimo +25,8 m; 37% dei campioni oltre +2 m. Qui il terreno HD è Mapterhorn 5 m (il DTM 0,5 m locale copre solo il Pordoi), quindi lo scarto include anche la differenza di risoluzione. |
 | Limiti | Al bordo dell'area di prova il DSM 0,5 m passa al terreno nudo Mapterhorn 5 m: si vede un gradino dove il bordo taglia edifici o bosco. DSM Last non scaricato. |
+
+## Cloudflare R2 — archivi DEM (verificato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Piano gratuito | FATTO (https://developers.cloudflare.com/r2/pricing/): 10 GB-mese di spazio, 1 milione di operazioni di classe A e 10 milioni di classe B al mese, uscita dati gratuita; solo classe Standard. `GetObject` e `HeadObject` sono di classe B. |
+| Limiti | FATTO (https://developers.cloudflare.com/r2/reference/limits/, …/objects/upload-objects/): oggetto fino a 5 TiB, caricamento singolo fino a 5 GiB; wrangler carica al più 315 MB per file. |
+| Consumo | FATTO (codice): ogni tessera letta costa 2 operazioni di classe B (`head` + `get` a intervallo); il lettore PMTiles chiede prima 16 KiB di intestazione e directory. IPOTESI: 10 milioni di letture al mese bastano per l'uso personale (una vista a Canazei = 48 richieste). |
+| Dimensioni | FATTO (misura su Canazei, 4 km²): 585 tessere z12–z18, 53,9 MiB come cartella e come archivio. STIMA per il Trentino (~6.200 km²): ~85 GB fino a z18, ~23 GB fino a z17, ~6 GB fino a z16: nel piano gratuito sta il Trentino fino a z16 più la piena risoluzione su aree scelte. |
 
 ## DTM Trentino — LiDAR PAT 2014/2018 (verificato 2026-12-06; area di prova scaricata)
 
