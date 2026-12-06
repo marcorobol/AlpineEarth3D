@@ -1,6 +1,7 @@
 import type { ImagerySource } from '../config/sources';
 import { LruCache } from '../lib/async';
 import { lngLatTo3857, tileBounds3857 } from '../lib/mercator';
+import { resolvePatUrl } from '../lib/patUrl';
 
 /**
  * Quale fonte copre davvero un punto: legge il canale alfa del pixel nella tessera
@@ -11,8 +12,12 @@ const pixelCache = new LruCache<string, Promise<ImageData | null>>(48);
 
 function tileUrl(s: ImagerySource, z: number, x: number, y: number): string {
   const b = tileBounds3857(z, x, y);
-  return s.tiles[0]
-    .replace('patmask://', '')
+  const t = s.tiles[0];
+  // WMS PAT: stesso proxy delle tessere disegnate (Vite in locale, Cloudflare Worker su Pages).
+  const tpl = t.startsWith('patmask://')
+    ? decodeURI(resolvePatUrl(t.slice('patmask://'.length), location.origin, import.meta.env.VITE_PAT_WMS_PROXY).href)
+    : t;
+  return tpl
     .replace('{z}', `${z}`)
     .replace('{x}', `${x}`)
     .replace('{y}', `${y}`)

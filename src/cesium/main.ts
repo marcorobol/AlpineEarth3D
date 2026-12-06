@@ -33,6 +33,7 @@ import { createHdDem } from '../dem/setup';
 import { HdDem } from '../dem/hdDem';
 import { drawRank } from '../map/style';
 import { lngLatTo3857 } from '../lib/mercator';
+import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
@@ -88,9 +89,11 @@ const imagery = (s: ImagerySource): ImageryLayer => {
   return new ImageryLayer(
     new UrlTemplateImageryProvider({
       rectangle,
-      url: s.tiles[0]
-        .replace(/^patmask:\/\//, '') // il filtro "nessun dato" è un protocollo MapLibre
-        .replace('{bbox-epsg-3857}', '{westProjected},{southProjected},{eastProjected},{northProjected}'),
+      url: (isPat
+        ? // il filtro "nessun dato" è un protocollo MapLibre; qui solo il proxy (Vite o Cloudflare Worker)
+          decodeURI(resolvePatUrl(s.tiles[0].replace(/^patmask:\/\//, ''), location.origin, import.meta.env.VITE_PAT_WMS_PROXY).href)
+        : s.tiles[0]
+      ).replace('{bbox-epsg-3857}', '{westProjected},{southProjected},{eastProjected},{northProjected}'),
       tilingScheme: new WebMercatorTilingScheme(),
       tileWidth: s.tileSize,
       tileHeight: s.tileSize,

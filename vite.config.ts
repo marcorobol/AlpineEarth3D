@@ -7,7 +7,8 @@ import { cesiumAssets } from './scripts/vite/cesiumAssets';
  * (AccessConstraints/Fees: NONE nei GetCapabilities, licenza CC BY 2.5 IT) ma non
  * invia intestazioni CORS, che WebGL richiede per usare le immagini come texture.
  * Il proxy inoltra solo richieste a quel percorso; non aggiunge credenziali e
- * funziona solo con `npm run dev` / `npm run preview`. Vedi SOURCES.md.
+ * funziona solo con `npm run dev` / `npm run preview`. Per le build statiche (GitHub Pages)
+ * si usa il Cloudflare Worker in worker/ tramite VITE_PAT_WMS_PROXY. Vedi SOURCES.md.
  */
 const patProxy = {
   '/proxy/pat-wms': {
@@ -18,6 +19,8 @@ const patProxy = {
 };
 
 export default defineConfig({
+  // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
+  base: process.env.BASE_PATH ?? '/',
   plugins: [localDem(), cesiumAssets()],
   build: {
     target: 'es2022', // await di primo livello in main.ts

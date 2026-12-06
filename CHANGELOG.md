@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 — 2026-12-06
+## 0.5.0 — 2026-12-06
 
 ### Fase 2 — valutazione CesiumJS
 - Prototipo `cesium.html` con lo stesso DEM HD (heightmap 129/257 con bordi condivisi, fino a z19) e le stesse ortofoto, senza Cesium ion; pannello di misure e passaggio di vista da e verso MapLibre.
@@ -8,9 +8,12 @@
 - DEM HD indipendente dal renderer (`src/dem/hdDem.ts`, `src/dem/setup.ts`); gli strati campionano riquadri arbitrari (`sampleBox`), con test sui bordi condivisi.
 
 ### Cambiato
+- Unito il ramo con il deploy GitHub Pages (0.2.0): il prototipo Cesium e il rilevamento della fonte al centro usano lo stesso proxy PAT (Vite o Worker); su Pages le tessere locali Trentino sono disattivate (`VITE_LOCAL_DEM=off`).
+- Verificato: build con `BASE_PATH=/AlpineEarth3D/` e il Worker di produzione, servita staticamente, in Chromium headless (MapLibre Canazei/Selva, Cesium Canazei): tessere PAT via Worker tutte 200, 0 errori HTTP nel visualizzatore principale.
+- Limiti d'uso dei servizi documentati in SOURCES.md.
 - Rimosso il controllo di esagerazione verticale: il rilievo è sempre in scala reale.
 
-## 0.3.0 — 2026-12-06
+## 0.4.0 — 2026-12-06
 
 ### Fase 2 — Trentino 0,5 m (area di prova)
 - Scaricati con autorizzazione i 16 fogli LiDAR PAT 2014 DTM 0,5 m attorno al Sass Pordoi (2 × 2 km, 121 MiB, CC BY 4.0), fuori da Git.
@@ -21,9 +24,9 @@
 
 ### Altro
 - `utmLattice` spostato in `src/lib/lattice.ts`; ESLint ignora `.claude/`, `data/`, `screenshots/`; aggiunto `@types/node`.
-- Rimosso un paragrafo duplicato nel changelog 0.2.0.
+- Rimosso un paragrafo duplicato nel changelog 0.3.0.
 
-## 0.2.0 — 2026-12-06
+## 0.3.0 — 2026-12-06
 
 ### Fase 1 completata
 - Interfaccia a schermo intero ridisegnata (vetro chiaro, carattere Instrument Sans incluso localmente): titolo del luogo con menu dei luoghi, colonna di controlli (zoom, rotazione, bussola, inclinazione, esagerazione verticale ×1–×3), pannello "Livelli", barra informativa, misure opzionali. Tasti Q/E ruotano, W/S inclinano.
@@ -41,6 +44,22 @@
 
 ### Documentazione
 - Adottata la roadmap in 6 fasi (0 Ricerca, 1 Primo visualizzatore 3D, 2 Ultra HD Terrain, 3 Multiseason, 4 Strumenti per la montagna, 5 Alpine Earth completo) in PROJECT.md, con i criteri di accettazione precedenti ridistribuiti per fase e lo stato della Fase 1.
+
+## 0.2.0 — 2026-12-06
+
+### Aggiunto
+- Deploy su GitHub Pages: workflow `.github/workflows/pages.yml` (check, build con `BASE_PATH`, `actions/deploy-pages`).
+- Cloudflare Worker `worker/patProxy.ts` come proxy CORS per il WMS PAT 2015 nelle build statiche: solo GetMap di `ecw-rgb-2015`, EPSG:3857, tessere ≤ 512 px; CORS solo per le origini in `ALLOWED_ORIGINS`; cache 7 giorni. URL passato al build con `VITE_PAT_WMS_PROXY` (variabile di repo `PAT_WMS_PROXY`).
+- Test del Worker (filtri, CORS, preflight) e della risoluzione dell'URL PAT.
+
+### Verificato (2026-12-06)
+- Logica del Worker eseguita in Node contro il vero WMS PAT: 200, `image/png`, CORS per l'origine ammessa.
+- Build con `BASE_PATH=/AlpineEarth3D/` servita staticamente sotto `/AlpineEarth3D/` + Worker simulato su un'altra porta (cross-origin reale), Chromium headless su Canazei z16.5: 70 tessere PAT via Worker, 0 errori di rete o console.
+
+- In produzione (2026-12-06): Worker distribuito su `alpine-earth-pat-proxy.alpine-earth.workers.dev` (200 `image/png`, CORS solo per github.io, `GetCapabilities` e altri percorsi → 400). Sito https://marcorobol.github.io/AlpineEarth3D/ aperto in Chromium headless su Canazei z16.5: 70 tessere PAT via Worker, 70 BZ, 27 Mapterhorn, 17 EOX, tutte 200, nessun errore in console.
+
+### Corretto
+- Build CI: `process` tipizzato in `vite.config.ts` senza `@types/node`.
 
 ## 0.1.1 — 2026-12-05
 

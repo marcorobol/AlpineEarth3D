@@ -16,7 +16,23 @@ npm run dev
 
 Apri http://localhost:5173/ (o http://127.0.0.1:5173/). La posizione della camera è salvata nell'URL (`#zoom/lat/lon/bearing/pitch`).
 
-L'ortofoto del Trentino passa da un proxy del server Vite (il WMS provinciale non invia CORS): funziona con `npm run dev` e `npm run preview`, non con un hosting statico della cartella `dist/`.
+L'ortofoto del Trentino passa da un proxy perché il WMS provinciale non invia CORS: in locale è il proxy del server Vite (`npm run dev`, `npm run preview`); nelle build statiche è un Cloudflare Worker (vedi sotto).
+
+## Deploy su GitHub Pages
+
+Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run check`, compila con `BASE_PATH=/<repo>/` e pubblica `dist/`.
+
+1. **Worker per l'ortofoto Trentino** (una volta; piano gratuito Cloudflare Workers, serve un account):
+   ```bash
+   npx wrangler login
+   npx wrangler deploy --config worker/wrangler.toml
+   ```
+   Restituisce un URL tipo `https://alpine-earth-pat-proxy.<account>.workers.dev`. Le origini ammesse sono in `worker/wrangler.toml` (`ALLOWED_ORIGINS`).
+   Il Worker (`worker/patProxy.ts`) inoltra solo GetMap del layer `ecw-rgb-2015` in EPSG:3857 con tessere ≤ 512 px e mette in cache le risposte per 7 giorni sul bordo Cloudflare.
+2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
+3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
+
+Senza `PAT_WMS_PROXY` il sito funziona, ma il layer Trentino 2015 dà errori di tessera (resta Sentinel-2 sotto). Build locale equivalente: `BASE_PATH=/AlpineEarth3D/ VITE_PAT_WMS_PROXY=<url> npm run build`.
 
 ### Terreno Trentino 0,5 m (facoltativo)
 
@@ -66,7 +82,8 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocollo `hddem://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
-- `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro.
+- `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
+- `worker/`: Cloudflare Worker proxy CORS per il WMS PAT (`wrangler.toml`, `patProxy.ts`).
 - `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.

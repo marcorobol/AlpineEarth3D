@@ -1,7 +1,11 @@
 import { addProtocol } from 'maplibre-gl';
 import { bboxWidthFromUrl, maskConnectedNearWhite, PAT_MASK_MIN_TILE_M } from '../lib/nodataMask';
+import { resolvePatUrl } from '../lib/patUrl';
 
-/** Prefisso URL: `patmask:///proxy/pat-wms/...` → richiesta same-origin + filtro "nessun dato". */
+/**
+ * Prefisso URL: `patmask:///proxy/pat-wms/...` → richiesta al proxy (Vite same-origin, oppure
+ * Cloudflare Worker se `VITE_PAT_WMS_PROXY` è definita al build) + filtro "nessun dato".
+ */
 export const PAT_PROTOCOL = 'patmask';
 
 let registered = false;
@@ -11,7 +15,7 @@ export function registerPatProtocol(): void {
   registered = true;
   addProtocol(PAT_PROTOCOL, async (params, abort) => {
     const path = params.url.replace(`${PAT_PROTOCOL}://`, '');
-    const res = await fetch(new URL(path, window.location.origin), { signal: abort.signal });
+    const res = await fetch(resolvePatUrl(path, window.location.origin, import.meta.env.VITE_PAT_WMS_PROXY), { signal: abort.signal });
     if (!res.ok) throw new Error(`PAT WMS ${res.status}`);
     const blob = await res.blob();
     const width = bboxWidthFromUrl(path);

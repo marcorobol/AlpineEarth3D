@@ -26,7 +26,9 @@ export interface HdDemSetup {
  * `onError(label, id, err)` riceve gli errori di rete/decodifica per strato.
  */
 export async function createHdDem(onError: (label: string, id: string, err: unknown) => void): Promise<HdDemSetup> {
-  const tnMeta: LocalDemMeta | null = await fetch(HD_DEM.tn05.metadataUrl)
+  const tnMeta: LocalDemMeta | null = import.meta.env.VITE_LOCAL_DEM === 'off'
+    ? null
+    : await fetch(HD_DEM.tn05.metadataUrl)
     .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? (r.json() as Promise<LocalDemMeta>) : null))
     .catch(() => null);
   if (!tnMeta) console.info('[dem] tessere Trentino 0,5 m assenti: vedi README (npm run tiles:tn)');

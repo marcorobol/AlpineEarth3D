@@ -90,7 +90,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 - Decisione: MapLibre GL JS 6 (prototipo CesiumJS misurato, vedi Fase 2). Rilievo sempre in scala reale: rimosso il controllo di esagerazione verticale (richiesta dell'utente, 2026-12-06).
 - Fase 2: DEM HD per l'Alto Adige operativo; nei fondovalle ~7× dettaglio rispetto a Mapterhorn, in montagna guadagno minimo (stessa fonte 2,5 m). Il vero salto in quota richiede il LiDAR PAT 0,5 m (Trentino) e, per le pareti, mesh fotogrammetriche.
 - Fase 2: LiDAR PAT 0,5 m integrato sull'area di prova del Sass Pordoi (tessere locali); geometria vicina limitata dalla mesh MapLibre, quindi il prototipo CesiumJS è il passo successivo.
-- Il WMS PAT non invia CORS: proxy locale Vite, solo per sviluppo/uso personale.
+- Il WMS PAT non invia CORS: proxy locale Vite in sviluppo; per GitHub Pages un Cloudflare Worker ristretto (solo GetMap del layer 2015, origini ammesse, cache 7 giorni). Decisione 2026-12-06. Worker distribuito (account Cloudflare dell'utente, piano gratuito); sito pubblico https://marcorobol.github.io/AlpineEarth3D/ verificato con tutte le sorgenti.
 
 ## Questioni aperte
 Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali HD; resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Scaricata solo l'area di prova LiDAR PAT (2 × 2 km). Ancora aperti: estensione del LiDAR PAT (nuova autorizzazione); datum verticale al confine TN/BZ; ortofoto TN successive al 2015; fonti Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.

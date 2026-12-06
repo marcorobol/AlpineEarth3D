@@ -173,8 +173,8 @@ export const IMAGERY: ImagerySource[] = [
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
     provider: 'Provincia autonoma di Trento',
-    // Proxy locale Vite (il WMS non invia CORS) + filtro del bianco di "nessun dato"
-    // nelle panoramiche. Vedi vite.config.ts e src/lib/nodataMask.ts.
+    // Proxy (il WMS non invia CORS): Vite in dev/preview, Cloudflare Worker nelle build statiche
+    // (src/lib/patUrl.ts) + filtro del bianco di "nessun dato" nelle panoramiche (src/lib/nodataMask.ts).
     tiles: [
       'patmask:///proxy/pat-wms/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ecw-rgb-2015&STYLES=' +
         '&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true',
@@ -192,7 +192,9 @@ export const IMAGERY: ImagerySource[] = [
     licenseUrl: 'https://pctrento.it/PORTALE/OFD2015/licenza_ofd_2015.pdf',
     status: 'verified',
     verifiedOn: '2026-12-05',
-    notes: 'Funziona solo con il proxy di dev/preview. Alle basse risoluzioni ghiacciai estesi sul bordo tessera possono mostrare il layer sottostante.',
+    notes:
+      'WMS senza CORS: serve un proxy (Vite in dev/preview, Cloudflare Worker su GitHub Pages). ' +
+      'Alle basse risoluzioni ghiacciai estesi sul bordo tessera possono mostrare il layer sottostante.',
   },
   {
     id: 's2cloudless-2024',

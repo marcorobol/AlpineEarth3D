@@ -21,7 +21,7 @@ Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Ar
 |---|---|
 | Capabilities | FATTO: `https://geoservices.buergernetz.bz.it/mapproxy/service?REQUEST=GetCapabilities&SERVICE=WMTS`. Layer `p_bz-Orthoimagery:Aerial-YYYY-*` per 1982-85 (BN), 1989-90, 1992-97, 1999, 2003, 2006, 2008, 2011, 2014, 2015, 2016-17 ghiacciai, 2017, 2020, 2023 (RGB, CIR, ghiacciai), 2024 Adige; più `gvcc-*` comunali 2000–2024. TileMatrixSet `EPSG_3857` (livelli 00–24), `EPSG_25832`, `CRS_84`. |
 | Tessere REST | FATTO: `…/mapproxy/wmts/p_bz-Orthoimagery:Aerial-2023-RGB/EPSG_3857/{z}/{x}/{y}.png` → 200 a z9, z14, z16, z18, z19; accetta `9` e `09`. Tessera z18 sulla Sella ispezionata: immagine reale di roccia e prati. Restituisce JPEG all'interno, PNG trasparente (334 byte) fuori copertura (Canazei, Arabba). |
-| CORS | FATTO: rispecchia l'Origin (`http://localhost:5173`). |
+| CORS | FATTO: rispecchia l'Origin (`http://localhost:5173`; il 2026-12-06 anche `https://marcorobol.github.io`, 70 tessere 200 dal sito pubblicato). |
 | Risoluzione 2023 | FATTO (titolo WMS): "Orthofoto 2023, Auflösung 20cm". Non misurata. |
 | Date di volo | IPOTESI: metadati INSPIRE citati da ricerca web (creazione 2023-09-15); `inspire-geoportal.ec.europa.eu` non raggiungibile (DNS) da questa macchina. |
 | Licenza | FATTO parziale: `https://natur-raum.provinz.bz.it/de/geodienste-nutzen` dice che, salvo diversa indicazione, i dati sono CC0 e i geoservizi sono liberi e gratuiti. WMS: `Fees none`, `AccessConstraints none`. Licenza del singolo layer 2023 non confermata (un thread OSM cita CC BY 4.0: IPOTESI). Si attribuisce comunque la fonte. |
@@ -32,7 +32,7 @@ Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Ar
 | Voce | Esito |
 |---|---|
 | Endpoint | FATTO: `https://siat.provincia.tn.it/geoserver/stem/ecw-rgb-2015/wms`, layer `ecw-rgb-2015`, CRS dichiarati per il layer EPSG:25832 e CRS:84; GeoServer accetta comunque EPSG:3857 (GetMap su Canazei → immagine reale). |
-| CORS | FATTO: **assente**. Le immagini non sono utilizzabili come texture WebGL direttamente dal browser → proxy locale Vite `/proxy/pat-wms` (solo dev/preview). Il servizio è pubblico (`Fees: NONE`, `AccessConstraints: NONE`); il proxy non aggira autenticazioni. |
+| CORS | FATTO: **assente**. Le immagini non sono utilizzabili come texture WebGL direttamente dal browser → proxy locale Vite `/proxy/pat-wms` (dev/preview) oppure Cloudflare Worker `worker/patProxy.ts` (build statiche; distribuito e verificato il 2026-12-06 da https://marcorobol.github.io: 200 `image/png`, CORS presente). Il servizio è pubblico (`Fees: NONE`, `AccessConstraints: NONE`); il proxy non aggira autenticazioni. |
 | Fuori copertura | FATTO: PNG `TRANSPARENT=true` → trasparente **solo** fuori dal rettangolo del file sorgente (Arabba) e, dentro il rettangolo, solo alle risoluzioni piene. Misura 2026-12-05 su Val Gardena (BZ, dentro il rettangolo): tessera 1,2 km × 256 px → 0 pixel bianchi; 2,4 km → 310 bianchi; 4,8 km → 12.196 bianchi + 4.249 quasi-bianchi. Le panoramiche codificano il "nessun dato" come bianco opaco. Mitigazione: BZ disegnato sopra TN e filtro dei quasi-bianchi connessi al bordo per tessere ≥ 2 km (`src/lib/nodataMask.ts`). Nelle tessere TN reali ci sono pixel bianchi puri (es. Canazei: 286 su 65.536, tetti), quindi un filtro globale del bianco non è accettabile. Tessere PNG ~190 KB/256 px in area urbana. |
 | WMTS | FATTO: `…/geoserver/gwc/service/wmts?REQUEST=GetCapabilities` → 400. Nessun WMTS trovato. |
 | Copertura / date / risoluzione | FATTO (pagina ufficiale `https://www.provincia.tn.it/en/News/Insights/Digital-orthophotos-2015`): RGBI 0,2 m, voli 2014-2015-2016, prevalente 2015, ETRF2000 (EPSG:6707). |
@@ -109,6 +109,17 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Terreno | FATTO: `CustomHeightmapTerrainProvider` non permette di dichiarare l'ultimo livello (restituire `undefined` = "riprova"): ridefinito `requestTileGeometry` con `childTileMask 0` a z19. Heightmap 257×257 supportati (indici a 32 bit). |
 | Passo mesh | FATTO: vedi tabella in PROJECT.md (Fase 2). Cesium 129 = MapLibre al centro, 2× in primo piano; Cesium 257 = 2× ovunque; memoria JS 2,5–3×. |
 | Ortofoto PAT | FATTO: le panoramiche col bianco di "nessun dato" sono evitate mostrando il layer solo su tessere di terreno ≥ livello 14 (`minimumTerrainLevel`). |
+
+## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
+
+| Servizio | Limite | Fonte |
+|---|---|---|
+| Cloudflare Worker (piano gratuito) | FATTO: 100.000 richieste/giorno, azzerate a mezzanotte UTC; oltre → errore 1027 (solo l'ortofoto Trentino smette di caricare, il resto funziona). 10 ms di CPU per richiesta, nessun limite al secondo. Ogni tessera PAT servita dal Worker conta, anche se in cache sul bordo; il Worker imposta `Cache-Control: max-age` 7 giorni, quindi le visite ripetute dallo stesso browser non contano. Misura 2026-12-06: 43–66 tessere PAT per vista al primo caricamento → stima (IPOTESI) ~500–2000 sessioni al giorno sul Trentino prima del limite. | https://developers.cloudflare.com/workers/platform/limits/ |
+| GitHub Pages | FATTO: sito ≤ 1 GB (build attuale ~14 MB, Cesium incluso), 100 GB/mese di banda (limite "soft"), possibili risposte 429. | https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
+| WMS PAT | FATTO: GetCapabilities `Fees: NONE`, `AccessConstraints: NONE`; nessun limite di richieste pubblicato trovato. La cache del Worker (7 giorni) riduce le richieste al server provinciale. | GetCapabilities WMS PAT |
+| WMTS/WCS Alto Adige | FATTO: "geoservizi liberi e gratuiti", nessun limite pubblicato trovato; CORS verificato da origine github.io e localhost. Le richieste WCS del DEM HD (6 alla volta per utente) vanno direttamente al server provinciale. | https://natur-raum.provinz.bz.it/de/geodienste-nutzen |
+| Mapterhorn | FATTO: nessun limite né chiave dichiarati per `tiles.mapterhorn.com` (pagina Data Access; infrastruttura sostenuta da Cloudflare). | https://mapterhorn.com/data-access/ |
+| EOxCloudless (EOX) | FATTO: uso non commerciale libero (CC BY-NC-SA), attribuzione visibile obbligatoria; nessun limite di richieste pubblicato per il WMTS. Uso commerciale = licenza EOX. | https://cloudless.eox.at/documentation/license |
 
 ## Non ancora verificato
 TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
