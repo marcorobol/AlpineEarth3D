@@ -28,6 +28,10 @@ npm run tiles:tn
 
 Genera `data/tiles/tn-dtm-05/` (fuori da Git), servita da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
+### Prototipo CesiumJS
+
+Con `npm run dev` aperto: http://localhost:5173/cesium.html (anche dal pannello Livelli, "Apri questa vista nel prototipo CesiumJS"). Stesso DEM HD e stesse ortofoto; parametri `?m=129|257` (campioni per lato dell'heightmap), `?sse=2` (errore ammesso in pixel), `?terrain=hd|mapterhorn`; l'hash è quello di MapLibre. Misure a confronto: `node scripts/compare-renderers.mjs` (risultati in PROJECT.md).
+
 ## Controlli qualità
 
 ```bash
@@ -49,7 +53,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 ## Uso
 
 - Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare, rotellina per lo zoom.
-- Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione, esagerazione verticale (×1 = rilievo reale).
+- Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
 - "Livelli": fotografie per stagione e anno, terreno Alta definizione o Mapterhorn, ombreggiatura, misure.
@@ -63,11 +67,12 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocollo `hddem://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro.
+- `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
 
 ## Misure
-Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento, zoom, tessere DEM HD create e tempo medio per tessera, esagerazione. La "risoluzione" mostrata per le fonti è quella dichiarata dal fornitore; la geometria 3D di MapLibre è più grossolana (mesh 128 × 128 per tessera, vedi SOURCES.md).
+Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento, zoom, tessere DEM HD create e tempo medio per tessera. La "risoluzione" mostrata per le fonti è quella dichiarata dal fornitore; la geometria 3D di MapLibre è più grossolana (mesh 128 × 128 per tessera, vedi SOURCES.md).
 
 ## Limiti noti
 - Dati locali solo per l'area di prova Trentino 2 × 2 km al Sass Pordoi; il resto in streaming da servizi pubblici.

@@ -16,13 +16,19 @@ const out = await page.evaluate(async ([A, B]) => {
   const lb = window.__hd.layers.find((l) => l.id === B);
   if (!la || !lb) return { error: `strati: ${window.__hd.layers.map((l) => l.id)}` };
   const n = 256;
+  const HALF = 20037508.342789244;
+  const sampleTile = (l, z, x, y) => {
+    const size = (2 * HALF) / 2 ** z;
+    const minX = -HALF + x * size, maxY = HALF - y * size;
+    return l.sampleBox({ minX, maxX: minX + size, minY: maxY - size, maxY }, n, z);
+  };
   const stats = (z, keys) => keys.map((k) => k.split('/').map(Number)).map(([x, y]) => ({ z, x, y }));
   // z16: tessere interne (tutte valide)
   const z16 = stats(16, meta.index['16']);
   const shifts = new Map();
   let sum = 0, sum2 = 0, cnt = 0, tiles16 = 0;
   for (const t of z16) {
-    const [a, b] = await Promise.all([la.sample(16, t.x, t.y, n), lb.sample(16, t.x, t.y, n)]);
+    const [a, b] = await Promise.all([sampleTile(la, 16, t.x, t.y), sampleTile(lb, 16, t.x, t.y)]);
     if (!a || !b) continue;
     let ok = 0;
     for (let i = 0; i < a.length; i++) if (Number.isFinite(a[i]) && Number.isFinite(b[i])) ok++;
@@ -52,7 +58,7 @@ const out = await page.evaluate(async ([A, B]) => {
   const z18 = stats(18, meta.index['18']).filter((_, i) => i % 7 === 0);
   const rough = { a: [0, 0], b: [0, 0] };
   for (const t of z18) {
-    const [a, b] = await Promise.all([la.sample(18, t.x, t.y, n), lb.sample(18, t.x, t.y, n)]);
+    const [a, b] = await Promise.all([sampleTile(la, 18, t.x, t.y), sampleTile(lb, 18, t.x, t.y)]);
     if (!a || !b) continue;
     for (const [arr, r] of [[a, rough.a], [b, rough.b]])
       for (let j = 1; j < n - 1; j++)

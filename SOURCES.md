@@ -101,5 +101,14 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Conseguenza | La geometria 3D vicina è 2–7 volte più grossolana del DEM 0,5 m salvo zoom molto ravvicinati; l'ombreggiatura (texture) mostra invece il dettaglio pieno. |
 | `terrain.meshSize` | FATTO: 255 → 22 ms/frame invece di 16 (SwiftShader) e giunzioni visibili; 512 → geometria corrotta (oltre il limite degli indici a 16 bit). Parametro interno: non usato. |
 
+## Renderer — CesiumJS a confronto (misurato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Pacchetto | FATTO: `cesium` 1.148.1, Apache-2.0, ~120 MB in node_modules; file statici (worker, cielo, CSS) ~8 MB serviti da `/cesium/`. Token ion vuoto, nessuno strato predefinito: 0 richieste a servizi Cesium. |
+| Terreno | FATTO: `CustomHeightmapTerrainProvider` non permette di dichiarare l'ultimo livello (restituire `undefined` = "riprova"): ridefinito `requestTileGeometry` con `childTileMask 0` a z19. Heightmap 257×257 supportati (indici a 32 bit). |
+| Passo mesh | FATTO: vedi tabella in PROJECT.md (Fase 2). Cesium 129 = MapLibre al centro, 2× in primo piano; Cesium 257 = 2× ovunque; memoria JS 2,5–3×. |
+| Ortofoto PAT | FATTO: le panoramiche col bianco di "nessun dato" sono evitate mostrando il layer solo su tessere di terreno ≥ livello 14 (`minimumTerrainLevel`). |
+
 ## Non ancora verificato
-TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, CesiumJS (non ancora prototipato).
+TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

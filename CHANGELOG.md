@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0 — 2026-12-06
+
+### Fase 2 — valutazione CesiumJS
+- Prototipo `cesium.html` con lo stesso DEM HD (heightmap 129/257 con bordi condivisi, fino a z19) e le stesse ortofoto, senza Cesium ion; pannello di misure e passaggio di vista da e verso MapLibre.
+- `scripts/compare-renderers.mjs`: passo della mesh, tessere, memoria e caricamento sulle stesse viste. Risultato: al più 2× di passo con 2,5–3× di memoria, differenza visiva minima. **Decisione: MapLibre resta il visualizzatore**; Cesium solo per futuri 3D Tiles.
+- DEM HD indipendente dal renderer (`src/dem/hdDem.ts`, `src/dem/setup.ts`); gli strati campionano riquadri arbitrari (`sampleBox`), con test sui bordi condivisi.
+
+### Cambiato
+- Rimosso il controllo di esagerazione verticale: il rilievo è sempre in scala reale.
+
 ## 0.3.0 — 2026-12-06
 
 ### Fase 2 — Trentino 0,5 m (area di prova)

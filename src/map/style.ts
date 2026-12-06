@@ -14,7 +14,6 @@ export interface StyleOptions {
   terrain: TerrainMode;
   imagerySet: ImagerySet;
   hillshade: boolean;
-  exaggeration: number;
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
   extraDemAttribution?: string[];
 }
@@ -94,7 +93,8 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     version: 8,
     sources,
     layers,
-    terrain: { source: TERRAIN_SOURCE_ID, exaggeration: o.exaggeration },
+    // Rilievo sempre in scala reale: nessuna esagerazione verticale (decisione 2026-12-06).
+    terrain: { source: TERRAIN_SOURCE_ID, exaggeration: 1 },
     sky: {
       'sky-color': '#7fa6cc',
       'horizon-color': '#dfe6ee',

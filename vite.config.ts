@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { localDem } from './scripts/vite/localDem';
+import { cesiumAssets } from './scripts/vite/cesiumAssets';
 
 /**
  * Proxy locale per il WMS ortofoto PAT 2015: il servizio è pubblico e gratuito
@@ -17,8 +18,11 @@ const patProxy = {
 };
 
 export default defineConfig({
-  plugins: [localDem()],
-  build: { target: 'es2022' }, // await di primo livello in main.ts
+  plugins: [localDem(), cesiumAssets()],
+  build: {
+    target: 'es2022', // await di primo livello in main.ts
+    rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html' } },
+  },
   server: { proxy: patProxy },
   preview: { proxy: patProxy },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },

@@ -36,7 +36,7 @@ for (const v of views) {
   await page.goto(BASE);
   await page.evaluate((terrain) => {
     const s = JSON.parse(localStorage.getItem('ae3d-state-v2') ?? '{}');
-    localStorage.setItem('ae3d-state-v2', JSON.stringify({ ...s, terrain, exaggeration: 1, stats: true }));
+    localStorage.setItem('ae3d-state-v2', JSON.stringify({ ...s, terrain, stats: true }));
   }, v.terrain);
   const t0 = Date.now();
   await page.goto(BASE + v.hash);

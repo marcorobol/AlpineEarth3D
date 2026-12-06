@@ -1,0 +1,275 @@
+/**
+ * Prototipo CesiumJS (Fase 2): stesso DEM HD fuso e stesse ortofoto del visualizzatore
+ * MapLibre, per misurare la risoluzione geometrica effettiva. Nessun Cesium ion:
+ * token vuoto, nessuno strato di base predefinito, nessun geocoder.
+ * Parametri URL: ?m=129|257 (campioni per lato dell'heightmap), ?sse=2 (errore
+ * in pixel ammesso), ?terrain=hd|mapterhorn; hash come MapLibre (#zoom/lat/lng/bearing/pitch).
+ */
+import {
+  Cartesian2,
+  Cartesian3,
+  Cartographic,
+  Credit,
+  CustomHeightmapTerrainProvider,
+  HeadingPitchRange,
+  HeightmapTerrainData,
+  ImageryLayer,
+  Ion,
+  Math as CMath,
+  Matrix4,
+  PerspectiveFrustum,
+  Rectangle as CRectangle,
+  UrlTemplateImageryProvider,
+  Viewer,
+  WebMercatorTilingScheme,
+  type Rectangle,
+} from 'cesium';
+import 'cesium/Build/Cesium/Widgets/widgets.css';
+import '@fontsource-variable/instrument-sans';
+import '../style.css';
+import './cesium.css';
+import { IMAGERY_SETS, imageryById, START_PLACE, type ImagerySource } from '../config/sources';
+import { createHdDem } from '../dem/setup';
+import { HdDem } from '../dem/hdDem';
+import { drawRank } from '../map/style';
+import { lngLatTo3857 } from '../lib/mercator';
+import { h } from '../ui/dom';
+import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
+
+// Letto da Cesium al primo uso (worker, texture del cielo): servito da scripts/vite/cesiumAssets.ts.
+(window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = `${import.meta.env.BASE_URL}cesium/`;
+Ion.defaultAccessToken = '';
+
+const q = new URLSearchParams(location.search);
+const M = [65, 129, 257].includes(Number(q.get('m'))) ? Number(q.get('m')) : 129;
+const SSE = Number(q.get('sse')) > 0 ? Number(q.get('sse')) : 2;
+const TERRAIN = q.get('terrain') === 'mapterhorn' ? 'mapterhorn' : 'hd';
+/** Livello massimo: z19 = passo 0,41 m con 257 campioni, 0,82 m con 129 (dati fino a 0,5 m). */
+const MAX_LEVEL = 19;
+
+// ------------------------------------------------------------------ terreno
+const setup = await createHdDem((label, id, err) => console.warn('[dem]', label, id, err instanceof Error ? err.message : err));
+const mapterhorn = setup.hd.layers[setup.hd.layers.length - 1];
+const hd = TERRAIN === 'hd' ? setup.hd : new HdDem([mapterhorn]);
+const maxLevel = TERRAIN === 'hd' ? MAX_LEVEL : 15;
+
+/**
+ * Heightmap da HdDem. CustomHeightmapTerrainProvider non permette di dichiarare l'ultimo
+ * livello (restituire undefined significa "riprova"), quindi a maxLevel si crea la tessera
+ * con childTileMask 0: Cesium smette di raffinare lì.
+ */
+class HdTerrainProvider extends CustomHeightmapTerrainProvider {
+  override requestTileGeometry(x: number, y: number, level: number): Promise<HeightmapTerrainData> {
+    return hd.heights(level, x, y, M).then(
+      (buf) =>
+        new HeightmapTerrainData({
+          buffer: buf ?? new Float32Array(M * M),
+          width: M,
+          height: M,
+          childTileMask: level >= maxLevel ? 0 : 15,
+        }),
+    );
+  }
+}
+const tilingScheme = new WebMercatorTilingScheme();
+const terrainProvider = new HdTerrainProvider({
+  width: M,
+  height: M,
+  tilingScheme,
+  callback: () => undefined, // non usato: requestTileGeometry è ridefinito
+  credit: new Credit([...setup.extraAttribution, 'DTM Alto Adige (CC0)', 'Mapterhorn'].join(' · '), false),
+});
+
+// ------------------------------------------------------------------ immagini
+const set = IMAGERY_SETS.find((s) => s.id === (q.get('set') ?? 'recenti')) ?? IMAGERY_SETS[0];
+const imagery = (s: ImagerySource): ImageryLayer => {
+  const isPat = s.tiles[0].startsWith('patmask://');
+  const rectangle = s.bounds ? CRectangle.fromDegrees(...s.bounds) : undefined;
+  return new ImageryLayer(
+    new UrlTemplateImageryProvider({
+      rectangle,
+      url: s.tiles[0]
+        .replace(/^patmask:\/\//, '') // il filtro "nessun dato" è un protocollo MapLibre
+        .replace('{bbox-epsg-3857}', '{westProjected},{southProjected},{eastProjected},{northProjected}'),
+      tilingScheme: new WebMercatorTilingScheme(),
+      tileWidth: s.tileSize,
+      tileHeight: s.tileSize,
+      maximumLevel: s.maxzoom,
+      credit: new Credit(s.attribution, true),
+    }),
+    // Le panoramiche PAT (tessere ≥ 2 km, z ≤ 14) hanno il bianco di "nessun dato": in MapLibre
+    // lo toglie il protocollo patmask, qui si mostra il layer solo sulle tessere di terreno fini.
+    isPat ? { rectangle, minimumTerrainLevel: 14 } : { rectangle },
+  );
+};
+
+// ------------------------------------------------------------------ viewer
+const viewer = new Viewer('globe', {
+  baseLayer: false,
+  terrainProvider,
+  geocoder: false,
+  baseLayerPicker: false,
+  timeline: false,
+  animation: false,
+  homeButton: false,
+  sceneModePicker: false,
+  navigationHelpButton: false,
+  fullscreenButton: false,
+  infoBox: false,
+  selectionIndicator: false,
+  requestRenderMode: false,
+});
+for (const id of [...set.layers].map(imageryById).sort((a, b) => drawRank(a) - drawRank(b))) viewer.imageryLayers.add(imagery(id));
+const scene = viewer.scene;
+const globe = scene.globe;
+globe.maximumScreenSpaceError = SSE;
+globe.tileCacheSize = 400;
+globe.depthTestAgainstTerrain = true;
+globe.preloadAncestors = true;
+
+// ------------------------------------------------------------------ camera
+const frustum = scene.camera.frustum as PerspectiveFrustum;
+const fitFov = (): void => {
+  const c = scene.canvas;
+  const aspect = c.clientWidth / c.clientHeight;
+  // Cesium: fov sul lato maggiore. Si replica il fov verticale di MapLibre.
+  frustum.fov = CMath.toRadians(aspect >= 1 ? horizontalFov(MAPLIBRE_FOV_DEG, aspect) : MAPLIBRE_FOV_DEG);
+};
+fitFov();
+new ResizeObserver(fitFov).observe(scene.canvas);
+
+/** Quota del DEM HD nel punto (per centrare la camera come MapLibre, che la mette a terra). */
+async function elevationAt(lng: number, lat: number): Promise<number> {
+  const [mx, my] = lngLatTo3857(lng, lat);
+  const box = { minX: mx - 1, maxX: mx + 1, minY: my - 1, maxY: my + 1 };
+  for (const l of hd.layers) {
+    const v = (await l.sampleBox(box, 1, 17))?.[0];
+    if (v !== undefined && Number.isFinite(v)) return v;
+  }
+  return 0;
+}
+
+async function applyHash(): Promise<void> {
+  const v = parseMapLibreHash(location.hash) ?? {
+    zoom: START_PLACE.zoom, lat: START_PLACE.center[1], lng: START_PLACE.center[0], bearing: START_PLACE.bearing, pitch: START_PLACE.pitch,
+  };
+  const ground = await elevationAt(v.lng, v.lat);
+  const target = Cartesian3.fromDegrees(v.lng, v.lat, ground);
+  const range = maplibreRange(v.zoom, v.lat, scene.canvas.clientHeight);
+  scene.camera.lookAt(target, new HeadingPitchRange(CMath.toRadians(v.bearing), CMath.toRadians(v.pitch - 90), range));
+  scene.camera.lookAtTransform(Matrix4.IDENTITY);
+}
+await applyHash();
+
+/** Punto del terreno sotto il pixel (x, y) del canvas, o null (cielo). */
+function groundAt(x: number, y: number): Cartographic | null {
+  const ray = scene.camera.getPickRay(new Cartesian2(x, y));
+  const p = ray && globe.pick(ray, scene);
+  return p ? Cartographic.fromCartesian(p) : null;
+}
+
+/** Vista corrente nel formato hash di MapLibre (per il confronto con lo stesso punto di vista). */
+function currentMapLibreView(): string | null {
+  const c = scene.canvas;
+  const centre = groundAt(c.clientWidth / 2, c.clientHeight / 2);
+  if (!centre) return null;
+  const range = Cartesian3.distance(scene.camera.positionWC, Cartesian3.fromRadians(centre.longitude, centre.latitude, centre.height));
+  const lat = CMath.toDegrees(centre.latitude);
+  return formatMapLibreHash({
+    zoom: maplibreZoom(range, lat, c.clientHeight),
+    lat,
+    lng: CMath.toDegrees(centre.longitude),
+    bearing: CMath.toDegrees(scene.camera.heading),
+    pitch: 90 + CMath.toDegrees(scene.camera.pitch),
+  });
+}
+
+// ------------------------------------------------------------------ misure
+/** Campi interni di Cesium (non API pubblica): solo per misure. */
+interface QuadtreeTile {
+  level: number;
+  rectangle: Rectangle;
+}
+interface SurfaceInternals {
+  _surface: { _tilesToRender: QuadtreeTile[]; _debug: { tilesVisited: number } };
+}
+const surface = (globe as unknown as SurfaceInternals)._surface;
+const R = 6378137;
+
+/** Livello e passo della mesh (m tra vertici) della tessera disegnata sotto il pixel. */
+function meshAt(x: number, y: number): { level: number; cellM: number } | null {
+  const g = groundAt(x, y);
+  if (!g) return null;
+  let best: QuadtreeTile | null = null;
+  for (const t of surface._tilesToRender) {
+    const r = t.rectangle;
+    if (g.longitude >= r.west && g.longitude <= r.east && g.latitude >= r.south && g.latitude <= r.north)
+      if (!best || t.level > best.level) best = t;
+  }
+  if (!best) return null;
+  const widthM = (best.rectangle.east - best.rectangle.west) * R * Math.cos(g.latitude);
+  return { level: best.level, cellM: widthM / (M - 1) };
+}
+
+let frames = 0;
+let fps = 0;
+let tFps = performance.now();
+scene.postRender.addEventListener(() => {
+  frames++;
+  const now = performance.now();
+  if (now - tFps >= 1000) {
+    fps = (frames * 1000) / (now - tFps);
+    frames = 0;
+    tFps = now;
+  }
+});
+
+function stats() {
+  const c = scene.canvas;
+  const levels = surface._tilesToRender.map((t) => t.level);
+  const mem = (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory;
+  return {
+    renderer: 'cesium',
+    terrain: TERRAIN,
+    heightmap: M,
+    sse: SSE,
+    fps: +fps.toFixed(1),
+    tilesLoaded: globe.tilesLoaded,
+    tilesRendered: levels.length,
+    maxLevel: levels.length ? Math.max(...levels) : null,
+    centre: meshAt(c.clientWidth / 2, c.clientHeight / 2),
+    foreground: meshAt(c.clientWidth / 2, c.clientHeight * 0.9),
+    hdTiles: hd.builtTiles(),
+    hdAvgMs: Math.round(hd.averageBuildMs()),
+    jsHeapMB: mem ? Math.round(mem.usedJSHeapSize / 2 ** 20) : null,
+    view: currentMapLibreView(),
+  };
+}
+
+// ------------------------------------------------------------------ interfaccia minima
+const panel = h('dl', { class: 'stats cesium-stats' });
+const back = h('a', { class: 'cesium-back', href: './' }, ['Torna a MapLibre']);
+document.getElementById('app')!.append(
+  h('header', { class: 'cesium-head' }, [
+    h('h1', {}, ['Prototipo CesiumJS']),
+    h('p', {}, [`Terreno ${TERRAIN === 'hd' ? 'Alta definizione' : 'Mapterhorn'}, heightmap ${M} × ${M}, errore ammesso ${SSE} px`]),
+    back,
+  ]),
+  panel,
+);
+const fmtMesh = (m: { level: number; cellM: number } | null) => (m ? `${m.cellM.toFixed(2)} m (livello ${m.level})` : '—');
+setInterval(() => {
+  const s = stats();
+  const rows: [string, string][] = [
+    ['Frame/s', s.fps.toFixed(0)],
+    ['Passo mesh al centro', fmtMesh(s.centre)],
+    ['Passo mesh in primo piano', fmtMesh(s.foreground)],
+    ['Tessere disegnate', `${s.tilesRendered}, fino al livello ${s.maxLevel ?? '—'}`],
+    ['Tessere DEM create', `${s.hdTiles}, ${s.hdAvgMs} ms in media`],
+    ['Memoria JS', s.jsHeapMB === null ? 'non disponibile' : `${s.jsHeapMB} MB`],
+  ];
+  panel.replaceChildren(...rows.flatMap(([k, v]) => [h('dt', {}, [k]), h('dd', { class: 'num' }, [v])]));
+  if (s.view) back.setAttribute('href', `./${s.view}`);
+}, 500);
+
+if (import.meta.env.DEV || q.has('debug')) Object.assign(window, { __viewer: viewer, __hd: hd, __stats: stats });

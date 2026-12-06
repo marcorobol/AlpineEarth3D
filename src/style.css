@@ -3,7 +3,7 @@
  * Notte    #1d2a36  inchiostro
  * Calcare  vetro chiaro freddo, sfocato sopra la mappa
  * Ghiaione #c5ccd3  linee e bordi
- * Enrosadira #e06c7d  stati attivi, ago nord, esagerazione
+ * Enrosadira #e06c7d  stati attivi, ago nord
  * Cielo    #6f93b8  informazioni verificate
  * Larice   #c98a2b  avvisi
  */
@@ -326,13 +326,7 @@ output,
   border: 2px solid var(--notte);
 }
 
-.vslider.accent::-webkit-slider-thumb {
-  border-color: var(--enrosadira);
-}
 
-.vslider.accent::-moz-range-thumb {
-  border-color: var(--enrosadira);
-}
 
 /* ------------------------------------------------ fascia inferiore */
 .bottom {
@@ -708,4 +702,16 @@ output,
     animation: none !important;
     transition: none !important;
   }
+}
+
+.sheet-link {
+  display: block;
+  margin-top: 10px;
+  color: var(--enrosadira-deep);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.sheet-link:hover {
+  text-decoration: underline;
 }

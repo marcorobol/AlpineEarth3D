@@ -53,7 +53,17 @@ Integrazione diretta dei DTM provinciali alla massima risoluzione nativa.
 - [~] MapLibre vs CesiumJS — valutazione (2026-12-06):
   - MapLibre disegna il terreno con una mesh fissa di 128 × 128 celle per tessera; con il DEM HD la geometria vicina ha celle di 3,3 m a zoom 16 e 0,8 m a zoom 18, quindi 2–7 volte più grossolana del DTM 0,5 m. Aumentare `meshSize` (interno) costa +40% per frame già a 255 e crea giunzioni; 512 corrompe la geometria.
   - CesiumJS usa mesh con errore geometrico adattivo per tessera e supporta 3D Tiles (mesh fotogrammetriche: l'unica vera soluzione per le pareti verticali). Può ricevere il nostro DEM fuso tramite `CustomHeightmapTerrainProvider`, senza server di terreno e senza Cesium ion.
-  - Decisione: MapLibre resta il visualizzatore principale; **prototipo CesiumJS** sulla stessa area per misurare la risoluzione geometrica effettiva, il frame rate e la memoria prima di scegliere.
+  - [x] Prototipo CesiumJS (`cesium.html`, 2026-12-06): stesso DEM HD tramite `CustomHeightmapTerrainProvider` (WebMercator, heightmap 129 o 257 campioni con bordi condivisi), stesse ortofoto, nessun Cesium ion. Misure con `scripts/compare-renderers.mjs`, stesse 4 viste, Chromium + SwiftShader:
+
+    | Vista | MapLibre centro / primo piano | Cesium 129 | Cesium 257 | Memoria JS ML / C129 / C257 |
+    |---|---|---|---|---|
+    | Sass Pordoi z16,6 | 1,64 / 1,64 m | 1,64 / 0,82 m | 0,82 / 0,82 m | 133 / 320 / 386 MB |
+    | Selva z16,8 | 1,64 / 1,64 m | 1,64 / 0,82 m | 0,82 / 0,82 m | 103 / 272 / 352 MB |
+    | Sassolungo z15 | 6,57 / 6,57 m | 3,29 / 3,29 m | 3,29 / 3,29 m | 127 / 322 / 391 MB |
+    | Sella z12,6 | 52,6 / 26,3 m | 26,3 / 26,3 m | 26,3 / 13,2 m | 79 / 222 / 266 MB |
+
+    Caricamento: Cesium 129 simile a MapLibre (7–14 s), Cesium 257 2–3× più lento (fino a 47 s). Frame/s in software non rappresentativi.
+  - **Decisione (2026-12-06): MapLibre resta il visualizzatore.** Con heightmap Cesium guadagna al più 2× di passo della mesh (solo in primo piano o in viste lontane) a 2,5–3× la memoria JS, e a vista d'occhio la differenza è minima (confermato dall'utente): il dettaglio percepito dipende dai dati (LiDAR 0,5 m) e dall'ortofoto, identici nei due renderer. Cesium sarà ripreso solo con mesh 3D fotogrammetriche (3D Tiles) per le pareti verticali. Il prototipo resta nel repository come banco di prova.
 - Valutare ortofoto TN locali in COG, come soluzione definitiva al bianco di "nessun dato" del WMS PAT.
 
 ### Fase 3 – Multiseason
@@ -77,7 +87,7 @@ DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixe
 - Fase 1, MVP implementato (MapLibre) e verificato visivamente con Chromium headless (rendering software): 4 viste della Sella, primo caricamento 4–8 s; FPS su GPU reale non ancora misurati. Vedi CHANGELOG 0.1.1.
 - Il WMS PAT 2015 restituisce bianco di "nessun dato" alle basse risoluzioni: mitigato con ordine dei layer e filtro mirato; soluzione definitiva = ortofoto TN locali in COG nella pipeline propria.
 - Fatto rilevante: Mapterhorn usa per la regione DTM a 5 m (TN) e 2,5 m (BZ), maxzoom effettivo z15. Per arrivare a 0,5-1 m serve una pipeline propria dai DTM provinciali originali (Fase 2).
-- Decisione provvisoria: MapLibre GL JS 6; prototipo CesiumJS previsto (vedi Fase 2).
+- Decisione: MapLibre GL JS 6 (prototipo CesiumJS misurato, vedi Fase 2). Rilievo sempre in scala reale: rimosso il controllo di esagerazione verticale (richiesta dell'utente, 2026-12-06).
 - Fase 2: DEM HD per l'Alto Adige operativo; nei fondovalle ~7× dettaglio rispetto a Mapterhorn, in montagna guadagno minimo (stessa fonte 2,5 m). Il vero salto in quota richiede il LiDAR PAT 0,5 m (Trentino) e, per le pareti, mesh fotogrammetriche.
 - Fase 2: LiDAR PAT 0,5 m integrato sull'area di prova del Sass Pordoi (tessere locali); geometria vicina limitata dalla mesh MapLibre, quindi il prototipo CesiumJS è il passo successivo.
 - Il WMS PAT non invia CORS: proxy locale Vite, solo per sviluppo/uso personale.

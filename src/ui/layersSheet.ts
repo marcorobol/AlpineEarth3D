@@ -61,11 +61,21 @@ export class LayersSheet {
       this.setList,
       h('h2', {}, ['Terreno']),
       h('div', { class: 'opts' }, [
-        terrainOpt('hd', 'Alta definizione', 'DTM provinciali in tempo reale: 0,5 m nei fondovalle altoatesini, 2,5 m sul resto dell’Alto Adige, Mapterhorn altrove.'),
+        terrainOpt('hd', 'Alta definizione', 'DTM provinciali: 0,5 m nei fondovalle altoatesini e al Sass Pordoi (LiDAR Trentino, area di prova), 2,5 m sul resto dell’Alto Adige, Mapterhorn altrove.'),
         terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico pubblico: 2,5 m in Alto Adige, 5 m in Trentino, tessere fino a z15.'),
       ]),
       switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
+      h(
+        'a',
+        {
+          class: 'sheet-link',
+          href: 'cesium.html',
+          // stessa vista: l'hash di MapLibre è letto anche dal prototipo
+          onclick: (e: MouseEvent) => ((e.currentTarget as HTMLAnchorElement).href = `cesium.html${location.hash}`),
+        },
+        ['Apri questa vista nel prototipo CesiumJS'],
+      ),
     ]);
 
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);

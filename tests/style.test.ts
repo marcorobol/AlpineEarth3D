@@ -3,13 +3,12 @@ import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, SEASONS, imageryById } from 
 import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
 
 const set = IMAGERY_SETS.find((s) => s.id === 'recenti')!;
-const style = (terrain: 'hd' | 'mapterhorn', exaggeration = 1) =>
-  buildStyle({ terrain, imagerySet: set, hillshade: true, exaggeration });
+const style = (terrain: 'hd' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
 
 describe('buildStyle', () => {
-  it('passes the chosen vertical exaggeration to the terrain (default 1 = real)', () => {
+  it('draws the terrain at true scale (no vertical exaggeration)', () => {
     expect(style('hd').terrain).toEqual({ source: 'dem-terrain', exaggeration: 1 });
-    expect(style('hd', 2.5).terrain?.exaggeration).toBe(2.5);
+    expect(style('mapterhorn').terrain?.exaggeration).toBe(1);
   });
 
   it('HD terrain uses the fused protocol with 256 px Terrarium tiles up to z18', () => {

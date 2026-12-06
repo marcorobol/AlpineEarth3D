@@ -9,9 +9,8 @@ import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, START_PLACE, imagery
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { topCoveringSource } from './map/coverage';
-import { HdDem } from './dem/hdProtocol';
-import { wcsLayer, xyzTerrariumLayer } from './dem/layers';
-import { Semaphore } from './lib/async';
+import { createHdDem } from './dem/setup';
+import { registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
 import { ControlRail } from './ui/controlRail';
 import { LayersSheet } from './ui/layersSheet';
@@ -29,14 +28,14 @@ interface AppState {
   imagerySet: string;
   terrain: TerrainMode;
   hillshade: boolean;
-  exaggeration: number;
   stats: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, exaggeration: 1, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, stats: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
+    delete (saved as Record<string, unknown>).exaggeration; // controllo rimosso: rilievo sempre in scala reale
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
     return s;
@@ -52,64 +51,18 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
-const wcsLimit = new Semaphore(6);
-const demFallbackMsg = 'Al suo posto si usa la fonte successiva (Mapterhorn).';
-const demError = (label: string) => (id: string, err: unknown): void => {
+const { hd, extraAttribution: extraDemAttribution } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
-  notices.report(label, demFallbackMsg);
-};
-/** Tessere locali Trentino 0,5 m (facoltative: generate con `npm run tiles:tn`). */
-interface LocalDemMeta {
-  bounds: [number, number, number, number];
-  minzoom: number;
-  maxzoom: number;
-  tileSize: number;
-  resolutionM: number;
-  index: Record<string, string[]>;
-}
-const tnMeta: LocalDemMeta | null = await fetch(HD_DEM.tn05.metadataUrl)
-  .then((r) => (r.ok && r.headers.get('content-type')?.includes('json') ? (r.json() as Promise<LocalDemMeta>) : null))
-  .catch(() => null);
-if (!tnMeta) console.info('[dem] tessere Trentino 0,5 m assenti: vedi README (npm run tiles:tn)');
-const tnIndex = new Set(Object.entries(tnMeta?.index ?? {}).flatMap(([z, keys]) => keys.map((k) => `${z}/${k}`)));
-const extraDemAttribution = tnMeta ? [HD_DEM.tn05.attribution] : [];
-
-const hd = new HdDem([
-  ...(tnMeta
-    ? [
-        xyzTerrariumLayer({
-          id: HD_DEM.tn05.id,
-          label: HD_DEM.tn05.label,
-          url: HD_DEM.tn05.tiles,
-          tileSize: tnMeta.tileSize,
-          maxzoom: tnMeta.maxzoom,
-          minZoom: tnMeta.minzoom,
-          resolutionM: tnMeta.resolutionM,
-          bounds: tnMeta.bounds,
-          hasTile: (z, x, y) => tnIndex.has(`${z}/${x}/${y}`),
-          onError: demError(HD_DEM.tn05.label),
-        }),
-      ]
-    : []),
-  wcsLayer({ ...HD_DEM.bz05, semaphore: wcsLimit, onError: demError(HD_DEM.bz05.label) }),
-  wcsLayer({ ...HD_DEM.bz25, semaphore: wcsLimit, onError: demError(HD_DEM.bz25.label) }),
-  xyzTerrariumLayer({
-    id: MAPTERHORN.id,
-    label: 'Mapterhorn',
-    url: MAPTERHORN.tiles[0],
-    tileSize: MAPTERHORN.tileSize,
-    maxzoom: MAPTERHORN.maxzoom,
-    resolutionM: MAPTERHORN.resolutionM ?? 5,
-    onError: () => notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.'),
-  }),
-]);
-hd.register();
+  if (id === MAPTERHORN.id) notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.');
+  else notices.report(label, 'Al suo posto si usa la fonte successiva (Mapterhorn).');
+});
+registerHdProtocol(hd);
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
 const map = new maplibregl.Map({
   container: 'map',
-  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, exaggeration: state.exaggeration, extraDemAttribution }),
+  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution }),
   center: START_PLACE.center,
   zoom: START_PLACE.zoom,
   pitch: START_PLACE.pitch,
@@ -133,13 +86,8 @@ const rail = new ControlRail(
     rotateBy: (deg) => map.easeTo({ bearing: map.getBearing() + deg, duration: 400 }),
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     setPitch: (deg) => map.jumpTo({ pitch: deg }),
-    setExaggeration: (x) => {
-      state.exaggeration = x;
-      save();
-      map.setTerrain({ source: TERRAIN_SOURCE_ID, exaggeration: x });
-    },
   },
-  { pitch: map.getPitch(), exaggeration: state.exaggeration },
+  { pitch: map.getPitch() },
 );
 
 const stats = new StatsPanel(state.stats);
@@ -156,7 +104,7 @@ const sheet = new LayersSheet(
     onTerrain: (mode) => {
       state.terrain = mode;
       save();
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, exaggeration: state.exaggeration, extraDemAttribution }));
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, extraDemAttribution }));
     },
     onHillshade: (on) => {
       state.hillshade = on;
@@ -218,9 +166,7 @@ function scheduleInfo(): void {
 
 async function updateInfo(): Promise<void> {
   const c = map.getCenter();
-  const exag = state.exaggeration || 1;
-  const elev = map.queryTerrainElevation(c);
-  const ground = elev === null ? null : elev / exag;
+  const ground = map.queryTerrainElevation(c);
   // Altezza della camera: distanza camera-centro proiettata sulla verticale.
   const mpp = (40075016.686 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
   const fov = (map.getVerticalFieldOfView() * Math.PI) / 180;
@@ -271,7 +217,6 @@ function updateStats(): void {
     ['Zoom', map.getZoom().toFixed(2)],
     ['Tessere DEM HD create', `${hd.builtTiles()}`],
     ['Tempo medio per tessera HD', `${hd.averageBuildMs().toFixed(0)} ms`],
-    ['Esagerazione', `×${state.exaggeration.toFixed(1)}`],
   ]);
 }
 

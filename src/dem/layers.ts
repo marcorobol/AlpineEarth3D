@@ -1,6 +1,6 @@
 import { fromArrayBuffer } from 'geotiff';
 import { sampleBilinear, type Grid } from './grid';
-import { m3857ToLngLat, tileBounds3857, tilePixelCenter, groundPixelM } from '../lib/mercator';
+import { HALF, m3857ToLngLat, tileBounds3857, type Bbox } from '../lib/mercator';
 import { utmLattice } from '../lib/lattice';
 import { decodeTerrarium } from '../lib/terrarium';
 import { LruCache, Semaphore } from '../lib/async';
@@ -14,16 +14,26 @@ export interface DemLayer {
   minZoom: number;
   /** [W, S, E, N] in gradi. */
   bounds: [number, number, number, number];
-  /** Quote della tessera n×n (NaN dove manca il dato), o null se lo strato non contribuisce. */
-  sample(z: number, x: number, y: number, n: number): Promise<Float32Array | null>;
+  /**
+   * Quote n×n ai centri dei pixel del riquadro `box` (EPSG:3857), NaN dove manca il dato,
+   * o null se lo strato non contribuisce. `z` = livello di dettaglio richiesto (passo ≈ tessera z).
+   * Un riquadro diverso da una tessera serve a CesiumJS, che vuole campioni sui bordi.
+   */
+  sampleBox(box: Bbox, n: number, z: number): Promise<Float32Array | null>;
 }
 
-export function tileIntersects(z: number, x: number, y: number, b: [number, number, number, number]): boolean {
-  const t = tileBounds3857(z, x, y);
+/** Quote ai centri dei pixel della tessera XYZ (z, x, y) di n×n pixel. */
+export const sampleTile = (l: DemLayer, z: number, x: number, y: number, n: number): Promise<Float32Array | null> =>
+  l.sampleBox(tileBounds3857(z, x, y), n, z);
+
+export function boxIntersects(t: Bbox, b: [number, number, number, number]): boolean {
   const [w, s] = m3857ToLngLat(t.minX, t.minY);
   const [e, nn] = m3857ToLngLat(t.maxX, t.maxY);
   return w < b[2] && e > b[0] && s < b[3] && nn > b[1];
 }
+
+export const tileIntersects = (z: number, x: number, y: number, b: [number, number, number, number]): boolean =>
+  boxIntersects(tileBounds3857(z, x, y), b);
 
 async function decodeGeoTiff(buf: ArrayBuffer): Promise<Grid> {
   const tiff = await fromArrayBuffer(buf);
@@ -90,13 +100,12 @@ export function wcsLayer(o: WcsLayerOptions): DemLayer {
     resolutionM: o.resolutionM,
     minZoom: o.minZoom,
     bounds: o.bounds,
-    async sample(z, x, y, n) {
-      if (z < o.minZoom || !tileIntersects(z, x, y, o.bounds)) return null;
-      const b = tileBounds3857(z, x, y);
+    async sampleBox(b, n, z) {
+      if (z < o.minZoom || !boxIntersects(b, o.bounds)) return null;
       const proj = utmLattice(b, n);
       const corners = [proj(-0.5, -0.5), proj(n - 0.5, -0.5), proj(-0.5, n - 0.5), proj(n - 0.5, n - 0.5)];
       const [, latC] = m3857ToLngLat((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
-      const step = Math.max(o.resolutionM, groundPixelM(z, n, latC));
+      const step = Math.max(o.resolutionM, ((b.maxX - b.minX) / n) * Math.cos((latC * Math.PI) / 180));
       const margin = 3 * step;
       const minE = Math.min(...corners.map((c) => c[0])) - margin;
       const maxE = Math.max(...corners.map((c) => c[0])) + margin;
@@ -184,20 +193,38 @@ export function xyzTerrariumLayer(o: XyzTerrariumOptions): DemLayer {
     resolutionM: o.resolutionM,
     minZoom: o.minZoom ?? 0,
     bounds: o.bounds ?? [-180, -85, 180, 85],
-    async sample(z, x, y, n) {
+    async sampleBox(b, n, z) {
       if (z < (o.minZoom ?? 0)) return null;
-      if (o.bounds && !tileIntersects(z, x, y, o.bounds)) return null;
-      const d = Math.max(0, z - o.maxzoom);
-      if (o.hasTile && !o.hasTile(z - d, x >> d, y >> d)) return null;
-      const grid = await load(z - d, x >> d, y >> d);
-      if (!grid) return null;
-      const b = tileBounds3857(z, x, y);
+      if (o.bounds && !boxIntersects(b, o.bounds)) return null;
+      // Tessere sorgente (al più 4) che coprono il riquadro, al livello min(z, maxzoom).
+      const zs = Math.min(z, o.maxzoom);
+      const size = (2 * HALF) / 2 ** zs;
+      const last = 2 ** zs - 1;
+      const col = (mx: number) => Math.max(0, Math.min(last, Math.floor((mx + HALF) / size)));
+      const row = (my: number) => Math.max(0, Math.min(last, Math.floor((HALF - my) / size)));
+      const px = (b.maxX - b.minX) / n;
+      const x0 = col(b.minX + px / 2), x1 = col(b.maxX - px / 2);
+      const y0 = row(b.maxY - px / 2), y1 = row(b.minY + px / 2);
+      const grids = new Map<string, Grid | null>();
+      await Promise.all(
+        [...Array((x1 - x0 + 1) * (y1 - y0 + 1)).keys()].map(async (k) => {
+          const tx = x0 + (k % (x1 - x0 + 1));
+          const ty = y0 + Math.floor(k / (x1 - x0 + 1));
+          const ok = !o.hasTile || o.hasTile(zs, tx, ty);
+          grids.set(`${tx}/${ty}`, ok ? await load(zs, tx, ty) : null);
+        }),
+      );
+      if (![...grids.values()].some(Boolean)) return null;
       const out = new Float32Array(n * n);
-      for (let j = 0; j < n; j++)
+      for (let j = 0; j < n; j++) {
+        const my = b.maxY - (j + 0.5) * px;
+        const ty = row(my);
         for (let i = 0; i < n; i++) {
-          const [mx, my] = tilePixelCenter(b, n, i, j);
-          out[j * n + i] = sampleBilinear(grid, mx, my);
+          const mx = b.minX + (i + 0.5) * px;
+          const g = grids.get(`${col(mx)}/${ty}`);
+          out[j * n + i] = g ? sampleBilinear(g, mx, my) : NaN;
         }
+      }
       return out;
     },
   };
