@@ -1,0 +1,124 @@
+import type { ExpressionSpecification, LayerSpecification, SourceSpecification } from 'maplibre-gl';
+import { LABELS } from '../config/sources';
+
+export const LABELS_SOURCE_ID = 'labels';
+/** Livelli delle etichette, dal basso verso l'alto (le cime per ultime: hanno la priorità nelle collisioni). */
+export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'label-peak'] as const;
+
+export const labelSource = (): SourceSpecification => ({ type: 'vector', url: LABELS.tilejson });
+
+/** Nome italiano se presente, altrimenti quello locale (in Alto Adige spesso già "Bolzano - Bozen"). */
+const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:it'], ['get', 'name']];
+
+const REGULAR = ['Noto Sans Regular'];
+const BOLD = ['Noto Sans Bold'];
+const ITALIC = ['Noto Sans Italic'];
+
+// Testo chiaro con alone scuro: leggibile sopra le ortofoto, in estate e sulla neve.
+const HALO = { 'text-halo-color': 'rgba(20, 26, 32, 0.85)', 'text-halo-width': 1.4, 'text-halo-blur': 0.4 } as const;
+
+/**
+ * Etichette OpenFreeMap (schema OpenMapTiles). Sono simboli in coordinate schermo: con il terreno 3D
+ * MapLibre li posa alla quota del suolo e restano dritti anche con la vista molto inclinata.
+ */
+export function labelLayers(visible: boolean): LayerSpecification[] {
+  const visibility = visible ? 'visible' : 'none';
+  return [
+    {
+      id: 'label-water',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'water_name',
+      minzoom: 11,
+      filter: ['has', 'name'],
+      layout: {
+        visibility,
+        'text-field': NAME,
+        'text-font': ITALIC,
+        'text-size': 12,
+        'text-max-width': 8,
+      },
+      paint: { 'text-color': '#cfe6ff', ...HALO },
+    },
+    {
+      id: 'label-river',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'waterway',
+      minzoom: 12,
+      filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['river', 'stream']]]],
+      layout: { visibility, 'text-field': NAME, 'text-font': ITALIC, 'text-size': 11.5, 'symbol-placement': 'line', 'text-letter-spacing': 0.06 },
+      paint: { 'text-color': '#cfe6ff', ...HALO },
+    },
+    {
+      id: 'label-road',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'transportation_name',
+      minzoom: 13,
+      filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor', 'track', 'path']]]],
+      layout: {
+        visibility,
+        'text-field': NAME,
+        'text-font': REGULAR,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 17, 13],
+        'symbol-placement': 'line',
+        'text-rotation-alignment': 'map',
+        'text-pitch-alignment': 'viewport',
+        'text-letter-spacing': 0.04,
+      },
+      paint: { 'text-color': '#f4f1e8', ...HALO, 'text-halo-width': 1.2 },
+    },
+    {
+      id: 'label-place-minor',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'place',
+      minzoom: 12,
+      filter: ['in', ['get', 'class'], ['literal', ['hamlet', 'isolated_dwelling', 'locality', 'neighbourhood', 'suburb']]],
+      layout: { visibility, 'text-field': NAME, 'text-font': REGULAR, 'text-size': 11.5, 'text-max-width': 8 },
+      paint: { 'text-color': '#ffffff', ...HALO },
+    },
+    {
+      id: 'label-place',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'place',
+      minzoom: 7,
+      filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]],
+      layout: {
+        visibility,
+        'text-field': NAME,
+        'text-font': BOLD,
+        'text-size': ['match', ['get', 'class'], 'city', 17, 'town', 15, 13],
+        'text-max-width': 8,
+        'symbol-sort-key': ['match', ['get', 'class'], 'city', 0, 'town', 1, 2],
+      },
+      paint: { 'text-color': '#ffffff', ...HALO },
+    },
+    {
+      id: 'label-peak',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'mountain_peak',
+      minzoom: 10,
+      filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['peak', 'volcano', 'saddle']]]],
+      layout: {
+        visibility,
+        // "▲ Piz Boè" e sotto la quota; i passi (saddle) senza triangolo.
+        'text-field': [
+          'format',
+          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], NAME], { 'text-font': ['literal', BOLD] },
+          ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.82, 'text-font': ['literal', REGULAR] },
+        ],
+        'text-font': BOLD,
+        'text-size': 12.5,
+        'text-anchor': 'bottom',
+        'text-max-width': 9,
+        // rank 1 = cima più importante della cella: vince le collisioni.
+        'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
+      },
+      paint: { 'text-color': '#fff6e0', ...HALO },
+    },
+  ];
+}

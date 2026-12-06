@@ -8,6 +8,7 @@ export interface SheetState {
   imagerySet: string;
   terrain: TerrainMode;
   hillshade: boolean;
+  labels: boolean;
   stats: boolean;
 }
 
@@ -15,6 +16,7 @@ export interface SheetCallbacks {
   onImagerySet(id: string): void;
   onTerrain(mode: TerrainMode): void;
   onHillshade(on: boolean): void;
+  onLabels(on: boolean): void;
   onStats(on: boolean): void;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
@@ -73,6 +75,7 @@ export class LayersSheet {
         terrainOpt('dsm', 'Con edifici e alberi', 'DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5 m a Canazei (area di prova): tetti e chiome in rilievo. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
         terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico pubblico: 2,5 m in Alto Adige, 5 m in Trentino, tessere fino a z15.'),
       ]),
+      switchRow('Nomi di cime, paesi e strade', state.labels, (v) => this.cb.onLabels(v)),
       switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
       h(

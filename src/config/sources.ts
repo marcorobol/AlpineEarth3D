@@ -76,6 +76,16 @@ export const MAPTERHORN: TerrainSource = {
 const BZ_WCS = 'https://geoservices9.civis.bz.it/geoserver/ows';
 const BZ_BOUNDS: Bounds = [10.38, 46.21, 12.48, 47.1];
 
+/**
+ * Etichette vettoriali (cime, località, strade, acque) da OpenFreeMap, schema OpenMapTiles, dati OSM.
+ * Verificato 2026-12-06: gratuito, senza chiave né limiti dichiarati, attribuzione obbligatoria
+ * (fornita dal TileJSON). Tessere fino a z14, sovra-zoom oltre.
+ */
+export const LABELS = {
+  tilejson: 'https://tiles.openfreemap.org/planet',
+  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+} as const;
+
 /** Strati del DEM HD, in ordine di priorità. */
 export const HD_DEM = {
   /**
