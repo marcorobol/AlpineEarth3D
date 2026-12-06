@@ -1,28 +1,42 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
-import type { ImagerySource, TerrainSource } from '../config/sources';
+import { HD_DEM, IMAGERY, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
+import { HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
 export const HILLSHADE_LAYER_ID = 'hillshade';
 
+export type TerrainMode = 'hd' | 'mapterhorn';
+
 export const imageryLayerId = (id: string): string => `img-${id}`;
 
 export interface StyleOptions {
-  terrain: TerrainSource;
-  imagery: ImagerySource[];
-  /** id delle immagini visibili all'avvio. */
-  visibleImagery: string[];
+  terrain: TerrainMode;
+  imagerySet: ImagerySet;
   hillshade: boolean;
+  exaggeration: number;
+  /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
+  extraDemAttribution?: string[];
 }
 
-function demSource(t: TerrainSource): SourceSpecification {
+export function demSource(mode: TerrainMode, extra: string[] = []): SourceSpecification {
+  if (mode === 'hd') {
+    return {
+      type: 'raster-dem',
+      tiles: [`${HD_PROTOCOL}://{z}/{x}/{y}`],
+      tileSize: HD_TILE_SIZE,
+      maxzoom: HD_DEM.maxzoom,
+      encoding: 'terrarium',
+      attribution: [...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
+    };
+  }
   return {
     type: 'raster-dem',
-    tiles: t.tiles,
-    tileSize: t.tileSize,
-    maxzoom: t.maxzoom,
-    encoding: t.encoding,
-    attribution: t.attribution,
+    tiles: MAPTERHORN.tiles,
+    tileSize: MAPTERHORN.tileSize,
+    maxzoom: MAPTERHORN.maxzoom,
+    encoding: MAPTERHORN.encoding,
+    attribution: MAPTERHORN.attribution,
   };
 }
 
@@ -32,36 +46,41 @@ function rasterSource(s: ImagerySource): SourceSpecification {
     tiles: s.tiles,
     tileSize: s.tileSize,
     maxzoom: s.maxzoom,
-    ...(s.minzoom !== undefined ? { minzoom: s.minzoom } : {}),
     ...(s.bounds ? { bounds: s.bounds } : {}),
     attribution: s.attribution,
   };
 }
 
+/** Ordine di disegno: fallback in fondo, poi Trentino, poi Alto Adige (trasparente fuori provincia). */
+export function drawRank(s: ImagerySource): number {
+  if (s.fallback) return 0;
+  if (s.id.startsWith('tn-')) return 1;
+  return 2;
+}
+
 /**
- * Costruisce lo stile. Ordine dei layer: sfondo neutro → fallback (Sentinel-2) →
- * ortofoto TN 2015 → ortofoto BZ (trasparenti fuori provincia) → hillshade.
- * Il terreno usa esagerazione 1 (nessuna esagerazione).
+ * Stile completo. Tutti i layer immagine sono presenti; la combinazione scelta
+ * ne rende visibili alcuni, così cambiare anno/stagione non ricarica lo stile.
  */
 export function buildStyle(o: StyleOptions): StyleSpecification {
   const sources: Record<string, SourceSpecification> = {
-    // Due sorgenti separate per terreno e hillshade, come raccomandato da MapLibre.
-    [TERRAIN_SOURCE_ID]: demSource(o.terrain),
-    [HILLSHADE_SOURCE_ID]: demSource(o.terrain),
+    // Due sorgenti separate per terreno e hillshade, come raccomandato da MapLibre;
+    // con il DEM HD le tessere sono condivise dalla cache del protocollo.
+    [TERRAIN_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution),
+    [HILLSHADE_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution),
   };
-  const order = (s: ImagerySource): number => s.drawOrder ?? (s.fallback ? 0 : 2);
-  const ordered = [...o.imagery].sort((a, b) => order(a) - order(b));
   const layers: LayerSpecification[] = [
-    { id: 'background', type: 'background', paint: { 'background-color': '#d9d6cf' } },
+    { id: 'background', type: 'background', paint: { 'background-color': '#c9ced3' } },
   ];
+  const ordered = [...IMAGERY].sort((a, b) => drawRank(a) - drawRank(b));
   for (const s of ordered) {
     sources[s.id] = rasterSource(s);
     layers.push({
       id: imageryLayerId(s.id),
       type: 'raster',
       source: s.id,
-      layout: { visibility: o.visibleImagery.includes(s.id) ? 'visible' : 'none' },
-      paint: { 'raster-fade-duration': 150 },
+      layout: { visibility: o.imagerySet.layers.includes(s.id) ? 'visible' : 'none' },
+      paint: { 'raster-fade-duration': 200 },
     });
   }
   layers.push({
@@ -69,21 +88,21 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     type: 'hillshade',
     source: HILLSHADE_SOURCE_ID,
     layout: { visibility: o.hillshade ? 'visible' : 'none' },
-    paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#2b2f36' },
+    paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#1d2a36' },
   });
   return {
     version: 8,
     sources,
     layers,
-    terrain: { source: TERRAIN_SOURCE_ID, exaggeration: 1 },
+    terrain: { source: TERRAIN_SOURCE_ID, exaggeration: o.exaggeration },
     sky: {
-      'sky-color': '#9ec3e6',
-      'horizon-color': '#e8eef5',
-      'fog-color': '#e8eef5',
-      'sky-horizon-blend': 0.5,
-      'horizon-fog-blend': 0.6,
-      'fog-ground-blend': 0.9,
-      'atmosphere-blend': 0.6,
+      'sky-color': '#7fa6cc',
+      'horizon-color': '#dfe6ee',
+      'fog-color': '#e6ebf0',
+      'sky-horizon-blend': 0.55,
+      'horizon-fog-blend': 0.65,
+      'fog-ground-blend': 0.88,
+      'atmosphere-blend': 0.55,
     },
   };
 }

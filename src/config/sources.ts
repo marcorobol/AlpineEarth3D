@@ -1,121 +1,180 @@
 /**
- * Catalogo sorgenti. Ogni voce riporta cosa è stato verificato (e quando) e cosa
- * è soltanto dichiarato dal fornitore. I valori "declared*" NON sono misure della
- * risoluzione effettiva nel renderer. Fonti e prove: SOURCES.md.
+ * Catalogo sorgenti. Ogni voce distingue ciò che è verificato (e quando) da ciò che
+ * è soltanto dichiarato dal fornitore. Le risoluzioni sono quelle DICHIARATE, non
+ * misurate nel renderer. Prove e link: SOURCES.md.
  */
 
 export type Bounds = [west: number, south: number, east: number, north: number];
-
 export type VerificationStatus = 'verified' | 'partial' | 'unverified';
 
-export interface SourceBase {
+/** Stagione dell'acquisizione, solo se documentata dal fornitore. */
+export type Season = 'estate-autunno' | 'inverno' | 'primavera' | 'annuale' | 'non-nota';
+
+export const SEASONS: { id: Season; label: string; hint: string }[] = [
+  { id: 'estate-autunno', label: 'Estate e autunno', hint: 'Voli documentati tra luglio e ottobre' },
+  { id: 'inverno', label: 'Inverno', hint: 'Nessuna fonte reale verificata per ora (Fase 3)' },
+  { id: 'primavera', label: 'Primavera', hint: 'Nessuna fonte reale verificata per ora (Fase 3)' },
+  { id: 'annuale', label: 'Mosaico annuale', hint: 'Composito senza nubi, non una data precisa' },
+  { id: 'non-nota', label: 'Data non indicata', hint: 'Il fornitore non indica i mesi di volo' },
+];
+
+interface SourceBase {
   id: string;
   label: string;
+  provider: string;
   attribution: string;
   license: string;
   licenseUrl: string;
-  /** Risoluzione dichiarata dal fornitore, in metri (non misurata). */
-  declaredResolutionM?: number;
-  /** Data di acquisizione dichiarata (testo libero: le date esatte dei voli variano). */
-  acquisition?: string;
+  /** Risoluzione dichiarata (m). */
+  resolutionM?: number;
+  /** Data o periodo di acquisizione, come dichiarato. */
+  date?: string;
   bounds?: Bounds;
   status: VerificationStatus;
-  verifiedOn?: string;
+  verifiedOn: string;
   notes?: string;
 }
 
 export interface TerrainSource extends SourceBase {
-  kind: 'terrain';
   tiles: string[];
-  encoding: 'terrarium' | 'mapbox';
+  encoding: 'terrarium';
   tileSize: number;
-  /** Zoom massimo misurato con richieste reali (oltre: 404). */
   maxzoom: number;
 }
 
 export interface ImagerySource extends SourceBase {
-  kind: 'imagery';
   tiles: string[];
   tileSize: number;
-  minzoom?: number;
   maxzoom: number;
-  /** Livello stagionale reale o simulato: qui sempre "real". */
-  imageryType: 'real';
-  /** Usata come fallback dichiarato dove non c'è ortofoto ufficiale. */
+  season: Season;
+  /** Usata come fallback dichiarato dove manca l'ortofoto ufficiale. */
   fallback?: boolean;
-  /** Ordine di disegno (più alto = sopra). Default: 0 fallback, 2 ortofoto. */
-  drawOrder?: number;
 }
 
-export type Source = TerrainSource | ImagerySource;
+// ---------------------------------------------------------------- terreno
 
 export const MAPTERHORN: TerrainSource = {
   id: 'mapterhorn',
-  kind: 'terrain',
-  label: 'Mapterhorn DEM (Terrarium)',
+  label: 'Mapterhorn',
+  provider: 'Mapterhorn (mosaico di DEM pubblici)',
   tiles: ['https://tiles.mapterhorn.com/{z}/{x}/{y}.webp'],
   encoding: 'terrarium',
   tileSize: 512,
   maxzoom: 15,
   attribution:
     '<a href="https://mapterhorn.com/attribution" target="_blank" rel="noopener">© Mapterhorn</a> ' +
-    '(sorgenti locali: PAT LiDAR 2014/2018 CC BY 2.5; Prov. BZ DGM 2,5 m CC0; TINITALY CC BY 4.0; Copernicus GLO-30)',
-  license: 'Vedi attribution.json (licenza per sorgente)',
+    '(PAT LiDAR 2014/2018 CC BY 2.5; Prov. BZ DGM 2,5 m CC0; TINITALY CC BY 4.0; Copernicus GLO-30)',
+  license: 'Licenza per sorgente (attribution.json)',
   licenseUrl: 'https://download.mapterhorn.com/attribution.json',
+  resolutionM: 5,
   status: 'partial',
   verifiedOn: '2026-12-05',
-  notes:
-    'Catalogo Mapterhorn: Trentino 5 m, Alto Adige 2,5 m (non 0,5 m). Veneto non elencato: probabile ' +
-    'fallback TINITALY 10 m / GLO-30 30 m. Termini d’uso dell’endpoint pubblico non trovati.',
+  notes: 'In regione: Trentino 5 m, Alto Adige 2,5 m, Veneto probabilmente 10–30 m. Tessere fino a z15.',
 };
 
-export const IMAGERY: ImagerySource[] = [
-  {
-    id: 'bz-2023',
-    kind: 'imagery',
-    imageryType: 'real',
-    label: 'Ortofoto Alto Adige 2023 (20 cm)',
-    tiles: [
-      'https://geoservices.buergernetz.bz.it/mapproxy/wmts/p_bz-Orthoimagery:Aerial-2023-RGB/EPSG_3857/{z}/{x}/{y}.png',
-    ],
+const BZ_WCS = 'https://geoservices9.civis.bz.it/geoserver/ows';
+const BZ_BOUNDS: Bounds = [10.38, 46.21, 12.48, 47.1];
+
+/** Strati del DEM HD, in ordine di priorità. */
+export const HD_DEM = {
+  /**
+   * DTM LiDAR PAT 0,5 m convertito in tessere locali (npm run tiles:tn): il servizio
+   * ufficiale distribuisce fogli ASCII da 500 m, non un WCS/WMTS. Se le tessere non
+   * esistono lo strato viene semplicemente omesso.
+   */
+  tn05: {
+    id: 'tn-dtm-05',
+    label: 'DTM Trentino LiDAR 0,5 m',
+    metadataUrl: '/local-dem/tn-dtm-05/metadata.json',
+    tiles: '/local-dem/tn-dtm-05/{z}/{x}/{y}.png',
+    attribution:
+      '<a href="https://siat.provincia.tn.it/stem/" target="_blank" rel="noopener">' +
+      'Provincia Autonoma di Trento – Servizio Geologico, LiDAR DTM 0,5 m</a> (CC BY 4.0)',
+  },
+  bz05: {
+    id: 'bz-dtm-05',
+    label: 'DTM Alto Adige 0,5 m',
+    endpoint: BZ_WCS,
+    coverageId: 'p_bz-Elevation__DigitalTerrainModel-0.5m',
+    resolutionM: 0.5,
+    minZoom: 16,
+    bounds: BZ_BOUNDS,
+    note: 'Solo aree di fondovalle/insediamenti (verificato: assente su Sella, Sassolungo, Piz Boè).',
+  },
+  bz25: {
+    id: 'bz-dtm-25',
+    label: 'DTM Alto Adige 2,5 m',
+    endpoint: BZ_WCS,
+    coverageId: 'p_bz-Elevation__DigitalTerrainModel-2.5m',
+    resolutionM: 2.5,
+    minZoom: 12,
+    bounds: BZ_BOUNDS,
+    note: 'Intera provincia.',
+  },
+  attribution:
+    '<a href="https://data.civis.bz.it/dataset/modello-digitale-del-terreno-dtm-05m" target="_blank" rel="noopener">' +
+    'Provincia autonoma di Bolzano – DTM 0,5 m / 2,5 m</a> (CC0)',
+  /** Livello massimo delle tessere HD (256 px): a z18 il passo è ~0,41 m a 46,5° N. */
+  maxzoom: 18,
+} as const;
+
+// ---------------------------------------------------------------- immagini
+
+const BZ_ATTR = (label: string): string =>
+  `<a href="https://natur-raum.provinz.bz.it/de/geodienste-nutzen" target="_blank" rel="noopener">Provincia autonoma di Bolzano – ${label}</a>`;
+const BZ_WMTS = (layer: string): string[] => [
+  `https://geoservices.buergernetz.bz.it/mapproxy/wmts/p_bz-Orthoimagery:${layer}/EPSG_3857/{z}/{x}/{y}.png`,
+];
+const BZ_IMG_BOUNDS: Bounds = [10.3507, 46.175, 12.5246, 47.1414];
+
+function bz(
+  id: string,
+  layer: string,
+  label: string,
+  resolutionM: number,
+  date: string,
+  season: Season,
+  license = 'CC0 (dichiarazione generale del portale)',
+  extra: Partial<ImagerySource> = {},
+): ImagerySource {
+  return {
+    id,
+    label,
+    provider: 'Provincia autonoma di Bolzano',
+    tiles: BZ_WMTS(layer),
     tileSize: 256,
     maxzoom: 19,
-    bounds: [10.3507, 46.175, 12.5246, 47.1414],
-    declaredResolutionM: 0.2,
-    acquisition: '2023 (date dei singoli voli da verificare)',
-    attribution:
-      '<a href="https://natur-raum.provinz.bz.it/de/geodienste-nutzen" target="_blank" rel="noopener">Provincia autonoma di Bolzano – Ortofoto 2023</a>',
-    license: 'CC0 (dichiarazione generica del portale, da confermare nei metadati del layer)',
+    bounds: BZ_IMG_BOUNDS,
+    resolutionM,
+    date,
+    season,
+    attribution: BZ_ATTR(label),
+    license,
     licenseUrl: 'https://natur-raum.provinz.bz.it/de/geodienste-nutzen',
     status: 'verified',
     verifiedOn: '2026-12-05',
-  },
-  {
-    id: 'bz-2020',
-    kind: 'imagery',
-    imageryType: 'real',
-    label: 'Ortofoto Alto Adige 2020',
-    tiles: [
-      'https://geoservices.buergernetz.bz.it/mapproxy/wmts/p_bz-Orthoimagery:Aerial-2020-RGB/EPSG_3857/{z}/{x}/{y}.png',
-    ],
-    tileSize: 256,
-    maxzoom: 19,
-    bounds: [10.3507, 46.175, 12.5246, 47.1414],
-    acquisition: '2020 (risoluzione e date da verificare)',
-    attribution: 'Provincia autonoma di Bolzano – Ortofoto 2020',
-    license: 'CC0 (dichiarazione generica del portale, da confermare)',
-    licenseUrl: 'https://natur-raum.provinz.bz.it/de/geodienste-nutzen',
-    status: 'partial',
-    verifiedOn: '2026-12-05',
-    notes: 'Layer presente nel GetCapabilities WMTS; tessere non ispezionate visivamente.',
-  },
+    ...extra,
+  };
+}
+
+export const IMAGERY: ImagerySource[] = [
+  bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
+  bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),
+  bz('bz-2015', 'Aerial-2015-RGB', 'Ortofoto Alto Adige 2015', 0.2, 'Agosto–settembre 2015, correzioni a ottobre', 'estate-autunno', undefined, {
+    notes: 'Parte settentrionale della provincia (comprende la Sella). Date dai metadati WMS.',
+  }),
+  bz('bz-2014-agea', 'Aerial-2014-AgEA-RGB', 'Ortofoto AGEA 2014', 0.5, '2014, mesi non indicati', 'non-nota', 'CC BY 4.0 (metadati WMS)'),
+  bz('bz-2011-agea', 'Aerial-2011-AgEA-RGB', 'Ortofoto AGEA 2011', 0.5, '2011, mesi non indicati', 'non-nota', 'CC BY 4.0 (metadati WMS)'),
+  bz('bz-2008-agea', 'Aerial-2008-AgEA-RGB', 'Ortofoto AGEA 2008', 0.5, '2008, mesi non indicati', 'non-nota', 'CC BY 4.0 (metadati WMS)'),
+  bz('bz-2006', 'Aerial-2006-RGB', 'Ortofoto Alto Adige 2006', 0.5, '2006, mesi non indicati', 'non-nota'),
+  bz('bz-1999', 'Aerial-1999-RGB', 'Ortofoto Alto Adige 1999', 1, '1999, mesi non indicati', 'non-nota'),
+  bz('bz-1982', 'Aerial-1982-1985-BW', 'Ortofoto Alto Adige 1982–85 (bianco e nero)', 1, '1982–1985', 'non-nota'),
   {
     id: 'tn-2015',
-    kind: 'imagery',
-    imageryType: 'real',
-    label: 'Ortofoto Trentino 2015 (20 cm)',
-    // Proxy locale Vite (il WMS non invia CORS) + protocollo patmask che toglie il bianco
-    // di "nessun dato" dalle tessere di panoramica. Vedi vite.config.ts e src/lib/nodataMask.ts.
+    label: 'Ortofoto Trentino 2015',
+    provider: 'Provincia autonoma di Trento',
+    // Proxy locale Vite (il WMS non invia CORS) + filtro del bianco di "nessun dato"
+    // nelle panoramiche. Vedi vite.config.ts e src/lib/nodataMask.ts.
     tiles: [
       'patmask:///proxy/pat-wms/ecw-rgb-2015/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=ecw-rgb-2015&STYLES=' +
         '&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true',
@@ -123,8 +182,9 @@ export const IMAGERY: ImagerySource[] = [
     tileSize: 256,
     maxzoom: 19,
     bounds: [10.4055, 45.626, 12.021, 46.5756],
-    declaredResolutionM: 0.2,
-    acquisition: 'Voli 2014-2016, prevalente 2015',
+    resolutionM: 0.2,
+    date: 'Voli 2014–2016, prevalente 2015, mesi non indicati',
+    season: 'non-nota',
     attribution:
       '<a href="https://www.provincia.tn.it/en/News/Insights/Digital-orthophotos-2015" target="_blank" rel="noopener">' +
       'Ortofoto Digitale 2015 - PAT</a>, Ufficio Sistemi Informativi – Servizio Geologico (CC BY 2.5 IT)',
@@ -132,22 +192,19 @@ export const IMAGERY: ImagerySource[] = [
     licenseUrl: 'https://pctrento.it/PORTALE/OFD2015/licenza_ofd_2015.pdf',
     status: 'verified',
     verifiedOn: '2026-12-05',
-    notes:
-      'WMS senza CORS: funziona solo con il proxy di dev/preview. Le panoramiche (z≤14) hanno "nessun dato" bianco: ' +
-      'filtrato; nevai/ghiacciai estesi sul bordo tessera possono mostrare il layer sottostante.',
-    drawOrder: 1,
+    notes: 'Funziona solo con il proxy di dev/preview. Alle basse risoluzioni ghiacciai estesi sul bordo tessera possono mostrare il layer sottostante.',
   },
   {
     id: 's2cloudless-2024',
-    kind: 'imagery',
-    imageryType: 'real',
-    fallback: true,
-    label: 'Sentinel-2 cloudless 2024 (10 m, fallback)',
+    label: 'Sentinel-2 senza nubi 2024',
+    provider: 'EOX IT Services (Copernicus Sentinel-2)',
     tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'],
     tileSize: 256,
     maxzoom: 15,
-    declaredResolutionM: 10,
-    acquisition: 'Mosaico annuale 2024 senza nubi (non una singola data)',
+    resolutionM: 10,
+    date: 'Mosaico 2024 senza nubi',
+    season: 'annuale',
+    fallback: true,
     attribution:
       '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH ' +
       '(Contains modified Copernicus Sentinel data 2024)',
@@ -155,14 +212,64 @@ export const IMAGERY: ImagerySource[] = [
     licenseUrl: 'https://cloudless.eox.at/documentation/license',
     status: 'partial',
     verifiedOn: '2026-12-05',
-    notes: 'Licenza dati verificata; termini specifici dell’endpoint WMTS pubblico non trovati.',
+    notes: 'Licenza dati verificata; termini dell’endpoint WMTS pubblico non trovati.',
   },
 ];
 
-/** Zona prototipo Sella/Sassolungo (confine BZ/TN/Veneto). */
-export const START_VIEW = {
-  center: [11.7763, 46.5097] as [number, number],
-  zoom: 12.5,
-  pitch: 65,
-  bearing: -30,
+export const imageryById = (id: string): ImagerySource => {
+  const s = IMAGERY.find((i) => i.id === id);
+  if (!s) throw new Error(`Sorgente immagini sconosciuta: ${id}`);
+  return s;
 };
+
+/**
+ * Combinazioni selezionabili. `layers` dal basso verso l'alto: il primo è lo sfondo,
+ * l'ultimo la fonte principale. Le fonti provinciali sono trasparenti fuori copertura.
+ */
+export interface ImagerySet {
+  id: string;
+  label: string;
+  /** Fonte principale (determina stagione e data mostrate nel selettore). */
+  primary: string;
+  layers: string[];
+}
+
+const withBase = (primary: string): string[] => ['s2cloudless-2024', 'tn-2015', primary];
+
+export const IMAGERY_SETS: ImagerySet[] = [
+  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: withBase('bz-2023') },
+  { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },
+  { id: 'bz-2015', label: '2015', primary: 'bz-2015', layers: withBase('bz-2015') },
+  { id: 'bz-2014-agea', label: '2014 AGEA', primary: 'bz-2014-agea', layers: withBase('bz-2014-agea') },
+  { id: 'bz-2011-agea', label: '2011 AGEA', primary: 'bz-2011-agea', layers: withBase('bz-2011-agea') },
+  { id: 'bz-2008-agea', label: '2008 AGEA', primary: 'bz-2008-agea', layers: withBase('bz-2008-agea') },
+  { id: 'bz-2006', label: '2006', primary: 'bz-2006', layers: withBase('bz-2006') },
+  { id: 'bz-1999', label: '1999', primary: 'bz-1999', layers: withBase('bz-1999') },
+  { id: 'bz-1982', label: '1982–85', primary: 'bz-1982', layers: withBase('bz-1982') },
+  { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'] },
+];
+
+// ---------------------------------------------------------------- luoghi
+
+export interface Place {
+  id: string;
+  name: string;
+  group: string;
+  /** Quota nominale della cima (m), da cartografia corrente; non misurata qui. */
+  summitM?: number;
+  center: [number, number];
+  zoom: number;
+  pitch: number;
+  bearing: number;
+}
+
+export const PLACES: Place[] = [
+  { id: 'sella', name: 'Gruppo del Sella', group: 'Dolomiti', summitM: 3152, center: [11.8063, 46.5085], zoom: 12.6, pitch: 62, bearing: -25 },
+  { id: 'sassolungo', name: 'Sassolungo', group: 'Dolomiti', summitM: 3181, center: [11.7316, 46.5222], zoom: 13.6, pitch: 68, bearing: -40 },
+  { id: 'pizboe', name: 'Piz Boè', group: 'Gruppo del Sella', summitM: 3152, center: [11.8285, 46.5085], zoom: 14.6, pitch: 60, bearing: 20 },
+  { id: 'selva', name: 'Selva di Val Gardena', group: 'Val Gardena (DTM 0,5 m)', center: [11.7620, 46.5555], zoom: 16.2, pitch: 65, bearing: 150 },
+  { id: 'canazei', name: 'Canazei', group: 'Val di Fassa', center: [11.7700, 46.4766], zoom: 15.5, pitch: 60, bearing: 10 },
+  { id: 'marmolada', name: 'Marmolada', group: 'Dolomiti', summitM: 3343, center: [11.8508, 46.4342], zoom: 13, pitch: 62, bearing: 170 },
+];
+
+export const START_PLACE = PLACES[0];

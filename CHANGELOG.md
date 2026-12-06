@@ -1,5 +1,37 @@
 # Changelog
 
+## 0.3.0 — 2026-12-06
+
+### Fase 2 — Trentino 0,5 m (area di prova)
+- Scaricati con autorizzazione i 16 fogli LiDAR PAT 2014 DTM 0,5 m attorno al Sass Pordoi (2 × 2 km, 121 MiB, CC BY 4.0), fuori da Git.
+- Nuova pipeline `npm run tiles:tn` (TypeScript, senza GDAL): ESRI ASCII → mosaico EPSG:25832 → tessere Terrarium Web Mercator z12–z18 con NoData in alfa, codificatore PNG senza dipendenze.
+- Le tessere, se presenti, diventano lo strato prioritario del DEM HD (servite da Vite su `/local-dem`, con indice per non chiedere tessere inesistenti); attribuzione PAT aggiunta; la barra informativa indica "DTM Trentino LiDAR 0,5 m".
+- Misure (`scripts/measure-dem.mjs`): CRS EPSG:25832 confermato (allineamento migliore a spostamento nullo), scarto verticale +0,004 m rispetto a Mapterhorn, dettaglio ≈ 10× a z18.
+- Verifica visiva: viste Sass Pordoi HD/Mapterhorn nello smoke test; 0 errori HTTP.
+
+### Altro
+- `utmLattice` spostato in `src/lib/lattice.ts`; ESLint ignora `.claude/`, `data/`, `screenshots/`; aggiunto `@types/node`.
+- Rimosso un paragrafo duplicato nel changelog 0.2.0.
+
+## 0.2.0 — 2026-12-06
+
+### Fase 1 completata
+- Interfaccia a schermo intero ridisegnata (vetro chiaro, carattere Instrument Sans incluso localmente): titolo del luogo con menu dei luoghi, colonna di controlli (zoom, rotazione, bussola, inclinazione, esagerazione verticale ×1–×3), pannello "Livelli", barra informativa, misure opzionali. Tasti Q/E ruotano, W/S inclinano.
+- Selettore fotografie per stagione e anno: archivio Alto Adige 1982–2023 (9 annate con dati sulla Sella), Trentino 2015, Sentinel-2. Stagione mostrata solo se documentata (2015: agosto–settembre); Inverno e Primavera disattivati finché non c'è una fonte reale.
+- Barra informativa: fonte fotografica realmente presente al centro (letta dal canale alfa delle tessere), risoluzione e data dichiarate; fonte e passo del terreno al centro; quota, coordinate, altezza della camera.
+- Attribuzioni sempre visibili come striscia in basso (richiesto da EOX e CC BY).
+
+### Fase 2 avviata — Ultra HD Terrain
+- DEM "Alta definizione" costruito nel browser per ogni tessera: DTM Alto Adige 0,5 m → 2,5 m (WCS provinciale, CRS nativo, ricampionamento bilineare con proj4) → Mapterhorn. Tessere Terrarium 256 px fino a z18 (~0,41 m), cache condivisa tra terreno e ombreggiatura, massimo 6 richieste WCS contemporanee. Selezionabile accanto a Mapterhorn.
+- Misure di dettaglio e confronto ombreggiatura con il prodotto ufficiale (SOURCES.md).
+- Valutazione MapLibre vs CesiumJS basata sulla densità reale della mesh (PROJECT.md).
+
+### Corretto
+- Richieste WCS ridimensionate rifiutate (assi `E/N` invece di `i/j`) e aliasing a strisce (interpolazione al più vicino): ora `i/j` + interpolazione lineare, con test.
+
+### Documentazione
+- Adottata la roadmap in 6 fasi (0 Ricerca, 1 Primo visualizzatore 3D, 2 Ultra HD Terrain, 3 Multiseason, 4 Strumenti per la montagna, 5 Alpine Earth completo) in PROJECT.md, con i criteri di accettazione precedenti ridistribuiti per fase e lo stato della Fase 1.
+
 ## 0.1.1 — 2026-12-05
 
 ### Corretto

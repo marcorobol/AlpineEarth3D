@@ -13,3 +13,4 @@ cache/
 .env
 .env.*
 screenshots/
+.claude/worktrees/

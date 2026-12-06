@@ -1,6 +1,6 @@
 # Fonti verificate
 
-Legenda: **FATTO** = verificato con richiesta reale o documento ufficiale nella data indicata; **IPOTESI** = dichiarato da terzi o non ancora controllato. Nessun dataset è stato scaricato; solo singole tessere di prova (pochi KB) e documenti di capabilities/licenza.
+Legenda: **FATTO** = verificato con richiesta reale o documento ufficiale nella data indicata; **IPOTESI** = dichiarato da terzi o non ancora controllato. Nessun dataset è stato scaricato in blocco; solo singole tessere/finestre di prova (KB–MB) e documenti di capabilities/licenza. Le tessere usate dall'app sono richieste a richiesta durante la navigazione.
 
 Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Arabba (46.497 N, 11.875 E, Veneto).
 
@@ -47,5 +47,59 @@ Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Ar
 | Licenza | FATTO (`https://cloudless.eox.at/documentation/license`): CC BY-NC-SA 4.0 per uso non commerciale (uso personale incluso). Attribuzione: "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data <anno>)". |
 | Natura del dato | Mosaico annuale senza nubi, 10 m, **non** immagine di una data precisa: non adatto come layer stagionale. Termini specifici dell'endpoint WMTS non trovati (IPOTESI: tollerato per uso personale). |
 
+## DTM Alto Adige — WCS Provincia di Bolzano (verificato 2026-12-05/06)
+
+| Voce | Esito |
+|---|---|
+| Endpoint | FATTO: `https://geoservices9.civis.bz.it/geoserver/ows` (WCS 2.0.1). 48 coperture, tra cui `p_bz-Elevation__DigitalTerrainModel-0.5m`, `…-2.5m`, `…-EtschAdige-0.2m-2024`, DSM 0,5/2,5 m, DSM ghiacciai 0,5 m 2016-17 e 2023, pendenza/esposizione 2,5 m. Formati: GeoTIFF, PNG, JPEG, GML, testo. |
+| CORS | FATTO: rispecchia l'Origin; utilizzabile direttamente dal browser. |
+| Griglie | FATTO (DescribeCoverage): 0,5 m → 295.936 × 189.440 px, 2,5 m → 65.281 × 40.321 px, EPSG:25832. |
+| Copertura 0,5 m | FATTO: solo fondovalle/insediamenti. Finestra 300 m: Selva valida; Sassolungo, Sella, Piz Boè, Passo Gardena tutti NoData. Coerente con il metadato ("aree insediative"). |
+| Copertura 2,5 m | FATTO: tutta la provincia; fuori provincia restituisce GeoTIFF di NoData (Canazei), non un errore. |
+| Accuratezza (controllo esterno) | FATTO: finestra E 716948–717048, N 5154385–5154485 (Piz Boè calcolato con proj4) → pixel più alto 3151,1 m, quota nominale 3152 m, a ~50 m dal punto calcolato. |
+| Richieste in EPSG:3857 | FATTO: `subsettingCrs/outputCrs=3857` produce bordi NoData (riproiezione ruotata) e bbox spostato. Si richiede quindi la finestra nativa 25832 con margine e si ricampiona nel browser. |
+| Ridimensionamento | FATTO: `scaleSize` vuole gli assi di griglia `i(…),j(…)`; con `E/N` → 404 "Scale Axis Undefined". Senza `interpolation` GeoServer usa il più vicino → aliasing a strisce nell'ombreggiatura (assente nell'ombreggiatura ufficiale 0,5 m). Con `interpolation=…/OGC/1/linear` la rugosità media cala del 43% (0,498 → 0,286); `average` non supportato (404). |
+| Compressione | FATTO: `geotiff:compression=Deflate` accettato (finestra 520×520 float32: 4,2 MB → 0,65 MB); `LZW` → 404. |
+| Licenza | FATTO (portale open data): CC0 1.0, Provincia autonoma di Bolzano. Creazione 2013-11-30. |
+| Prestazioni osservate | Risposte 0,3–1 s; tempo medio per tessera HD fusa 0,9–1,7 s (rete inclusa, Chromium headless). |
+
+### Confronto DTM 0,5 m / 2,5 m / Mapterhorn (2026-12-06, stessa tessera)
+
+| Area (tessera) | Curvatura media (dettaglio fine) 0,5 / 2,5 / Mapterhorn | RMS 0,5 vs Mapterhorn | RMS 2,5 vs Mapterhorn |
+|---|---|---|---|
+| Selva fondovalle (z18) | 0,048 / 0,0065 / 0,0062 | 0,57 m (max 2,5) | 0,04 m |
+| Selva pendii (z17) | 0,142 / 0,023 / 0,021 | 0,65 m (max 3,6) | 0,03 m |
+| Sassolungo (z16) | — / 0,49 / 0,43 | — | 0,19 m (max 6) |
+| Piz Boè (z16, 55% in BZ) | — / 0,22 / 0,14 | — | 1,5 m (max 13) |
+
+Lettura: nei fondovalle altoatesini il DTM 0,5 m porta circa 7 volte più dettaglio; il DTM 2,5 m coincide con quello già usato da Mapterhorn (differenze di pochi cm in valle), quindi in montagna il guadagno è piccolo. Scostamento medio 0,5 m − 2,5 m: +0,33 m (epoche di rilievo diverse, IPOTESI).
+
+## DTM Trentino — LiDAR PAT 2014/2018 (verificato 2026-12-06; area di prova scaricata)
+
+| Voce | Esito |
+|---|---|
+| Distribuzione | FATTO: fogli ASCII Grid da 500 × 500 m, `https://siatservices.provincia.tn.it/stemdata/2014_lidar_dtm_asc/5hEEEENNNNN_DTM.asc` (E, N in centinaia di metri, EPSG:25832). Indice: ~12.600 fogli, ~8 MB ciascuno (≈100 GB in totale). |
+| Area di prova | FATTO (download autorizzato dall'utente, 2026-12-06): 16 fogli `5h7145…7160` × `51520…51535`, E 714500–716500, N 5152000–5154000, 121 MiB in `data/raw/tn-lidar-2014-dtm-05/` (fuori da Git). |
+| Formato | FATTO: ESRI ASCII, 1000 × 1000 celle, `XLLCENTER/YLLCENTER` (centri cella), `CELLSIZE 0.5`, `NODATA_VALUE -9999`. Mosaico 4000 × 4000: 97,0% celle valide, quote 1893,3–2948,6 m. Il CRS non è scritto nel file. |
+| Servizi | FATTO: nessun WCS con coperture DTM trovato sul GeoServer PAT (Contents vuoti); i layer WMS `2014_agg_2018_dtm_135/315` sono ombreggiature, non quote. |
+| Altri dati | FATTO: `https://siatservices.provincia.tn.it/idt/raster/` espone LiDAR 2009 DTM 1 m/2 m (GeoTIFF ~16 MB/foglio) e ortofoto 2015 in ECW per foglio. |
+| Risoluzione e licenza | FATTO (metadato ufficiale PAT, `https://siatservices.provincia.tn.it/geonetwork/srv/api/records/p_TN:79c6cdf0-c73a-46ba-870c-704bf4e27ac3/formatters/xml`): griglia 0,5 m interpolata dai punti al suolo; CC BY 4.0; attribuzione "Provincia Autonoma di Trento - Servizio Geologico"; ETRF2000 (epoca 2008.0) di ETRS89; quote ortometriche sul geoide ITALGEO 2005; voli 2013–2015 e 2018 (integrazioni). |
+| CRS orizzontale | FATTO (misurato 2026-12-06, `scripts/measure-dem.mjs`): EPSG:25832 confermato. Contro Mapterhorn (5 m in Trentino, stesso rilievo) a z16 (pixel 1,64 m, 10 tessere) lo scarto minimo è a spostamento 0,0 (dev. std 1,91 m); ±1 pixel → ≥ 2,55 m. |
+| Datum verticale | FATTO (misurato): scarto medio TN 0,5 m − Mapterhorn = +0,004 m, RMS 1,92 m (dettaglio assente nel 5 m). Confine con il DTM Alto Adige non ancora misurato (l'area di prova non lo tocca). |
+| Dettaglio | FATTO (misurato): rugosità (RMS delle differenze seconde) a z18 su 57 tessere: 0,470 m con TN 0,5 m contro 0,046 m con Mapterhorn ricampionato, ≈ 10×. In vista 3D compaiono massi e gradini di roccia sul ghiaione del Sass Pordoi assenti con Mapterhorn. |
+| Tessere | FATTO: `npm run tiles:tn` → `data/tiles/tn-dtm-05/` (z12–z18, 556 PNG Terrarium 256 px, 41 MB, 8 s). NoData = alfa 0. Servite in locale da Vite su `/local-dem`; il visualizzatore le usa come strato prioritario del DEM HD solo se presenti. |
+
+## Archivio ortofoto Alto Adige (verificato 2026-12-06)
+
+Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 2014 parte meridionale, voli luglio e settembre 2014 + correzioni ottobre, 20 cm; 2015 parte settentrionale, agosto–settembre 2015 + ottobre, 20 cm; 2017 parte meridionale, luglio–ottobre 2017, 20 cm; AGEA 2008/2011/2014 50 cm, CC BY 4.0; 2006 50 cm; 1999 1 m; 1982–85 1 m b/n; 2020 e 2023 20 cm senza mesi indicati; 2024 Adige 4 cm. Tessere z15 sulla Sella: dati presenti per 2023, 2020, 2015, AGEA 2014/2011/2008, 2006, 1999, 1982–85; **vuote** per 2017, 2014 (provinciale) e 1989–90 (fuori dalla loro parte di territorio).
+
+## Renderer — densità della mesh MapLibre (misurato 2026-12-06)
+
+| Voce | Esito |
+|---|---|
+| Mesh | FATTO (sorgente MapLibre 6.21): 128 × 128 celle per tessera di terreno; tessera di terreno = 2 × tileSize della sorgente DEM. Con DEM HD 256 px: cella ≈ 3,3 m a zoom mappa 16, 1,6 m a 17, 0,8 m a 18, 0,4 m a 19. Con Mapterhorn 512 px le celle sono doppie. |
+| Conseguenza | La geometria 3D vicina è 2–7 volte più grossolana del DEM 0,5 m salvo zoom molto ravvicinati; l'ombreggiatura (texture) mostra invece il dettaglio pieno. |
+| `terrain.meshSize` | FATTO: 255 → 22 ms/frame invece di 16 (SwiftShader) e giunzioni visibili; 512 → geometria corrotta (oltre il limite degli indici a 16 bit). Parametro interno: non usato. |
+
 ## Non ancora verificato
-TopoAlpin (benchmark), DTM PAT 0,5 m originale, DSM ghiacciai BZ 2023, scene Sentinel-2 datate (Copernicus Data Space), fonti Veneto, swisstopo/BEV.
+TopoAlpin (benchmark), DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, scene Sentinel-2 datate (Copernicus Data Space / STAC pubblici), fonti Veneto, swisstopo/BEV, CesiumJS (non ancora prototipato).

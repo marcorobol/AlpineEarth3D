@@ -1,7 +1,7 @@
 {
   "name": "alpine-earth-3d",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.3.0",
   "type": "module",
   "description": "Visualizzatore 3D personale delle montagne del Trentino-Alto Adige (MVP MapLibre)",
   "scripts": {
@@ -12,13 +12,19 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm run lint && npm run test",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "tiles:tn": "rolldown scripts/build-tn-tiles.ts -p node -f esm -e proj4 -o node_modules/.cache/build-tn-tiles.mjs && node node_modules/.cache/build-tn-tiles.mjs"
   },
   "dependencies": {
-    "maplibre-gl": "^6.21.0"
+    "@fontsource-variable/instrument-sans": "^5.3.0",
+    "geotiff": "^3.0.5",
+    "maplibre-gl": "^6.21.0",
+    "proj4": "^2.23.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@types/node": "^24.19.4",
+    "@types/proj4": "^2.5.6",
     "eslint": "^10.16.0",
     "globals": "^17.15.0",
     "playwright": "^1.65.2",

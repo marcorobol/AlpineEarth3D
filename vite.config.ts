@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { localDem } from './scripts/vite/localDem';
 
 /**
  * Proxy locale per il WMS ortofoto PAT 2015: il servizio è pubblico e gratuito
@@ -16,6 +17,8 @@ const patProxy = {
 };
 
 export default defineConfig({
+  plugins: [localDem()],
+  build: { target: 'es2022' }, // await di primo livello in main.ts
   server: { proxy: patProxy },
   preview: { proxy: patProxy },
   test: { environment: 'node', include: ['tests/**/*.test.ts'] },

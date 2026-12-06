@@ -29,23 +29,58 @@ Le risoluzioni riportate sono indicative, da verificare nei metadati delle singo
 - Tracce GPX, cime/rifugi/sentieri OSM, pendenza, esposizione, profili, illuminazione, volo libero e offline in fasi successive. Non presentare pendenze o immagini come strumenti affidabili di previsione valanghe.
 
 ## Roadmap e criteri di accettazione
-1. Prototipo Sella/Sassolungo (zona transfrontaliera provinciale; verificare anche confine Veneto), poi Brenta, Pale di San Martino, Odle/Puez, Ortles-Cevedale, Marmolada. Zona iniziale proposta, non vincolo definitivo.
-2. Verificare endpoint Mapterhorn e ortofoto ufficiali: HTTPS, CORS, CRS, licenze, zoom massimo, WMTS/WMS o download. Non aggirare restrizioni. Registrare risultati verificati con data e link in SOURCES.md.
-3. Avviare MVP locale con navigazione 3D, camera orbitale, terreno senza esagerazione, layer fotografico e hillshade, selettore sorgenti, attribuzioni e messaggi chiari in caso di errore. Nessuna chiave commerciale richiesta per il primo test. Se ortofoto non disponibili, mostrare fallback dichiarato, non inventare immagini.
-4. Confrontare qualitativamente TopoAlpin e misurare risoluzione effettiva, LOD, frame rate e tempi di caricamento. Testare una piccola area con DTM originale 0,5-2,5 m. Decidere MapLibre vs Cesium sulla base dei risultati.
-5. Aggiungere catalogo stagionale con data effettiva, risoluzione e copertura; testare una scena Sentinel-2 estiva e una invernale prive di nubi sulla zona. Successivamente valutare dati commerciali mirati.
-6. Estendere a tutta la regione e poi arco alpino, su richiesta. Aggiungere cache/offline, strumenti escursionistici e migliorie grafiche.
+Roadmap adottata il 2026-12-05: sei fasi. La zona iniziale (Sella/Sassolungo) è una proposta, non un vincolo; zone successive: Brenta, Pale di San Martino, Odle/Puez, Ortles-Cevedale, Marmolada.
+
+### Fase 0 – Ricerca e progettazione — completata (preliminare)
+Fonti dei dati, tecnologie, requisiti, documentazione iniziale (questo file, AGENTS.md).
+
+### Fase 1 – Primo visualizzatore 3D — completata (v0.2.0)
+Mapterhorn, ortofoto pubbliche, Sella e Sassolungo.
+- [x] Endpoint Mapterhorn e ortofoto ufficiali verificati: HTTPS, CORS, CRS, licenze, zoom massimo, WMTS/WMS; esiti datati in SOURCES.md. Nessuna restrizione aggirata.
+- [x] MVP locale: navigazione 3D, camera orbitale, terreno senza esagerazione, ortofoto e hillshade, selettore sorgenti, attribuzioni, messaggi d'errore, fallback dichiarato (Sentinel-2), nessuna chiave commerciale.
+- [x] Verifica visiva automatica (`npm run smoke`) e misure in rendering software.
+- [x] Interfaccia a schermo intero; controlli di rotazione, inclinazione, zoom ed esagerazione verticale; selettore fotografie per stagione e anno; risoluzione, provenienza e data al centro dello schermo.
+- Rinviati (non bloccanti): frame rate su GPU reale dell'utente; versante veneto della Sella (solo Sentinel-2 10 m e DEM ≥ 10 m).
+
+### Fase 2 – Ultra HD Terrain — in corso
+Integrazione diretta dei DTM provinciali alla massima risoluzione nativa.
+- [x] Copertura e accesso verificati: BZ via WCS (0,5 m solo fondovalle, 2,5 m ovunque, CC0); TN 0,5 m in fogli ASCII da 500 m (≈100 GB in tutto). Datum verticale TN coerente con Mapterhorn (+0,004 m, misurato).
+- [x] DEM HD fuso in tempo reale per l'Alto Adige (0,5 → 2,5 m → Mapterhorn), senza download in blocco; dettaglio misurato.
+- [x] Trentino 0,5 m, area di prova 2 × 2 km al Sass Pordoi (16 fogli, 121 MiB, download autorizzato 2026-12-06). Pipeline senza GDAL in TypeScript (`npm run tiles:tn`): mosaico ASCII → riproiezione EPSG:25832 → Web Mercator con reticolo proj4 → tessere Terrarium z18 bilineari → piramide z17–z12 per media 2×2 → PNG con NoData in alfa. Strato prioritario del DEM HD, servito in locale. CRS e datum confermati per misura; dettaglio ≈ 10× Mapterhorn (SOURCES.md).
+- [ ] Estendere il Trentino oltre l'area di prova (Sella intera ≈ 25 × 25 km ≈ 2.500 fogli, ≈ 19 GB grezzi): richiede nuova autorizzazione; valutare formato d'archivio compatto (COG/PMTiles) e confine con l'Alto Adige.
+- Decisione: niente GDAL per ora (non installato, non necessario per ASCII su griglia regolare); da rivalutare per COG/Quantized Mesh.
+- Misurare risoluzione effettiva, LOD, frame rate e tempi di caricamento rispetto a Mapterhorn (5 m TN / 2,5 m BZ); confronto qualitativo con TopoAlpin.
+- [~] MapLibre vs CesiumJS — valutazione (2026-12-06):
+  - MapLibre disegna il terreno con una mesh fissa di 128 × 128 celle per tessera; con il DEM HD la geometria vicina ha celle di 3,3 m a zoom 16 e 0,8 m a zoom 18, quindi 2–7 volte più grossolana del DTM 0,5 m. Aumentare `meshSize` (interno) costa +40% per frame già a 255 e crea giunzioni; 512 corrompe la geometria.
+  - CesiumJS usa mesh con errore geometrico adattivo per tessera e supporta 3D Tiles (mesh fotogrammetriche: l'unica vera soluzione per le pareti verticali). Può ricevere il nostro DEM fuso tramite `CustomHeightmapTerrainProvider`, senza server di terreno e senza Cesium ion.
+  - Decisione: MapLibre resta il visualizzatore principale; **prototipo CesiumJS** sulla stessa area per misurare la risoluzione geometrica effettiva, il frame rate e la memoria prima di scegliere.
+- Valutare ortofoto TN locali in COG, come soluzione definitiva al bianco di "nessun dato" del WMS PAT.
+
+### Fase 3 – Multiseason
+Fotografie reali di stagioni diverse, archivio temporale, Sentinel-2, valutazione Vantor.
+- Catalogo stagionale con data effettiva, risoluzione e copertura; archivio storico ortofoto BZ (1982–2024) già esposto dal WMTS.
+- Una scena Sentinel-2 estiva e una invernale, prive di nubi, sulla zona.
+- Vantor / Pléiades Neo / SkySat: solo verifica d'archivio e preventivo per piccole aree; nessun acquisto senza autorizzazione esplicita.
+- Eventuale neve simulata, chiaramente etichettata e distinta dalle immagini reali.
+
+### Fase 4 – Strumenti per la montagna
+GPX, pendenza, esposizione, profili altimetrici, cime, sentieri e rifugi (OSM). Pendenze e immagini non vanno presentate come strumenti affidabili di previsione valanghe.
+
+### Fase 5 – Alpine Earth completo
+Intero arco alpino (swissALTI3D/SWISSIMAGE, BEV, IGN, Baviera, Slovenia, Veneto), archivio locale su SSD/NAS, modalità offline, ottimizzazione grafica. Valutare Unreal Engine solo qui.
 
 ## Dimensionamento indicativo
 DTM float32: area km2 * 0,004 / passo_m^2 GB. RGB 8 bit: area km2 * 0,003 / pixel_m^2 GB per stagione. Regione circa 13.600 km2: RGB a 20 cm circa 1,02 TB non compressi; a 10 cm 4,08 TB. Compressione, piramidi e temporanei modificano lo spazio reale. Non preacquistare storage prima di test.
 
-## Stato al 2026-12-05 (v0.1.0)
-- Roadmap punto 2 parzialmente svolto: Mapterhorn, WMTS ortofoto BZ, WMS ortofoto TN 2015 ed EOxCloudless verificati (HTTPS, CORS, CRS, zoom, licenze) — dettagli in SOURCES.md.
-- Roadmap punto 3 implementato (MVP MapLibre) e verificato visivamente con Chromium headless (rendering software): 4 viste della Sella, primo caricamento 4–8 s; FPS su GPU reale non ancora misurati. Vedi CHANGELOG 0.1.1.
+## Stato al 2026-12-06 (v0.3.0)
+- Fase 1, verifica endpoint: Mapterhorn, WMTS ortofoto BZ, WMS ortofoto TN 2015 ed EOxCloudless verificati (HTTPS, CORS, CRS, zoom, licenze) — dettagli in SOURCES.md.
+- Fase 1, MVP implementato (MapLibre) e verificato visivamente con Chromium headless (rendering software): 4 viste della Sella, primo caricamento 4–8 s; FPS su GPU reale non ancora misurati. Vedi CHANGELOG 0.1.1.
 - Il WMS PAT 2015 restituisce bianco di "nessun dato" alle basse risoluzioni: mitigato con ordine dei layer e filtro mirato; soluzione definitiva = ortofoto TN locali in COG nella pipeline propria.
-- Fatto rilevante: Mapterhorn usa per la regione DTM a 5 m (TN) e 2,5 m (BZ), maxzoom effettivo z15. Per arrivare a 0,5-1 m serve una pipeline propria dai DTM provinciali originali (punto 4).
-- Decisione provvisoria: MapLibre GL JS 6 per l'MVP; confronto con CesiumJS rimandato al benchmark.
+- Fatto rilevante: Mapterhorn usa per la regione DTM a 5 m (TN) e 2,5 m (BZ), maxzoom effettivo z15. Per arrivare a 0,5-1 m serve una pipeline propria dai DTM provinciali originali (Fase 2).
+- Decisione provvisoria: MapLibre GL JS 6; prototipo CesiumJS previsto (vedi Fase 2).
+- Fase 2: DEM HD per l'Alto Adige operativo; nei fondovalle ~7× dettaglio rispetto a Mapterhorn, in montagna guadagno minimo (stessa fonte 2,5 m). Il vero salto in quota richiede il LiDAR PAT 0,5 m (Trentino) e, per le pareti, mesh fotogrammetriche.
+- Fase 2: LiDAR PAT 0,5 m integrato sull'area di prova del Sass Pordoi (tessere locali); geometria vicina limitata dalla mesh MapLibre, quindi il prototipo CesiumJS è il passo successivo.
 - Il WMS PAT non invia CORS: proxy locale Vite, solo per sviluppo/uso personale.
 
 ## Questioni aperte
-Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali HD; resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Nessun dataset scaricato. Ancora aperti: ortofoto TN successive al 2015; fonti Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.
+Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali HD; resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Scaricata solo l'area di prova LiDAR PAT (2 × 2 km). Ancora aperti: estensione del LiDAR PAT (nuova autorizzazione); datum verticale al confine TN/BZ; ortofoto TN successive al 2015; fonti Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.

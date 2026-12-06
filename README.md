@@ -18,6 +18,16 @@ Apri http://localhost:5173/ (o http://127.0.0.1:5173/). La posizione della camer
 
 L'ortofoto del Trentino passa da un proxy del server Vite (il WMS provinciale non invia CORS): funziona con `npm run dev` e `npm run preview`, non con un hosting statico della cartella `dist/`.
 
+### Terreno Trentino 0,5 m (facoltativo)
+
+Il LiDAR PAT è distribuito in fogli ASCII da 500 m, non come servizio: va convertito in tessere locali. Con i fogli in `data/raw/tn-lidar-2014-dtm-05/` (vedi SOURCES.md per URL e licenza CC BY 4.0):
+
+```bash
+npm run tiles:tn
+```
+
+Genera `data/tiles/tn-dtm-05/` (fuori da Git), servita da `npm run dev`/`npm run preview` su `/local-dem`. Senza tessere il visualizzatore usa le altre fonti. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
+
 ## Controlli qualità
 
 ```bash
@@ -34,23 +44,37 @@ Con il server di sviluppo avviato:
 npm run smoke
 ```
 
-Usa Playwright con Chromium headless (rendering software SwiftShader): apre 4 viste della Sella, salva screenshot e `report.json` in `screenshots/` (ignorata da Git). Prima volta: `npx playwright install chromium` (~125 MB di download). I frame/s misurati così non rappresentano una GPU reale.
+Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 viste (Sella, Sassolungo, Selva, Sass Pordoi, Canazei), salva screenshot e `report.json` in `screenshots/` (ignorata da Git). Prima volta: `npx playwright install chromium` (~125 MB di download). I frame/s misurati così non rappresentano una GPU reale.
+
+## Uso
+
+- Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare, rotellina per lo zoom.
+- Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione, esagerazione verticale (×1 = rilievo reale).
+- Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
+- Titolo in alto a sinistra: menu dei luoghi del prototipo.
+- "Livelli": fotografie per stagione e anno, terreno Alta definizione o Mapterhorn, ombreggiatura, misure.
+- Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
+
+Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
 
 ## Struttura
 
-- `src/config/sources.ts` — catalogo sorgenti (URL, licenza, attribuzione, risoluzione dichiarata, stato e data di verifica).
-- `src/map/style.ts` — costruzione dello stile MapLibre (terreno senza esagerazione, ordine layer, hillshade).
-- `src/lib/geo.ts` — funzioni pure (tessere, passo griglia, Terrarium).
-- `src/lib/nodataMask.ts`, `src/map/patProtocol.ts` — rimozione del bianco di "nessun dato" dalle panoramiche del WMS PAT.
-- `src/ui/panel.ts` — pannello: selettore sorgenti, hillshade, misure, errori di caricamento.
-- `tests/` — test unitari.
+- `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
+- `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocollo `hddem://` per MapLibre).
+- `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
+- `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro.
+- `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
+- `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
 
-## Cosa mostra il pannello "Misure"
-Zoom/pitch, quota del DEM renderizzato al centro, livello di tessera DEM richiesto e relativo passo di griglia, frame al secondo durante il rendering, tempo al primo caricamento completo. Il passo di griglia **non** è la risoluzione effettiva: Mapterhorn usa dati a 5 m (TN) e 2,5 m (BZ), vedi SOURCES.md.
+## Misure
+Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento, zoom, tessere DEM HD create e tempo medio per tessera, esagerazione. La "risoluzione" mostrata per le fonti è quella dichiarata dal fornitore; la geometria 3D di MapLibre è più grossolana (mesh 128 × 128 per tessera, vedi SOURCES.md).
 
 ## Limiti noti
-- Nessun dato scaricato in locale; tutto in streaming da servizi pubblici.
+- Dati locali solo per l'area di prova Trentino 2 × 2 km al Sass Pordoi; il resto in streaming da servizi pubblici.
 - Ortofoto Trentino ferma al 2015; Veneto senza ortofoto (resta Sentinel-2 10 m).
 - Nessuna immagine invernale/stagionale datata ancora.
 - Ortofoto TN alle basse risoluzioni: nevai/ghiacciai estesi che toccano il bordo della tessera possono mostrare il layer sottostante (effetto del filtro "nessun dato").
 - Pareti verticali con texture stirata (ortofoto 2D su DEM).
+- DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
+- Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
+- Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
