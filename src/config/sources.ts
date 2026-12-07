@@ -368,6 +368,44 @@ const ALPINE_NEIGHBOURS: ImagerySource[] = [
   },
 ];
 
+/**
+ * Chiave API di ArcGIS Location Platform (account gratuito dell'utente, privilegio solo "Basemaps",
+ * limitata al dominio del sito). Arriva dalla build (secret di GitHub `ESRI_API_KEY`, o `.env.local`
+ * in sviluppo) e finisce nel JS pubblico come ogni chiave lato client: non è in Git. Senza chiave il
+ * layer non esiste.
+ */
+export const ESRI_API_KEY = import.meta.env.VITE_ESRI_API_KEY?.trim() || undefined;
+
+/**
+ * Esri World Imagery sulle Lyngen Alps (verificato 2026-12-07, SOURCES.md): metadati del servizio
+ * WorldView-3 (Vantor) a 0,31 m, luglio 2019 su Jiehkkevárri e luglio 2025 in valle, livelli 12–18.
+ * Endpoint con chiave `ibasemaps-api.arcgis.com` (senza: "Token Required"), CORS `*`. Limitata alle
+ * Lyngen: le ortofoto norvegesi ufficiali (Norge i bilder) non sono aperte.
+ */
+export function esriLyngen(key: string): ImagerySource {
+  return {
+    id: 'no-esri-lyngen',
+    label: 'Esri World Imagery (Lyngen)',
+    provider: 'Esri (immagini Vantor WorldView-3)',
+    tiles: [`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(key)}`],
+    tileSize: 256,
+    minzoom: 12,
+    maxzoom: 18,
+    bounds: LYNGEN_BOUNDS,
+    resolutionM: 0.31,
+    date: 'Luglio 2019 (cime) e luglio 2025 (valle), dai metadati Esri',
+    season: 'estate-autunno',
+    attribution:
+      'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | ' +
+      'Source: Esri, Vantor, Earthstar Geographics',
+    license: 'Termini ArcGIS Location Platform (account gratuito, quota mensile)',
+    licenseUrl: 'https://location.arcgis.com/help/licensing-and-attribution/',
+    status: 'partial',
+    verifiedOn: '2026-12-07',
+    notes: 'Testo esatto dell\'attribuzione e uso offline non verificati: le tessere non vengono salvate per l\'uso offline.',
+  };
+}
+
 export const IMAGERY: ImagerySource[] = [
   bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
   bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),
@@ -383,6 +421,7 @@ export const IMAGERY: ImagerySource[] = [
   agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
   agea(2024, 'Veneto, Lombardia, Piemonte, Valle d’Aosta (e regioni non alpine)'),
   ...ALPINE_NEIGHBOURS,
+  ...(ESRI_API_KEY ? [esriLyngen(ESRI_API_KEY)] : []),
   {
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
@@ -502,7 +541,7 @@ const withBase = (primary: string): string[] => ['s2cloudless-2024', 'tn-2015', 
 
 export const IMAGERY_SETS: ImagerySet[] = [
   // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
-  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'] },
+  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ALPINE_NEIGHBOURS.map((s) => s.id), ...(ESRI_API_KEY ? ['no-esri-lyngen'] : []), 'agea-2024', 'agea-2023', 'bz-2023'] },
   { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023'] },
   { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', 'tn-2015'] },
   { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },

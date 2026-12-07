@@ -36,6 +36,9 @@ jobs:
           VITE_PAT_WMS_PROXY: ${{ vars.PAT_WMS_PROXY || secrets.PAT_WMS_PROXY }}
           # Le tessere locali LiDAR Trentino (data/, fuori da Git) non esistono su Pages.
           VITE_LOCAL_DEM: 'off'
+          # Chiave ArcGIS Location Platform (secret ESRI_API_KEY, impostato dall'utente; privilegio
+          # Basemaps, limitata al dominio del sito). Se manca, sulle Lyngen restano le immagini a 10 m.
+          VITE_ESRI_API_KEY: ${{ secrets.ESRI_API_KEY }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
