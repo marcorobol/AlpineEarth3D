@@ -81,6 +81,20 @@ describe('buildStyle', () => {
     expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBe(lastImagery + 1);
   });
 
+  it('neighbouring countries: Bavaria below Switzerland below AGEA/Austria/France; white no-data masked', () => {
+    const ids = style('hd').layers.map((l) => l.id);
+    const at = (id: string) => ids.indexOf(imageryLayerId(id));
+    expect(at('s2cloudless-2024')).toBeLessThan(at('de-by-dop'));
+    expect(at('de-by-dop')).toBeLessThan(at('ch-swissimage'));
+    for (const id of ['agea-2023', 'agea-2024', 'at-basemap', 'fr-ign']) expect(at(id)).toBeGreaterThan(at('ch-swissimage'));
+    const tiles = (id: string) => (style('hd').sources[id] as { tiles: string[] }).tiles[0];
+    expect(tiles('ch-swissimage')).toMatch(/^whitemask:\/\/https:\/\/wmts\.geo\.admin\.ch\//);
+    expect(tiles('de-by-dop')).toMatch(/^whitemask:\/\/https:\/\//);
+    expect(tiles('at-basemap')).toMatch(/^whitemask:\/\//);
+    expect(tiles('fr-ign')).toMatch(/^whitemask:\/\//);
+    expect(style('hd').sources['fr-ign']).toMatchObject({ minzoom: 13 });
+  });
+
   it('only the layers of the chosen set are visible', () => {
     const vis = (id: string) => style('hd').layers.find((l) => l.id === imageryLayerId(id))?.layout;
     expect(vis('bz-2023')).toMatchObject({ visibility: 'visible' });

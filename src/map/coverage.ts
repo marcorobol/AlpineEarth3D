@@ -2,6 +2,7 @@ import type { ImagerySource } from '../config/sources';
 import { LruCache } from '../lib/async';
 import { lngLatTo3857, tileBounds3857 } from '../lib/mercator';
 import { resolvePatUrl } from '../lib/patUrl';
+import { fetchMaskedImage } from './whiteMaskProtocol';
 
 /**
  * Quale fonte copre davvero un punto: legge il canale alfa del pixel nella tessera
@@ -24,7 +25,8 @@ function tileUrl(s: ImagerySource, z: number, x: number, y: number): string {
     .replace('{bbox-epsg-3857}', `${b.minX},${b.minY},${b.maxX},${b.maxY}`);
 }
 
-async function loadTile(url: string): Promise<ImageData | null> {
+async function loadTile(url: string, whiteNoData = false): Promise<ImageData | null> {
+  if (whiteNoData) return (await fetchMaskedImage(url))?.img ?? null; // 404 = fuori copertura
   const res = await fetch(url);
   if (!res.ok) return null;
   const bmp = await createImageBitmap(await res.blob());
@@ -46,7 +48,7 @@ export async function covers(s: ImagerySource, lng: number, lat: number): Promis
   const url = tileUrl(s, z, x, y);
   let p = pixelCache.get(url);
   if (!p) {
-    p = loadTile(url).catch(() => null);
+    p = loadTile(url, s.whiteNoData).catch(() => null);
     pixelCache.set(url, p);
   }
   const img = await p;

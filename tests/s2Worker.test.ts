@@ -20,6 +20,10 @@ function fakeFetch(processStatus = 200) {
 beforeEach(() => resetTokenCache());
 
 describe('parseS2Path', () => {
+  it('accepts the whole Alpine arc (Zermatt)', () => {
+    expect(parseS2Path('/s2/2026-12-05/13/4272/2913.png', TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4272, y: 2913 });
+  });
+
   it('accepts a Sella tile', () => {
     expect(parseS2Path(SELLA.split('?')[0], TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4364, y: 2897 });
   });
@@ -30,6 +34,7 @@ describe('parseS2Path', () => {
     ['zoom too high', '/s2/2026-12-05/15/8728/5836.png'],
     ['zoom too low', '/s2/2026-12-05/7/68/45.png'],
     ['outside region (Rome)', '/s2/2026-12-05/13/4380/3044.png'],
+    ['outside region (Frankfurt)', '/s2/2026-12-05/13/4293/2774.png'],
     ['garbage', '/s2/../../etc'],
   ])('rejects %s', (_, p) => {
     expect(typeof parseS2Path(p, TODAY)).toBe('string');

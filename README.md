@@ -119,7 +119,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni, con la nuvolosità della scena), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), curve di livello (fino a 20 m), ombreggiatura, misure.
+- "Livelli": fotografie per stagione e anno ("Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; solo nell'arco alpino, 4,9–16,6 E e 43,6–48,3 N, fuori compare un avviso), terreno Alta definizione, Con edifici e alberi (DSM Alto Adige) o Mapterhorn, nomi di cime, paesi e strade (OpenFreeMap), curve di livello (fino a 20 m), ombreggiatura, misure.
 - Barra in basso: fonte fotografica e terreno effettivamente presenti al centro, con risoluzione e data dichiarate.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
@@ -140,6 +140,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 
 ## Limiti noti
 - Dati locali solo per l'area di prova Trentino 2 × 2 km al Sass Pordoi; il resto in streaming da servizi pubblici.
+- Ortofoto dei paesi confinanti (Svizzera, Austria, Baviera, Alpi francesi) dai servizi nazionali; il bianco di "nessun dato" viene tolto, quindi un nevaio bianco piatto e molto esteso può mostrare Sentinel-2 sotto. Svizzera e Austria da z10, Francia da z13; Slovenia non ancora (proiezione diversa).
 - Ortofoto recenti di Trentino e Veneto da AGEA (2023 e 2024, 20 cm), senza mese di volo dichiarato; l'ortofoto provinciale del Trentino resta ferma al 2015 (set "Trentino 2015").
 - Immagini stagionali datate solo da Sentinel-2 (10 m): nessuna ortofoto invernale ad alta risoluzione. La nuvolosità indicata è della scena intera, non della vista. Quota CDSE gratuita: circa 200 viste nuove al mese.
 - Ortofoto TN alle basse risoluzioni: nevai/ghiacciai estesi che toccano il bordo della tessera possono mostrare il layer sottostante (effetto del filtro "nessun dato").

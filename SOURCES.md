@@ -169,11 +169,53 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Limiti d'uso | Non trovati: nessun limite di richieste pubblicato. Il servizio è chiamato direttamente dal browser, senza Worker. |
 | Prova nel visualizzatore | FATTO (2026-12-06, Chromium, set "Più recenti"): Canazei → AGEA 2023 al centro; Arabba e Marmolada sud (Veneto) → AGEA 2024; Selva → Alto Adige 2023 (la fonte provinciale resta sopra). 470 tessere AGEA, tutte 200. A z18 il dettaglio è paragonabile all'ortofoto TN 2015. |
 
+## Terreno fuori dal Trentino-Alto Adige — verifica 2026-12-06
+
+### Cosa usa Mapterhorn (fatto: https://download.mapterhorn.com/attribution.json)
+| Zona | Fonte Mapterhorn | Passo |
+|---|---|---|
+| Svizzera | swissALTI3D (swisstopo, OGD) | 0,5 m |
+| Austria | ALS-DGM BEV (CC BY 4.0); Carinzia, Salisburgo 1 m | 1 m |
+| Baviera | DGM1 (CC BY 4.0) | 1 m |
+| Slovenia | DMR ARSO (CC BY 4.0) | 1 m |
+| Francia | IGN LiDAR HD (Licence Ouverte 2.0) | 0,5 m |
+| Valle d'Aosta | DTM regionale (CC BY 4.0) | 2 m |
+| Alto Adige | DGM 2,5 m (CC0) | 2,5 m |
+| Trentino | LiDAR PAT 2014/2018 (CC BY 2.5) | 5 m |
+| Lombardia | DTM 5×5 ed. 2015 (CC BY 4.0) | 5 m |
+| Piemonte | DTM 5 ICE 2009–2011 (CC BY 4.0) | 5 m |
+| Veneto, Friuli | nessuna fonte regionale nell'elenco → TINITALY (INGV, CC BY 4.0) | 10 m |
+
+Nel visualizzatore le tessere Mapterhorn arrivano fino a z15. IPOTESI: dove la fonte è a 0,5–1 m il dettaglio è comunque limitato da z15, non dalla fonte.
+
+### Veneto
+| Voce | Esito |
+|---|---|
+| DTM regionale | FATTO (poster ASITA 2024, Regione Veneto): DTM "derivato" a 5 m da oltre 40 rilievi LiDAR, copertura LiDAR ~80% della regione; DTM 1 m da LiDAR 2017 e 2021 su Cortina. https://www.asita.it/wp-content/uploads/2024/12/poster_vincenzi_asita.pdf |
+| Servizio | FATTO: `https://idt2-geoserver.regione.veneto.it/geoserver/ows` — WMS con `rv:DTM_RV_5m_3003` (10,56–13,25 E, 44,72–46,75 N) e `rv:DTM_2m_clip` (Cortina, 11,99–12,26 E, 46,46–46,68 N); `Fees`/`AccessConstraints` NONE; CORS rimanda l'origine (verificato con github.io). WCS **disabilitato** ("Service WCS is disabled"). `GetMap` in `image/geotiff` restituisce un'immagine colorata (palette/RGB), non le quote: **non usabile come terreno**. |
+| Licenza | FATTO: dati cartografici regionali in IODL 2.0 con attribuzione alla Regione del Veneto (https://www.regione.veneto.it/web/ambiente-e-territorio/condizioni-di-utilizzo-geoportale). |
+| Scaricamento | NON VERIFICATO: il geoportale https://idt2.regione.veneto.it/ risponde "il servizio non è disponibile" dal browser automatico (2026-12-06). Contatto indicato dalla Regione: idt@regione.veneto.it. |
+
+## Ortofoto dei paesi alpini confinanti (verificato 2026-12-06)
+
+Tutti i servizi: WMTS in EPSG:3857, tessere 256 px, CORS `Access-Control-Allow-Origin: *`, nessuna credenziale. Prova di tessera da origine github.io.
+
+| Paese | Endpoint | Zoom | Fuori copertura | Licenza e limiti |
+|---|---|---|---|---|
+| Svizzera | `https://wmts.geo.admin.ch/1.0.0/ch.swisstopo.swissimage/default/current/3857/{z}/{x}/{y}.jpeg` | fino a z20 (z21 → 400) | bianco opaco da z10; z8–9 panoramica anche oltre confine | FATTO: geodati gratuiti swisstopo, uso libero anche commerciale con citazione della fonte; fair use WMTS 1200 richieste/minuto, 631 milioni/anno (https://www.geo.admin.ch/en/general-terms-of-use-fsdi). IPOTESI: dicitura "© swisstopo" (record INSPIRE, non la pagina "source reference", che non si è caricata). |
+| Austria | `https://mapsneu.wien.gv.at/basemap/bmaporthofoto30cm/normal/google3857/{z}/{y}/{x}.jpeg` | fino a z19 | bianco opaco o 404 **senza CORS** (il browser lo vede come errore di rete); z8 panoramica oltre confine | FATTO: CC BY 4.0 (OGD Österreich), dicitura "Datenquelle: basemap.at" con link (https://basemap.at/en). 29 cm, 15 cm nelle aree di dettaglio (dichiarato). Limiti di richieste non trovati. |
+| Baviera | `https://wmtsod1.bayernwolke.de/wmts/by_dop/smerc/{z}/{x}/{y}` (dal GetCapabilities ufficiale `geoservices.bayern.de/od/wmts/geobasis/v1`) | fino a z19 | bianco opaco a ogni zoom | FATTO: `Fees: kostenfrei`; uso commerciale e non, con la dicitura delle note d'uso (https://geodaten.bayern.de/odd/m/3/pdf/WMTS_Nutzungshinweise.pdf). Risoluzione del WMTS non indicata (0,4 m: IPOTESI dal WMS DOP40). |
+| Francia | `https://data.geopf.fr/wmts?…LAYER=ORTHOIMAGERY.ORTHOPHOTOS&TILEMATRIXSET=PM…` | fino a z19 | 404 da z13; **fino a z12 satellitare con nubi anche fuori dalla Francia** | FATTO: BD ORTHO, Licence Ouverte (scheda cartes.gouv.fr IGNF_BD-ORTHO), 20 cm, ciclo triennale. Limiti di richieste: pagina "Limite d'usage" non letta. |
+
+Scelte nel visualizzatore (misurate in Chromium, 2026-12-06): il bianco piatto si toglie con il filtro già usato per il Trentino (protocollo `whitemask://`), che trasforma anche 404 ed errori di rete in tessera vuota (altrimenti MapLibre stira la tessera genitore: visto a Zermatt con la Francia z12). Livello minimo: z10 per Svizzera e Austria, z13 per la Francia. Ordine: Baviera < Svizzera < AGEA/Austria/Francia < Alto Adige. Viste controllate: Zermatt (SWISSIMAGE), Cervino lato italiano (AGEA 2024), Engadina (SWISSIMAGE), confine Svizzera–Italia al Passo del Groppo, Innsbruck e Zugspitze (basemap.at), Chamonix (IGN). Slovenia: ortofoto GURS CC BY 4.0, ma il WMTS è in EPSG:3794 (IPOTESI dai metadati): non usabile senza riproiezione, rinviata.
+
+Terreno a confronto (misura 2026-12-06): le tessere Mapterhorn oltre z15 esistono in Svizzera e Austria (z17) e Slovenia (z16); rispetto a z15 ingrandita, scarto RMS 1,3 m al Cervino (max 34 m), 0,4 m al Grossglockner, 0,3 m al Triglav, 0,05 m all'Ortles (z17 ricampionata). A vista la differenza al Cervino è minima: lasciato maxzoom 15.
+
 ## Limiti d'uso del sito pubblicato (verificato 2026-12-06)
 
 | Servizio | Limite | Fonte |
 |---|---|---|
-| CDSE Sentinel Hub (piano gratuito) | FATTO: 10.000 richieste/mese, 300/minuto (vedi sezione Sentinel-2). Oltre: le tessere "Sentinel-2 del giorno" falliscono e si vede il mosaico 2024. | https://documentation.dataspace.copernicus.eu/Quotas.html |
+| CDSE Sentinel Hub (piano gratuito) | FATTO: 10.000 richieste/mese, 300/minuto (vedi sezione Sentinel-2). Oltre: le tessere "Sentinel-2 del giorno" falliscono e si vede il mosaico 2024. Dal 2026-12-06 l'area servita è tutto l'arco alpino (4,9–16,6 E, 43,6–48,3 N, `worker/s2Region.ts`): la quota non cresce con l'area ma con le viste nuove, condivise ora su tutte le Alpi (stima invariata: circa 200 viste nuove al mese, IPOTESI da misurare sul conto CDSE). | https://documentation.dataspace.copernicus.eu/Quotas.html |
 | Cloudflare Web Analytics | FATTO (2026-12-06): gratuito, senza cookie, script `static.cloudflareinsights.com/beacon.min.js` solo sul sito pubblicato. IPOTESI da verificare: nessun limite rilevante per questo volume di visite. | https://developers.cloudflare.com/web-analytics/ |
 | Cloudflare Worker (piano gratuito) | FATTO: 100.000 richieste/giorno, azzerate a mezzanotte UTC; oltre → errore 1027 (solo l'ortofoto Trentino smette di caricare, il resto funziona). 10 ms di CPU per richiesta, nessun limite al secondo. Ogni tessera PAT servita dal Worker conta, anche se in cache sul bordo; il Worker imposta `Cache-Control: max-age` 7 giorni, quindi le visite ripetute dallo stesso browser non contano. Misura 2026-12-06: 43–66 tessere PAT per vista al primo caricamento → stima (IPOTESI) ~500–2000 sessioni al giorno sul Trentino prima del limite. | https://developers.cloudflare.com/workers/platform/limits/ |
 | GitHub Pages | FATTO: sito ≤ 1 GB (build attuale ~14 MB, Cesium incluso), 100 GB/mese di banda (limite "soft"), possibili risposte 429. | https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits |
@@ -196,4 +238,4 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
 
 ## Non ancora verificato
-TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
+TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

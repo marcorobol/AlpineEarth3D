@@ -7,15 +7,18 @@ import './style.css';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
+import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
+import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
+import { mapterhornSourceAt } from './map/terrainCoverage';
+import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
-import { effectiveStepM, finestSource, mapterhornSources, MT_COVERAGE_LAYER_ID } from './map/mapterhornCoverage';
 import { PlaceTitle } from './ui/placeTitle';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
@@ -29,6 +32,7 @@ const fmtRes = fmt.res;
 
 maplibregl.setWorkerUrl(workerUrl);
 registerPatProtocol();
+registerWhiteMaskProtocol();
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
 const contoursUrl = setupContours(maplibregl as unknown as Parameters<typeof setupContours>[0]);
 
@@ -201,6 +205,14 @@ function applyS2Date(d: S2Date): void {
 async function refreshS2Dates(force = false): Promise<void> {
   if (!WORKER_URL) return;
   const c = map.getCenter();
+  const [w, s, e, n] = S2_REGION;
+  if (c.lng < w || c.lng > e || c.lat < s || c.lat > n) {
+    // Fuori area il Worker non serve tessere: niente date, solo l'avviso. Al rientro si ricerca.
+    s2QueryAt = null;
+    s2Dates = [];
+    sheet.setS2Dates('outside');
+    return;
+  }
   if (!force && s2QueryAt && Math.hypot((c.lng - s2QueryAt[0]) * 76, (c.lat - s2QueryAt[1]) * 111) < 25) return;
   if (force && s2QueryAt && s2Dates.length) return;
   s2QueryAt = [c.lng, c.lat];
@@ -302,33 +314,27 @@ async function updateInfo(): Promise<void> {
     .sort((a, b) => drawRank(b) - drawRank(a));
   const image = await topCoveringSource(stackTopFirst, c.lng, c.lat);
 
-  // Mapterhorn usa fonti diverse per area: il passo si ricava dalla copertura al centro (fonte più fine)
-  // e dallo zoom della tessera davvero disponibile lì (es. lago di Garda: z14 invece di z15).
-  const mapterhornDetail = async (): Promise<string> => {
-    try {
-      const ids = map.queryRenderedFeatures(map.project(c), { layers: [MT_COVERAGE_LAYER_ID] }).map((f) => String(f.properties.source));
-      const src = finestSource(ids, await mapterhornSources());
-      if (!src) return 'passo secondo la fonte dell’area (vedi attribuzioni)';
-      const mt = dtm.layers.find((l) => l.id === MAPTERHORN.id);
-      const z = (await mt?.tileZoomAt?.(c.lng, c.lat)) ?? null;
-      const step = effectiveStepM(src.resolution, z, MAPTERHORN.tileSize, c.lat);
-      const name = src.name.length > 42 ? `${src.name.slice(0, 40).trimEnd()}…` : src.name;
-      return `passo ${fmtRes(step)}, fonte ${name}${step > src.resolution * 1.01 ? ` (dato ${fmtRes(src.resolution)}, tessera z${z})` : ''}`;
-    } catch {
-      return 'passo secondo la fonte dell’area (vedi attribuzioni)';
-    }
+  // Mapterhorn è un mosaico: le sue aree pubblicate dicono da quale dato viene il terreno al centro.
+  // Le tessere arrivano fino a z15, quindi una sorgente più fine di ~1,6 m qui non si vede intera.
+  const mapterhornAt = (): { label: string; detail: string } => {
+    const src = mapterhornSourceAt(map, c.lng, c.lat);
+    if (!src) return { label: 'Mapterhorn', detail: 'fonte dell’area in caricamento' };
+    if (!src.info) return { label: `Mapterhorn (${src.id})`, detail: 'fonte e passo: vedi attribuzioni Mapterhorn' };
+    const tileM = groundPixelM(MAPTERHORN.maxzoom, MAPTERHORN.tileSize, c.lat);
+    const capped = src.info.resolutionM < tileM ? `, qui circa ${fmtRes(Math.round(tileM * 10) / 10)} (tessere fino a z${MAPTERHORN.maxzoom})` : '';
+    return { label: src.info.label, detail: `passo ${fmtRes(src.info.resolutionM)}${capped}, tramite Mapterhorn` };
   };
   let terrain: { label: string; detail: string } | null = null;
   if (state.terrain === 'hd' || state.terrain === 'dsm') {
     const at = activeHd().layerAt(c.lng, c.lat, HD_DEM.maxzoom);
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
-        ? { label: 'Mapterhorn', detail: await mapterhornDetail() }
+        ? mapterhornAt()
         : at.layer.id === HD_DEM.tn05.id || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
-    terrain = { label: 'Mapterhorn', detail: await mapterhornDetail() };
+    terrain = mapterhornAt();
   }
   info.update({ image, terrain, lat: c.lat, lng: c.lng, groundM: ground, cameraM: camera });
 
