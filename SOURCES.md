@@ -224,6 +224,9 @@ Terreno a confronto (misura 2026-12-06): le tessere Mapterhorn oltre z15 esiston
 | Mapterhorn | FATTO: nessun limite né chiave dichiarati per `tiles.mapterhorn.com` (pagina Data Access; infrastruttura sostenuta da Cloudflare). | https://mapterhorn.com/data-access/ |
 | EOxCloudless (EOX) | FATTO: uso non commerciale libero (CC BY-NC-SA), attribuzione visibile obbligatoria; nessun limite di richieste pubblicato per il WMTS. Uso commerciale = licenza EOX. | https://cloudless.eox.at/documentation/license |
 
+## Cache HTTP delle fonti (misurato 2026-12-07, intestazione `Cache-Control`)
+FATTO (risposte reali delle tessere): Mapterhorn 7 giorni, EOX 7 giorni, basemap.at 14 giorni, IGN 21 giorni, AGEA 12 ore, swisstopo 1 ora con ETag, WMTS/WCS Bolzano nessuna intestazione, GitHub Pages (HTML) 10 minuti. Per questo l'uso offline usa una cache propria del service worker (30 giorni) invece di affidarsi alla cache HTTP. basemap.at risponde 404 senza CORS fuori copertura (il browser vede un errore di rete); AGEA risponde 404 con CORS.
+
 ## Etichette (nomi di cime, località, strade) — opzioni verificate 2026-12-06
 
 | Fonte | Esito |

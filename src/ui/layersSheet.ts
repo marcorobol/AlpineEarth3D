@@ -22,6 +22,8 @@ export interface SheetCallbacks {
   onStats(on: boolean): void;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
+  /** Il pannello si è aperto (per aggiornare dati come lo spazio usato). */
+  onOpen?(): void;
 }
 
 const seasonOf = (s: ImagerySet): Season => imageryById(s.primary).season;
@@ -37,6 +39,7 @@ export class LayersSheet {
   private readonly s2Row: HTMLElement;
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
+  private readonly links: HTMLElement;
 
   constructor(
     private state: SheetState,
@@ -81,6 +84,9 @@ export class LayersSheet {
       switchRow('Curve di livello', state.contours, (v) => this.cb.onContours(v)),
       switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
+      (this.links = h('div', { class: 'sheet-links' })),
+    ]);
+    this.links.append(
       h(
         'a',
         {
@@ -92,14 +98,20 @@ export class LayersSheet {
         ['Apri questa vista nel prototipo CesiumJS'],
       ),
       h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
-    ]);
+    );
 
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
     this.renderChips();
     this.renderSets();
   }
 
+  /** Sezione aggiuntiva (es. uso offline), prima dei collegamenti in fondo. */
+  addSection(el: HTMLElement): void {
+    this.panel.insertBefore(el, this.links);
+  }
+
   setOpen(open: boolean): void {
+    if (open && this.panel.hidden) this.cb.onOpen?.();
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));
   }

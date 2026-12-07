@@ -1,0 +1,167 @@
+import type { DownloadPlan, DownloadProgress } from '../offline/download';
+import { clearTiles, fmtBytes, offlineSupport, requestPersist, storageInfo } from '../offline/offline';
+import { MAX_DOWNLOAD_TILES } from '../offline/tiles';
+import { h } from './dom';
+
+/** Collegamento con la mappa per "Scarica questa zona" (fornito da main.ts). */
+export interface ZoneDownloader {
+  /** Livelli di dettaglio proponibili, con quello predefinito. */
+  zoomChoices(): { z: number; label: string; selected: boolean }[];
+  plan(mapZoom: number): Promise<DownloadPlan>;
+  run(plan: DownloadPlan, signal: AbortSignal, onProgress: (p: DownloadProgress) => void): Promise<DownloadProgress>;
+}
+
+const num = (n: number) => n.toLocaleString('it-IT');
+
+/** Sezione "Uso offline" del pannello Livelli: stato, spazio usato, dati persistenti, svuota. */
+export class OfflinePanel {
+  readonly root: HTMLElement;
+  private readonly status: HTMLElement;
+  private readonly usage: HTMLElement;
+  private readonly persistBtn: HTMLButtonElement;
+  private readonly clearBtn: HTMLButtonElement;
+  private readonly zoomSel: HTMLSelectElement;
+  private readonly dlText: HTMLElement;
+  private readonly dlBtn: HTMLButtonElement;
+  private readonly cancelBtn: HTMLButtonElement;
+  private readonly progress: HTMLProgressElement;
+  private plan?: DownloadPlan;
+  private abort?: AbortController;
+
+  constructor(private readonly downloader?: ZoneDownloader) {
+    const support = offlineSupport();
+    this.status = h('p', { class: 'offline-text' }, [
+      support === 'attivo'
+        ? 'I luoghi già visti restano consultabili senza rete (immagini, terreno e nomi salvati nel browser per 30 giorni).'
+        : support === 'sviluppo'
+          ? 'Disattivato nel server di sviluppo: funziona nel sito pubblicato e con npm run preview.'
+          : 'Questo browser non permette l’uso offline.',
+    ]);
+    this.usage = h('p', { class: 'offline-text offline-usage' });
+    this.persistBtn = h('button', { type: 'button', class: 'sheet-btn' }, ['Non cancellare i dati salvati']);
+    this.persistBtn.title = 'Chiede al browser di non liberare questo spazio quando il disco si riempie';
+    this.persistBtn.addEventListener('click', () => void this.persist());
+    this.clearBtn = h('button', { type: 'button', class: 'sheet-btn' }, ['Svuota le tessere salvate']);
+    this.clearBtn.addEventListener('click', () => void this.clear());
+    const actions = h('div', { class: 'offline-actions' }, [this.persistBtn, this.clearBtn]);
+    actions.hidden = support !== 'attivo';
+
+    this.zoomSel = h('select', { id: 'offline-zoom', onchange: () => this.resetPlan() });
+    this.dlText = h('p', { class: 'offline-text' });
+    this.progress = h('progress', { class: 'offline-progress', max: 1, value: 0, hidden: true });
+    const calcBtn = h('button', { type: 'button', class: 'sheet-btn' }, ['Calcola']);
+    calcBtn.addEventListener('click', () => void this.estimate());
+    this.dlBtn = h('button', { type: 'button', class: 'sheet-btn', hidden: true }, ['Scarica']);
+    this.dlBtn.addEventListener('click', () => void this.download());
+    this.cancelBtn = h('button', { type: 'button', class: 'sheet-btn', hidden: true }, ['Annulla']);
+    this.cancelBtn.addEventListener('click', () => this.abort?.abort());
+    const zone = h('div', { class: 'offline-zone', hidden: support !== 'attivo' || !downloader }, [
+      h('h3', {}, ['Scarica questa zona']),
+      h('p', { class: 'offline-text' }, [
+        'Salva l’area attorno alla vista con le fotografie, il terreno e i nomi attivi, fino al dettaglio scelto. Il Satellite del giorno è escluso (quota Copernicus).',
+      ]),
+      h('label', { for: 'offline-zoom', class: 'offline-text' }, ['Dettaglio fino a']),
+      this.zoomSel,
+      h('div', { class: 'offline-actions' }, [calcBtn, this.dlBtn, this.cancelBtn]),
+      this.progress,
+      this.dlText,
+    ]);
+    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, actions, zone]);
+  }
+
+  /** La vista è cambiata: la stima precedente non vale più (salvo download in corso). */
+  viewChanged(): void {
+    if (!this.abort) this.resetPlan();
+  }
+
+  private resetPlan(): void {
+    if (this.abort) return;
+    this.plan = undefined;
+    this.dlBtn.hidden = true;
+    this.dlText.textContent = '';
+  }
+
+  private fillZooms(): void {
+    if (!this.downloader || this.abort) return;
+    const keep = this.zoomSel.value;
+    const choices = this.downloader.zoomChoices();
+    this.zoomSel.replaceChildren(
+      ...choices.map((c) => h('option', { value: String(c.z), selected: keep ? String(c.z) === keep : c.selected }, [c.label])),
+    );
+    if (keep && !choices.some((c) => String(c.z) === keep)) this.zoomSel.value = String(choices.find((c) => c.selected)?.z ?? '');
+  }
+
+  private async estimate(): Promise<void> {
+    if (!this.downloader || this.abort) return;
+    this.dlText.textContent = 'Calcolo…';
+    const plan = await this.downloader.plan(Number(this.zoomSel.value));
+    this.plan = plan;
+    const parts = plan.sources.map((s) => `${s.label} ${num(s.count)}`).join(', ');
+    const tooMany = plan.total > MAX_DOWNLOAD_TILES;
+    this.dlText.textContent =
+      `${num(plan.total)} tessere, circa ${fmtBytes(plan.estimatedBytes)} (stima). ${parts}.` +
+      (tooMany ? ` Troppe per un solo download (massimo ${num(MAX_DOWNLOAD_TILES)}): scegli meno dettaglio o avvicinati.` : '');
+    this.dlBtn.hidden = tooMany || plan.total === 0;
+  }
+
+  private async download(): Promise<void> {
+    const plan = this.plan;
+    if (!this.downloader || !plan || this.abort) return;
+    this.abort = new AbortController();
+    this.dlBtn.hidden = true;
+    this.cancelBtn.hidden = false;
+    this.zoomSel.disabled = true;
+    this.progress.hidden = false;
+    this.progress.max = plan.total;
+    this.progress.value = 0;
+    // Senza archiviazione persistente il browser potrebbe liberare lo spazio proprio quando serve.
+    void requestPersist();
+    const show = (p: DownloadProgress) => {
+      this.progress.value = p.done;
+      this.dlText.textContent = `${num(p.done)} di ${num(p.total)} tessere, ${fmtBytes(p.bytes)}` + (p.failed ? `, ${num(p.failed)} non disponibili` : '') + '…';
+    };
+    const signal = this.abort.signal;
+    let res: DownloadProgress | undefined;
+    try {
+      res = await this.downloader.run(plan, signal, show);
+    } finally {
+      const aborted = signal.aborted;
+      this.abort = undefined;
+      this.cancelBtn.hidden = true;
+      this.zoomSel.disabled = false;
+      this.progress.hidden = true;
+      this.plan = undefined;
+      this.dlText.textContent = res
+        ? `${aborted ? 'Interrotto' : 'Fatto'}: ${num(res.done - res.failed)} tessere salvate, ${fmtBytes(res.bytes)}` +
+          (res.failed ? `; ${num(res.failed)} non disponibili (fuori copertura o errore del servizio)` : '') +
+          '. Restano 30 giorni, poi si aggiornano quando c’è rete.'
+        : 'Download non riuscito.';
+      await this.refresh();
+    }
+  }
+
+  async refresh(): Promise<void> {
+    this.fillZooms();
+    const info = await storageInfo();
+    if (!info) {
+      this.usage.textContent = '';
+      return;
+    }
+    this.usage.textContent =
+      `Spazio usato da questo sito: ${fmtBytes(info.usageB)}` +
+      (info.quotaB ? ` (il browser ne concede fino a ${fmtBytes(info.quotaB)})` : '') +
+      (info.persisted ? '. Dati protetti dalla pulizia automatica.' : '.');
+    this.persistBtn.hidden = info.persisted;
+  }
+
+  private async persist(): Promise<void> {
+    const ok = await requestPersist();
+    if (!ok) this.usage.textContent = 'Il browser non ha concesso la protezione dei dati (succede se il sito è poco usato o non è installato).';
+    else await this.refresh();
+  }
+
+  private async clear(): Promise<void> {
+    await clearTiles();
+    await this.refresh();
+  }
+}
