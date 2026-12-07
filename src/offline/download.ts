@@ -13,7 +13,6 @@ import { HILLSHADE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../map/style';
 import { COVERAGE_SOURCE_ID } from '../map/terrainCoverage';
 import { resolvePatUrl } from '../lib/patUrl';
 import { TILE_CACHE_NAME } from './offline';
-import { tileRule } from '../sw/policy';
 import { countTiles, expandTemplate, tileJobs, type DownloadSource, type LngLatBox, type TileJob } from './tiles';
 
 /** Terreno HD calcolato nel browser: scaricarne una tessera scarica i dati da cui nasce. */
@@ -37,6 +36,8 @@ const HOST_INTERVAL_MS = 75;
 const FALLBACK_BYTES = { raster256: 25_000, raster512: 120_000, vector: 50_000, hd: 150_000 };
 
 const DIRECT = /^https?:\/\//;
+/** Sorgenti escluse dalla cache offline (src/sw/policy.ts non le elenca). */
+export const NOT_CACHED = /^https:\/\/ibasemaps-api\.arcgis\.com\//;
 const WHITE_MASK = 'whitemask://';
 const PAT_MASK = 'patmask://';
 
@@ -129,8 +130,9 @@ async function toDownloadSource(id: string, spec: SourceSpecification, env: Down
   if (!t) return null;
   const proto = /^([a-z-]+):\/\/(?=\{z\})/.exec(t)?.[1];
   if (proto && env.hd(proto)) return { ...base, kind: 'hd', template: proto, tileSize: base.tileSize };
-  // Sorgenti che il service worker non salva (Esri: uso offline non verificato): scaricarle sarebbe inutile.
-  if (DIRECT.test(t) && !tileRule(new URL(expandTemplate(t, 0, 0, 0)))) return null;
+  // Il service worker non salva le tessere Esri (uso offline non verificato): scaricarle sarebbe inutile.
+  // Niente import da src/sw/policy: sw.js deve restare un unico script (test di coerenza in esri.test.ts).
+  if (NOT_CACHED.test(t)) return null;
   if (DIRECT.test(t) || t.startsWith(WHITE_MASK) || t.startsWith(PAT_MASK)) return { ...base, kind: 'url', template: t };
   return null;
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { esriLyngen, IMAGERY, LYNGEN_BOUNDS } from '../src/config/sources';
 import { activeAttributions, shortCredits } from '../src/map/credits';
 import { tileRule } from '../src/sw/policy';
+import { NOT_CACHED } from '../src/offline/download';
 
 describe('Esri World Imagery on the Lyngen Alps (only with an API key)', () => {
   const s = esriLyngen('chiave di prova/+');
@@ -19,6 +20,7 @@ describe('Esri World Imagery on the Lyngen Alps (only with an API key)', () => {
 
   it('never stored for offline use (terms not verified)', () => {
     expect(tileRule(new URL(s.tiles[0].replace('{z}/{y}/{x}', '16/7920/36400')))).toBeNull();
+    expect(NOT_CACHED.test(s.tiles[0])).toBe(true);
   });
 
   it('credited as "Powered by Esri" only on the Lyngen', () => {
