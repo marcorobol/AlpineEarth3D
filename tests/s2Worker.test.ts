@@ -24,6 +24,11 @@ describe('parseS2Path', () => {
     expect(parseS2Path('/s2/2026-12-05/13/4272/2913.png', TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4272, y: 2913 });
   });
 
+  it('accepts tiles anywhere in the world (Rome, Frankfurt, Yosemite, Lyngen)', () => {
+    for (const p of ['/s2/2026-12-05/13/4380/3044.png', '/s2/2026-12-05/13/4293/2774.png', '/s2/2026-12-05/13/1376/3162.png', '/s2/2026-12-05/13/4549/1806.png'])
+      expect(typeof parseS2Path(p, TODAY)).toBe('object');
+  });
+
   it('accepts a Sella tile', () => {
     expect(parseS2Path(SELLA.split('?')[0], TODAY)).toEqual({ date: '2026-12-05', z: 13, x: 4364, y: 2897 });
   });
@@ -33,8 +38,6 @@ describe('parseS2Path', () => {
     ['before Sentinel-2', '/s2/2014-01-01/13/4364/2897.png'],
     ['zoom too high', '/s2/2026-12-05/15/8728/5836.png'],
     ['zoom too low', '/s2/2026-12-05/7/68/45.png'],
-    ['outside region (Rome)', '/s2/2026-12-05/13/4380/3044.png'],
-    ['outside region (Frankfurt)', '/s2/2026-12-05/13/4293/2774.png'],
     ['garbage', '/s2/../../etc'],
   ])('rejects %s', (_, p) => {
     expect(typeof parseS2Path(p, TODAY)).toBe('string');

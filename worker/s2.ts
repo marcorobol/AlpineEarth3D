@@ -4,7 +4,7 @@
  * secret del Worker (CDSE_CLIENT_ID, CDSE_CLIENT_SECRET): mai nel browser né in Git.
  *
  * Percorso: /s2/AAAA-MM-GG/{z}/{x}/{y}.png?v=<S2_RENDER_VERSION>. Limiti per proteggere la quota gratuita
- * (10.000 richieste/mese): zoom 8–14, solo tessere che toccano l'arco alpino (s2Region.ts),
+ * (10.000 richieste/mese): zoom 8–14, solo tessere dentro l'area servita (s2Region.ts, ora tutto il mondo),
  * solo origini ammesse; cache sul bordo dove disponibile e cache lunga nel browser.
  */
 import { corsHeaders, type Env as BaseEnv } from './patProxy';
@@ -63,7 +63,7 @@ export function parseS2Path(pathname: string, today = new Date()): S2Tile | stri
   if (z < MIN_Z || z > MAX_Z) return `zoom ammesso ${MIN_Z}–${MAX_Z}`;
   if (x >= 2 ** z || y >= 2 ** z) return 'tessera inesistente';
   const [w, s, e, n] = tileBboxLonLat(z, x, y);
-  if (e < REGION[0] || w > REGION[2] || n < REGION[1] || s > REGION[3]) return `fuori dall'${S2_REGION_LABEL}`;
+  if (e < REGION[0] || w > REGION[2] || n < REGION[1] || s > REGION[3]) return `fuori dall'${S2_REGION_LABEL}`; // con l'area mondiale non succede: resta come protezione
   return { date, z, x, y };
 }
 

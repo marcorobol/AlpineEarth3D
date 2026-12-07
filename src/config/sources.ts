@@ -481,7 +481,7 @@ const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Sentinel-2 L2A di un giorno preciso (CDSE, via Worker). Tessere, data e stagione
- * cambiano con la data scelta: vedi setS2Date. Zoom 8–14 (10 m ≈ z14), solo nell'arco alpino (worker/s2Region.ts).
+ * cambiano con la data scelta: vedi setS2Date. Zoom 8–14 (10 m ≈ z14), in tutto il mondo (worker/s2Region.ts).
  */
 export const S2_RECENT: ImagerySource = {
   id: S2_RECENT_ID,

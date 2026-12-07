@@ -124,7 +124,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
 - Colonna a destra: zoom, posizione, bussola (tocco: nord), interruttori per edifici e alberi in rilievo, nomi, curve di livello e ombreggiatura, inclinazione.
-- "Livelli": fotografie disponibili nella zona guardata (più recenti, archivio, satellite; "Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; solo nell'arco alpino, 4,9–16,6 E e 43,6–48,3 N, fuori compare un avviso), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione, uso offline.
+- "Livelli": fotografie disponibili nella zona guardata (più recenti, archivio, satellite; "Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; in tutto il mondo), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione, uso offline.
 - Barra in basso: una riga con fonte fotografica, terreno e quota al centro; toccandola si aprono risoluzione, data, origine del terreno e coordinate. Sotto, le attribuzioni delle sole fonti nella vista; "ⓘ Fonti" apre l'elenco completo con le licenze (`src/map/credits.ts`, `src/ui/credits.ts`).
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.

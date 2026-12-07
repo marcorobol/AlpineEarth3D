@@ -201,7 +201,7 @@ export class LayersSheet {
           : d === 'error'
             ? 'Catalogo Copernicus non raggiungibile.'
             : d === 'outside'
-              ? 'Satellite del giorno disponibile solo nelle Alpi.'
+              ? 'Satellite del giorno non disponibile in questa zona.'
               : 'Nessun passaggio negli ultimi 90 giorni.';
       this.s2Row.replaceChildren(h('p', { class: 'empty' }, [msg]));
       return;

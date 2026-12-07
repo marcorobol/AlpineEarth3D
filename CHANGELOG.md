@@ -25,6 +25,7 @@
 - Workflow `.github/workflows/worker.yml`: deploy automatico del Cloudflare Worker su push in `main` che tocca `worker/**` (typecheck, lint e test del Worker prima di `wrangler deploy`), o a mano. Richiede i secret `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Non ancora eseguito.
 
 ### Cambiato
+- "Satellite del giorno" in tutto il mondo (prima solo l'arco alpino): il Worker accetta tessere ovunque. La quota gratuita CDSE resta la stessa (circa 200 viste nuove al mese, condivise). Ai poli d'inverno non ci sono passaggi utili (notte polare).
 - Fotografie: l'elenco mostra solo i set con immagini nella zona guardata (filtro sui riquadri, poi controllo sulle tessere al centro della vista a pannello aperto), più quello scelto; ordinato in "Più recenti", "Archivio di questa zona" (dal più recente) e "Satellite". Nomi espliciti ("Alto Adige 2020"…). Tolti i filtri per stagione (quasi tutte le fonti non indicano i mesi di volo).
 - Colonna a destra: tolti i pulsanti di rotazione (restano gesti, Q/E e la bussola); al loro posto gli interruttori a portata di mano per edifici e alberi, nomi, curve di livello e ombreggiatura, tolti dal pannello Livelli.
 - Terreno automatico: nel pannello Livelli non si sceglie più tra "Alta definizione" e "Mapterhorn" (l'alta definizione usava già Mapterhorn dove non ha dati propri). Resta l'interruttore "Edifici e alberi in rilievo". Chi aveva scelto Mapterhorn passa all'automatico.
