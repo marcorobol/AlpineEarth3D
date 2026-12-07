@@ -67,12 +67,12 @@ export class InfoBar {
   update(s: InfoState): void {
     this.image.textContent = s.image ? s.image.label : 'Nessuna immagine';
     this.imageMeta.textContent = s.image
-      ? `${fmt.res(s.image.resolutionM)}, ${s.image.date ?? 'data non indicata'}`
+      ? `${s.image.resolutionM === undefined ? 'risoluzione variabile' : fmt.res(s.image.resolutionM)}, ${s.image.date ?? 'data non indicata'}`
       : 'Nessuna fonte copre questo punto';
     this.terrain.textContent = s.terrain ? s.terrain.label : 'In caricamento';
     this.terrainMeta.textContent = s.terrain ? s.terrain.detail : '';
     this.where.textContent = s.groundM === null ? fmt.coord(s.lat, s.lng) : `${fmt.m(s.groundM)} s.l.m.`;
-    this.sumImage.textContent = s.image ? `${s.image.label} · ${fmt.res(s.image.resolutionM)}` : 'Nessuna immagine';
+    this.sumImage.textContent = s.image ? (s.image.resolutionM === undefined ? s.image.label : `${s.image.label} · ${fmt.res(s.image.resolutionM)}`) : 'Nessuna immagine';
     this.sumTerrain.textContent = s.terrain ? s.terrain.label : 'Terreno in caricamento';
     this.sumWhere.textContent = s.groundM === null ? '' : `${fmt.m(s.groundM)} s.l.m.`;
     this.whereMeta.textContent =

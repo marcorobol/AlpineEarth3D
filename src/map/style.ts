@@ -1,5 +1,5 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
-import { HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
+import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
@@ -68,6 +68,8 @@ function rasterSource(s: ImagerySource): SourceSpecification {
  */
 export function drawRank(s: ImagerySource): number {
   if (s.fallback) return 0;
+  // Esri copre tutto il mondo: sopra Sentinel-2, sotto ogni ortofoto ufficiale.
+  if (s.id === ESRI_WORLD_ID) return 0.5;
   if (s.id.startsWith('de-')) return 1;
   if (s.id.startsWith('ch-')) return 2;
   if (/^(tn|agea|at|fr)-/.test(s.id)) return 3;

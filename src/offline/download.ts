@@ -130,7 +130,7 @@ async function toDownloadSource(id: string, spec: SourceSpecification, env: Down
   if (!t) return null;
   const proto = /^([a-z-]+):\/\/(?=\{z\})/.exec(t)?.[1];
   if (proto && env.hd(proto)) return { ...base, kind: 'hd', template: proto, tileSize: base.tileSize };
-  // Il service worker non salva le tessere Esri (uso offline non verificato): scaricarle sarebbe inutile.
+  // Il service worker non salva le tessere Esri (contratto: cache solo entro le 24 h delle intestazioni HTTP).
   // Niente import da src/sw/policy: sw.js deve restare un unico script (test di coerenza in esri.test.ts).
   if (NOT_CACHED.test(t)) return null;
   if (DIRECT.test(t) || t.startsWith(WHITE_MASK) || t.startsWith(PAT_MASK)) return { ...base, kind: 'url', template: t };

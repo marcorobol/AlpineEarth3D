@@ -376,33 +376,36 @@ const ALPINE_NEIGHBOURS: ImagerySource[] = [
  */
 export const ESRI_API_KEY = import.meta.env.VITE_ESRI_API_KEY?.trim() || undefined;
 
+/** Id dello strato Esri World Imagery (presente solo con la chiave). */
+export const ESRI_WORLD_ID = 'esri-world';
+
 /**
- * Esri World Imagery sulle Lyngen Alps (verificato 2026-12-07, SOURCES.md): metadati del servizio
- * WorldView-3 (Vantor) a 0,31 m, luglio 2019 su Jiehkkevárri e luglio 2025 in valle, livelli 12–18.
- * Endpoint con chiave `ibasemaps-api.arcgis.com` (senza: "Token Required"), CORS `*`. Limitata alle
- * Lyngen: le ortofoto norvegesi ufficiali (Norge i bilder) non sono aperte.
+ * Esri World Imagery in tutto il mondo, da z12, tra Sentinel-2 e le ortofoto ufficiali (verificato
+ * 2026-12-07, SOURCES.md). Risoluzione e data cambiano per zona (metadati Esri: 0,31 m 2025 alle
+ * Lyngen e in Trentino, 0,5 m 2022 sull'Adamello, ma anche immagini invernali): qui non se ne dichiara
+ * una sola. Endpoint con chiave `ibasemaps-api.arcgis.com` (senza: "Token Required"), CORS `*`.
+ * Contratto: cache solo entro le intestazioni HTTP (24 h), quindi niente copie offline né download di zona.
  */
-export function esriLyngen(key: string): ImagerySource {
+export function esriWorld(key: string): ImagerySource {
   return {
-    id: 'no-esri-lyngen',
-    label: 'Esri World Imagery (Lyngen)',
-    provider: 'Esri (immagini Vantor WorldView-3)',
+    id: ESRI_WORLD_ID,
+    label: 'Esri World Imagery',
+    provider: 'Esri (immagini Vantor, Earthstar Geographics e altri fornitori)',
     tiles: [`https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(key)}`],
     tileSize: 256,
+    // Sotto z12 Esri usa un mosaico a 15 m: Sentinel-2 (10 m) è migliore.
     minzoom: 12,
-    maxzoom: 18,
-    bounds: LYNGEN_BOUNDS,
-    resolutionM: 0.31,
-    date: 'Luglio 2019 (cime) e luglio 2025 (valle), dai metadati Esri',
-    season: 'estate-autunno',
+    maxzoom: 19,
+    date: 'Variabile per zona (metadati Esri), anche immagini invernali',
+    season: 'non-nota',
     attribution:
       'Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> | ' +
-      'Source: Esri, Vantor, Earthstar Geographics',
-    license: 'Termini ArcGIS Location Platform (account gratuito, quota mensile)',
-    licenseUrl: 'https://location.arcgis.com/help/licensing-and-attribution/',
+      'Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community',
+    license: 'ArcGIS Location Platform Agreement (account gratuito, quota mensile; cache solo 24 h)',
+    licenseUrl: 'https://www.esri.com/content/dam/esrisites/en-us/media/legal/platform/platform-legal.pdf',
     status: 'partial',
     verifiedOn: '2026-12-07',
-    notes: 'Testo esatto dell\'attribuzione e uso offline non verificati: le tessere non vengono salvate per l\'uso offline.',
+    notes: 'Testo esatto dell\'attribuzione non verificato; tessere escluse dalla cache offline (contratto, art. 3.1.d.6).',
   };
 }
 
@@ -421,7 +424,7 @@ export const IMAGERY: ImagerySource[] = [
   agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
   agea(2024, 'Veneto, Lombardia, Piemonte, Valle d’Aosta (e regioni non alpine)'),
   ...ALPINE_NEIGHBOURS,
-  ...(ESRI_API_KEY ? [esriLyngen(ESRI_API_KEY)] : []),
+  ...(ESRI_API_KEY ? [esriWorld(ESRI_API_KEY)] : []),
   {
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
@@ -537,13 +540,15 @@ export interface ImagerySet {
   layers: string[];
 }
 
-const withBase = (primary: string): string[] => ['s2cloudless-2024', 'tn-2015', primary];
+/** Esri tra Sentinel-2 e le ortofoto, se c'è la chiave. */
+const ESRI: string[] = ESRI_API_KEY ? [ESRI_WORLD_ID] : [];
+const withBase = (primary: string): string[] => ['s2cloudless-2024', ...ESRI, 'tn-2015', primary];
 
 export const IMAGERY_SETS: ImagerySet[] = [
   // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
-  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ALPINE_NEIGHBOURS.map((s) => s.id), ...(ESRI_API_KEY ? ['no-esri-lyngen'] : []), 'agea-2024', 'agea-2023', 'bz-2023'] },
-  { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', 'agea-2024', 'agea-2023'] },
-  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', 'tn-2015'] },
+  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'] },
+  { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'] },
+  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', ...ESRI, 'tn-2015'] },
   { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },
   { id: 'bz-2015', label: '2015', primary: 'bz-2015', layers: withBase('bz-2015') },
   { id: 'bz-2014-agea', label: '2014 AGEA', primary: 'bz-2014-agea', layers: withBase('bz-2014-agea') },
