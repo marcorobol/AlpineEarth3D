@@ -225,6 +225,15 @@ Terreno a confronto (misura 2026-12-06): le tessere Mapterhorn oltre z15 esiston
 | Mapterhorn | FATTO: nessun limite né chiave dichiarati per `tiles.mapterhorn.com` (pagina Data Access; infrastruttura sostenuta da Cloudflare). | https://mapterhorn.com/data-access/ |
 | EOxCloudless (EOX) | FATTO: uso non commerciale libero (CC BY-NC-SA), attribuzione visibile obbligatoria; nessun limite di richieste pubblicato per il WMTS. Uso commerciale = licenza EOX. | https://cloudless.eox.at/documentation/license |
 
+## Lyngen Alps (Norvegia) — verificato 2026-12-07
+| Voce | Esito |
+|---|---|
+| Terreno | FATTO: WCS Kartverket "Høyde DTM Sømløs" `https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm_somlos`, coverage `las_dtm`, EPSG:25833, `Fees NONE`, `AccessConstraints None`, CORS `*`. Licenza CC BY 4.0 (scheda DTM1 su data.norge.no). Solo WCS 1.0.0 dà GeoTIFF float32 (1.1 e 2.0: "does not support the coverage data type"). Griglia nativa 0,5 m misurata a Jiehkkevárri, Lenangen e sotto Holmbukttinden: a 0,25 m i valori si ripetono a coppie, a 0,5 m mai. Nessun NoData dichiarato. |
+| Buchi | FATTO (misurato sotto Bredalsfjellet): ai passi 2, 4, 8, 16 m il servizio restituisce 0 su 2–15% dei pixel; a 0,5, 1 e 32 m nessuno. Una richiesta su ~10 ha restituito una pagina d'errore ArcGIS (HTML, HTTP 200). Nell'app: strato solo da z16 (≤ 0,84 m a 69,5° N), 0 = dato assente, un secondo tentativo. |
+| Mapterhorn | FATTO (attribution.json): in Norvegia usa lo stesso DTM Kartverket a 1 m; a 69,5° N le tessere z15 valgono ~0,84 m. Il guadagno dell'app è quindi da 1 a 0,5 m, non oltre. |
+| Ortofoto | FATTO: Norge i bilder richiede un token (`tilecache.norgeibilder.no` → "Token Required"; `wms.geonorge.no/skwms1/wms.nib` → utente non autenticato). La cache aperta `cache.kartverket.no` ha solo carte topografiche e nautiche. Nessuna ortofoto ad alta risoluzione libera trovata: sulle Lyngen resta EOxCloudless 10 m (e Sentinel-2 del giorno non copre la Norvegia). |
+| Privacy | FATTO: informativa Kartverket https://www.kartverket.no/om-kartverket/personvern (HTTP 200). |
+
 ## Attribuzioni sulla mappa (verificato 2026-12-07)
 FATTO: OSMF Attribution Guidelines (https://osmfoundation.org/wiki/Licence/Attribution_Guidelines): l'attribuzione non deve richiedere interazione per essere vista; si può comprimere solo dopo un'interazione, un clic su "x" o 5 secondi, lasciando le licenze raggiungibili da un pulsante (i); la dicitura è "OpenStreetMap", preferibilmente collegata a /copyright. EOxCloudless (https://cloudless.eox.at/documentation/license): "EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data <anno>)", da mostrare "clearly visible" nell'interfaccia della mappa; la pagina è un riassunto della licenza EOX 1.2 (testo legale non letto). CC BY 4.0, 3(a)(2): attribuzione "in any reasonable manner based on the medium", anche con un collegamento. Scelta: riga breve sempre visibile (OpenStreetMap collegato, "EOxCloudless by EOX (Copernicus Sentinel 2024)"), testi completi dietro "ⓘ Fonti". IPOTESI: la forma breve di EOX basta come "clearly visible"; da ricontrollare sul testo legale.
 

@@ -39,6 +39,8 @@ export const MAPTERHORN_SOURCES: Record<string, DemSourceInfo> = {
   tinitaly: { label: 'TINITALY (INGV)', resolutionM: 10 },
   swissalti3d: { label: 'swissALTI3D (swisstopo)', resolutionM: 0.5 },
   at1: { label: 'ALS-DGM Austria (BEV)', resolutionM: 1 },
+  // attribution.json di Mapterhorn (2026-12-07): "Terrengmodellar (DTM)", Kartverket, 1 m, CC BY 4.0.
+  no: { label: 'DTM Norvegia (Kartverket)', resolutionM: 1 },
   at10: { label: 'DEM Austria', resolutionM: 10 },
   atkaernten: { label: 'DGM Carinzia', resolutionM: 1 },
   atsalzburg: { label: 'DGM Salisburgo', resolutionM: 1 },

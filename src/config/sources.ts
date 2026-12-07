@@ -86,6 +86,8 @@ export const MAPTERHORN: TerrainSource = {
 
 const BZ_WCS = 'https://geoservices9.civis.bz.it/geoserver/ows';
 const BZ_BOUNDS: Bounds = [10.38, 46.21, 12.48, 47.1];
+/** Lyngen Alps (Norvegia), dentro il confine con Svezia e Finlandia. */
+export const LYNGEN_BOUNDS: Bounds = [19.4, 69.3, 20.85, 70.1];
 
 /**
  * Etichette vettoriali (cime, località, strade, acque) da OpenFreeMap, schema OpenMapTiles, dati OSM.
@@ -144,6 +146,28 @@ export const HD_DEM = {
     minZoom: 16,
     bounds: BZ_BOUNDS,
     note: 'Solo aree di fondovalle/insediamenti (verificato: assente su Sella, Sassolungo, Piz Boè).',
+  },
+  /**
+   * DTM Norvegia (Kartverket, laser), WCS "Høyde DTM Sømløs" (CC BY 4.0, Fees NONE, CORS *),
+   * solo sulle Lyngen Alps (richiesta dell'utente, 2026-12-07). Misurato a Jiehkkevárri e Lenangen:
+   * griglia nativa 0,5 m (a 0,25 m i valori si ripetono a coppie, a 0,5 m mai). Nessun NoData
+   * dichiarato: mare e fuori Norvegia valgono 0, quindi il riquadro resta dentro il confine.
+   */
+  no05: {
+    id: 'no-dtm-05',
+    label: 'DTM Norvegia (Kartverket) 0,5 m',
+    endpoint: 'https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm_somlos',
+    coverageId: 'las_dtm',
+    crs: 'EPSG:25833',
+    wcsVersion: '1.0.0',
+    zeroIsNoData: true,
+    resolutionM: 0.5,
+    // Ai passi 2–16 m il servizio ha buchi (valore 0: 2–15% dei pixel, misurato 2026-12-07), a 0,5–1 m
+    // no. Da z16 (0,84 m a 69,5° N) il passo chiesto resta ≤ 1 m; sotto, Mapterhorn ha lo stesso rilievo a 1 m.
+    minZoom: 16,
+    bounds: LYNGEN_BOUNDS,
+    attribution:
+      '<a href="https://www.kartverket.no/api-og-data/terrengdata" target="_blank" rel="noopener">© Kartverket – DTM laser 0,5 m (Lyngen)</a> (CC BY 4.0)',
   },
   bz25: {
     id: 'bz-dtm-25',
@@ -514,6 +538,7 @@ export const PLACES: Place[] = [
   { id: 'selva', name: 'Selva di Val Gardena', group: 'Val Gardena (DTM 0,5 m)', center: [11.7620, 46.5555], zoom: 16.2, pitch: 65, bearing: 150 },
   { id: 'canazei', name: 'Canazei', group: 'Val di Fassa', center: [11.7700, 46.4766], zoom: 15.5, pitch: 60, bearing: 10 },
   { id: 'marmolada', name: 'Marmolada', group: 'Dolomiti', summitM: 3343, center: [11.8508, 46.4342], zoom: 13, pitch: 62, bearing: 170 },
+  { id: 'jiehkkevarri', name: 'Jiehkkevárri', group: 'Lyngen Alps (Norvegia, DTM 0,5 m)', summitM: 1834, center: [19.8775, 69.4775], zoom: 13, pitch: 62, bearing: -160 },
 ];
 
 export const START_PLACE = PLACES[0];

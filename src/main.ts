@@ -5,7 +5,7 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
+import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
@@ -114,6 +114,7 @@ map.addControl(
     [
       { test: /Bolzano/, bounds: [...HD_DEM.bz05.bounds] as [number, number, number, number] },
       { test: /Trento/, bounds: TN_BOUNDS },
+      { test: /Kartverket/, bounds: [...LYNGEN_BOUNDS] as [number, number, number, number] },
     ],
   ),
   'bottom-right',
@@ -382,7 +383,7 @@ async function updateInfo(): Promise<void> {
         ? mapterhornAt()
         : at.layer.label === HD_DEM.tn05.label || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona (DTM e DSM)
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
-          : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
+          : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS ${at.layer.id.startsWith('no-') ? 'di Kartverket' : 'provinciale'}${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {
     terrain = mapterhornAt();
   }

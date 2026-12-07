@@ -2,6 +2,7 @@ import { fromArrayBuffer } from 'geotiff';
 import { sampleBilinear, type Grid } from './grid';
 import { HALF, m3857ToLngLat, tileBounds3857, type Bbox } from '../lib/mercator';
 import { utmLattice } from '../lib/lattice';
+import { m3857ToUtm, type UtmCrs } from '../lib/proj';
 import { decodeTerrarium } from '../lib/terrarium';
 import { LruCache, Semaphore } from '../lib/async';
 
@@ -76,11 +77,35 @@ export function buildWcsUrl(
   );
 }
 
+/**
+ * URL GetCoverage WCS 1.0.0 (Kartverket, `wcs.geonorge.no`): riquadro nel CRS, dimensioni in pixel
+ * sempre esplicite, GeoTIFF float32. Verificato 2026-12-07: 2.0/1.1 GeoTIFF rifiutati
+ * ("does not support the coverage data type"), INTERPOLATION=bilinear accettato.
+ */
+export function buildWcs10Url(
+  endpoint: string,
+  coverage: string,
+  crs: UtmCrs,
+  w: { minE: number; maxE: number; minN: number; maxN: number },
+  size: [number, number],
+): string {
+  return (
+    `${endpoint}?SERVICE=WCS&VERSION=1.0.0&REQUEST=GetCoverage&COVERAGE=${coverage}&CRS=${crs}` +
+    `&BBOX=${w.minE.toFixed(2)},${w.minN.toFixed(2)},${w.maxE.toFixed(2)},${w.maxN.toFixed(2)}` +
+    `&WIDTH=${size[0]}&HEIGHT=${size[1]}&FORMAT=GeoTIFF&INTERPOLATION=bilinear`
+  );
+}
+
 export interface WcsLayerOptions {
   id: string;
   label: string;
   endpoint: string;
   coverageId: string;
+  /** CRS nativo (predefinito EPSG:25832) e versione del protocollo (predefinita 2.0.1 GeoServer). */
+  crs?: UtmCrs;
+  wcsVersion?: '2.0.1' | '1.0.0';
+  /** Il servizio non dichiara NoData e usa 0 per i buchi (Kartverket): 0 = dato assente. */
+  zeroIsNoData?: boolean;
   resolutionM: number;
   minZoom: number;
   bounds: [number, number, number, number];
@@ -102,7 +127,8 @@ export function wcsLayer(o: WcsLayerOptions): DemLayer {
     bounds: o.bounds,
     async sampleBox(b, n, z) {
       if (z < o.minZoom || !boxIntersects(b, o.bounds)) return null;
-      const proj = utmLattice(b, n);
+      const crs = o.crs ?? 'EPSG:25832';
+      const proj = utmLattice(b, n, 16, m3857ToUtm(crs));
       const corners = [proj(-0.5, -0.5), proj(n - 0.5, -0.5), proj(-0.5, n - 0.5), proj(n - 0.5, n - 0.5)];
       const [, latC] = m3857ToLngLat((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2);
       const step = Math.max(o.resolutionM, ((b.maxX - b.minX) / n) * Math.cos((latC * Math.PI) / 180));
@@ -113,16 +139,23 @@ export function wcsLayer(o: WcsLayerOptions): DemLayer {
       const maxN = Math.max(...corners.map((c) => c[1])) + margin;
       const w = Math.max(2, Math.ceil((maxE - minE) / step));
       const h = Math.max(2, Math.ceil((maxN - minN) / step));
-      const url = buildWcsUrl(o.endpoint, o.coverageId, { minE, maxE, minN, maxN }, step > o.resolutionM * 1.01 ? [w, h] : null);
+      const win = { minE, maxE, minN, maxN };
+      const url =
+        o.wcsVersion === '1.0.0'
+          ? buildWcs10Url(o.endpoint, o.coverageId, crs, win, [w, h])
+          : buildWcsUrl(o.endpoint, o.coverageId, win, step > o.resolutionM * 1.01 ? [w, h] : null);
       try {
-        const buf = await o.semaphore.run(async () => {
+        const once = async (): Promise<ArrayBuffer> => {
           const res = await fetch(url);
           if (!res.ok) throw new Error(`HTTP ${res.status}`);
           const type = res.headers.get('content-type') ?? '';
           if (!type.includes('tiff')) throw new Error(`risposta non GeoTIFF (${type})`);
           return res.arrayBuffer();
-        });
+        };
+        // Un secondo tentativo: Kartverket risponde a volte con una pagina d'errore ArcGIS (misurato).
+        const buf = await o.semaphore.run(() => once().catch(() => once()));
         const grid = await decodeGeoTiff(buf);
+        if (o.zeroIsNoData && grid.nodata === null) grid.nodata = 0;
         const out = new Float32Array(n * n);
         let valid = 0;
         for (let j = 0; j < n; j++)

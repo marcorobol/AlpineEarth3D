@@ -93,6 +93,7 @@ const RULES: { test: RegExp; credit: (full: string) => ShortCredit }[] = [
   { test: /Bayerische Vermessungsverwaltung/, credit: () => ({ text: 'Bayer. Vermessungsverwaltung' }) },
   { test: /IGN/, credit: () => ({ text: 'IGN' }) },
   { test: /Mapterhorn/, credit: () => ({ text: 'Mapterhorn' }) },
+  { test: /Kartverket/, credit: () => ({ text: 'Kartverket' }) },
   { test: /OpenFreeMap/, credit: () => ({ text: 'OpenFreeMap' }) },
   { test: /OpenMapTiles/, credit: () => ({ text: 'OpenMapTiles' }) },
   { test: /OpenStreetMap/, credit: () => OSM },

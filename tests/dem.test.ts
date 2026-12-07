@@ -135,3 +135,26 @@ describe('buildWcsUrl', () => {
     expect(u).not.toContain('interpolation');
   });
 });
+
+describe('Kartverket WCS 1.0.0 (Lyngen)', async () => {
+  const { buildWcs10Url } = await import('../src/dem/layers');
+  const { m3857ToUtm33 } = await import('../src/lib/proj');
+  const { HD_DEM, LYNGEN_BOUNDS } = await import('../src/config/sources');
+  it('builds a GeoTIFF request in UTM 33 with explicit size and bilinear resampling', () => {
+    const u = buildWcs10Url('https://wcs.geonorge.no/skwms1/wcs.hoyde-dtm_somlos', 'las_dtm', 'EPSG:25833', { minE: 690660, maxE: 690724, minN: 7715213, maxN: 7715277 }, [128, 128]);
+    expect(u).toContain('VERSION=1.0.0');
+    expect(u).toContain('CRS=EPSG:25833');
+    expect(u).toContain('BBOX=690660.00,7715213.00,690724.00,7715277.00');
+    expect(u).toContain('WIDTH=128&HEIGHT=128&FORMAT=GeoTIFF&INTERPOLATION=bilinear');
+  });
+  it('projects Jiehkkevárri to the measured UTM 33 coordinates', () => {
+    const [e, n] = m3857ToUtm33(...lngLatTo3857(19.8775, 69.4775));
+    expect(e).toBeCloseTo(690660, -1);
+    expect(n).toBeCloseTo(7715213, -1);
+  });
+  it('stays inside Norway (no NoData: outside the border the service returns 0 m)', () => {
+    expect(HD_DEM.no05.bounds).toBe(LYNGEN_BOUNDS);
+    // Treriksröset (confine SE-FI-NO) 20,55 E 69,06 N resta fuori
+    expect(LYNGEN_BOUNDS[1]).toBeGreaterThan(69.06);
+  });
+});

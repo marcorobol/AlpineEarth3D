@@ -156,6 +156,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Ortofoto TN fuori dal confine provinciale (es. Pordoi verso il Veneto): il riempimento bianco del WMS viene tolto anche a piena risoluzione, e lì si vede Sentinel-2 a 10 m. Neve sovraesposta perfettamente piatta, se tocca il bordo della tessera per più di 512 px, verrebbe trattata allo stesso modo.
 - Pareti verticali con texture stirata (ortofoto 2D su DEM).
 - DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
+- Lyngen Alps (Norvegia): terreno Kartverket 0,5 m solo da zoom 16 (sotto, Mapterhorn 1 m dalla stessa fonte); immagini solo Sentinel-2 10 m (EOxCloudless), perché le ortofoto norvegesi (Norge i bilder) richiedono un token. Il servizio a volte risponde con errore: la tessera viene richiesta una seconda volta.
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
 - Offline si vedono solo le zone già visitate (o scaricate), ai livelli di zoom già caricati; la ricerca dei luoghi e il "Satellite del giorno" di date mai viste richiedono la rete.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.

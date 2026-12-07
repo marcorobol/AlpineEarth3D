@@ -126,6 +126,8 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     ...tnDtm,
     wcsLayer({ ...HD_DEM.bz05, semaphore: wcsLimit, onError: err(HD_DEM.bz05.label) }),
     wcsLayer({ ...HD_DEM.bz25, semaphore: wcsLimit, onError: err(HD_DEM.bz25.label) }),
+    // Lyngen Alps: Kartverket 0,5 m, prima di Mapterhorn (lì 1 m dallo stesso rilievo).
+    wcsLayer({ ...HD_DEM.no05, semaphore: new Semaphore(4), onError: err(HD_DEM.no05.label) }),
     xyzTerrariumLayer({
       id: MAPTERHORN.id,
       label: 'Mapterhorn',
@@ -145,7 +147,7 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     wcsLayer({ ...HD_DEM.bzDsm25, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm25.label) }),
     ...dtmLayers,
   ]);
-  const extraAttribution = tnDtm.length ? [HD_DEM.tn05.attribution] : [];
+  const extraAttribution = [...(tnDtm.length ? [HD_DEM.tn05.attribution] : []), HD_DEM.no05.attribution];
   return {
     hd,
     dsm,

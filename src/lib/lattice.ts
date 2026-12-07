@@ -2,19 +2,24 @@ import type { Bbox } from './mercator';
 import { m3857ToUtm32 } from './proj';
 
 /**
- * Coordinate UTM 32N dei centri pixel di una tessera Web Mercator n×n, interpolate da un
+ * Coordinate UTM (32N salvo `toUtm`) dei centri pixel di una tessera Web Mercator n×n, interpolate da un
  * reticolo (L+1)² trasformato con proj4: a scala di tessera la proiezione è regolare,
  * l'errore è sub-millimetrico e si evitano n² chiamate a proj4.
  * Gli indici (i, j) possono essere frazionari (es. -0.5 per gli spigoli).
  */
-export function utmLattice(b: Bbox, n: number, lattice = 16): (i: number, j: number) => [number, number] {
+export function utmLattice(
+  b: Bbox,
+  n: number,
+  lattice = 16,
+  toUtm: (x: number, y: number) => [number, number] = m3857ToUtm32,
+): (i: number, j: number) => [number, number] {
   const L = lattice;
   const pts: [number, number][] = [];
   for (let v = 0; v <= L; v++)
     for (let u = 0; u <= L; u++) {
       const x = b.minX + ((b.maxX - b.minX) * u) / L;
       const y = b.maxY - ((b.maxY - b.minY) * v) / L;
-      pts.push(m3857ToUtm32(x, y));
+      pts.push(toUtm(x, y));
     }
   return (i, j) => {
     const fu = ((i + 0.5) / n) * L;
