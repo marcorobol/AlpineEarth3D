@@ -122,6 +122,12 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
 
+### Uso offline
+- Il sito è un'app installabile (manifest e icone in `public/`). Il service worker (`src/sw/sw.ts`, compilato in `sw.js` da `scripts/vite/serviceWorker.ts`) esiste solo nella build: si prova con `npm run build` e `npm run preview`, non con `npm run dev`.
+- All'installazione salva il codice del sito (elenco `precache.json` generato dalla build, prototipo Cesium escluso). Le pagine si chiedono prima alla rete (4 s), poi alla copia.
+- Ogni tessera di immagini, terreno e nomi già vista resta nel browser per 30 giorni (Sentinel-2 delle date recenti 1 ora), fino a circa 30.000 voci; senza rete si usa anche la copia scaduta. Regole in `src/sw/policy.ts`.
+- Pannello Livelli → "Uso offline": spazio occupato, "Non cancellare i dati salvati" (`navigator.storage.persist`) e "Svuota le tessere salvate". Senza rete si vedono solo le zone già visitate.
+
 ## Struttura
 
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
@@ -146,6 +152,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Pareti verticali con texture stirata (ortofoto 2D su DEM).
 - DEM Alta definizione: 0,5 m nei fondovalle dell'Alto Adige e nell'area di prova al Sass Pordoi; altrove 2,5 m (Alto Adige) o Mapterhorn 5 m (Trentino). Al bordo dell'area di prova possono vedersi piccoli gradini (dev. std 1,9 m rispetto al 5 m).
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
+- Offline si vedono solo le zone già visitate (o scaricate), ai livelli di zoom già caricati; la ricerca dei luoghi e il "Satellite del giorno" di date mai viste richiedono la rete.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
 
 ## Licenza

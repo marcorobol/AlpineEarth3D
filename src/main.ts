@@ -13,6 +13,8 @@ import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/cont
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
+import { registerServiceWorker } from './offline/offline';
+import { OfflinePanel } from './ui/offlinePanel';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
@@ -164,8 +166,12 @@ const sheet = new LayersSheet(
       updateStats();
     },
     onS2Date: (d) => applyS2Date(d),
+    onOpen: () => void offline.refresh(),
   },
 );
+const offline = new OfflinePanel();
+sheet.addSection(offline.root);
+void registerServiceWorker();
 const info = new InfoBar();
 
 app.append(

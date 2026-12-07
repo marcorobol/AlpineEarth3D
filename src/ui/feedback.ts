@@ -8,6 +8,8 @@ export class Notices {
 
   constructor() {
     this.root = h('div', { class: 'notices', role: 'status', 'aria-live': 'polite' });
+    window.addEventListener('online', () => this.render());
+    window.addEventListener('offline', () => this.render());
   }
 
   report(source: string, fallback: string): void {
@@ -30,7 +32,10 @@ export class Notices {
   }
 
   private render(): void {
+    // Senza rete le tessere mancanti sono quelle mai viste (o scaricate): non è un guasto delle fonti.
+    const offline = !navigator.onLine && this.counts.size > 0;
     this.root.replaceChildren(
+      ...(offline ? [h('p', { class: 'notice' }, ['Senza rete: si vedono solo le zone già visitate o scaricate.'])] : []),
       ...[...this.messages.values()].map((t) => h('p', { class: 'notice' }, [t])),
       ...[...this.counts].map(([src, { n, fallback }]) =>
         h('p', { class: 'notice' }, [`${src}: ${n} ${n === 1 ? 'tessera non caricata' : 'tessere non caricate'}. ${fallback}`]),
