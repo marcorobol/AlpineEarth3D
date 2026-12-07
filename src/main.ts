@@ -30,6 +30,8 @@ import { ControlRail } from './ui/controlRail';
 import { LayersSheet } from './ui/layersSheet';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
+import { CreditsControl } from './ui/credits';
+import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
 import { fmt, h } from './ui/dom';
 
 const fmtRes = fmt.res;
@@ -92,13 +94,30 @@ const map = new maplibregl.Map({
   bearing: START_PLACE.bearing,
   maxPitch: 85,
   hash: true,
-  attributionControl: { compact: false, customAttribution: SEARCH.attribution },
+  // Attribuzioni proprie (solo le fonti nella vista, riga breve + elenco completo): CreditsControl.
+  attributionControl: false,
 });
 if (!hasHash) map.jumpTo({ center: START_PLACE.center, zoom: START_PLACE.zoom, pitch: START_PLACE.pitch, bearing: START_PLACE.bearing });
 // Rotazione col mouse (tasto destro o Ctrl + sinistro) attorno al punto del terreno sotto il cursore,
 // come in Google Earth: il punto resta fermo sullo schermo e il verso di rotazione non dipende da
 // dove si clicca (con 'center' MapLibre gira attorno al centro e inverte il verso sopra/sotto di esso).
 map.dragRotate.enable({ around: 'pointer' });
+// Prima le attribuzioni: nei riquadri in basso MapLibre impila i controlli aggiunti dopo sopra i precedenti.
+// Il terreno HD cita Bolzano e Trento solo quando la vista tocca le loro province.
+const TN_BOUNDS = TN_DSM_REGION_ARCHIVES.reduce<[number, number, number, number]>(
+  (b, a) => [Math.min(b[0], a.bbox[0]), Math.min(b[1], a.bbox[1]), Math.max(b[2], a.bbox[2]), Math.max(b[3], a.bbox[3])],
+  [180, 90, -180, -90],
+);
+map.addControl(
+  new CreditsControl(
+    [SEARCH.attribution],
+    [
+      { test: /Bolzano/, bounds: [...HD_DEM.bz05.bounds] as [number, number, number, number] },
+      { test: /Trento/, bounds: TN_BOUNDS },
+    ],
+  ),
+  'bottom-right',
+);
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), 'bottom-right');
 
 const t0 = performance.now();

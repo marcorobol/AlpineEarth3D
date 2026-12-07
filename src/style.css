@@ -640,7 +640,7 @@ output,
   border-left: 1px solid var(--ghiaione);
 }
 
-.info-cell:first-child {
+.info-summary + .info-cell {
   border-left: 0;
 }
 
@@ -742,7 +742,8 @@ output,
     white-space: normal;
   }
 
-  .info-cell:nth-child(3) {
+  /* figli: riga breve, immagine, terreno, posizione */
+  .info-cell:nth-child(4) {
     grid-column: 1 / -1;
     padding-top: 6px;
     border-left: 0;
@@ -756,6 +757,11 @@ output,
 
   .layers-btn {
     height: 44px;
+  }
+
+  /* La barra occupa tutta la larghezza: la scala le finirebbe sopra. */
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale {
+    display: none;
   }
 
   .rail {
@@ -918,4 +924,98 @@ output,
   border: 1px solid var(--ghiaione);
   border-radius: var(--r-s);
   background: rgba(255, 255, 255, 0.7);
+}
+
+/* ------------------------------------------------ attribuzioni (CreditsControl) */
+.ae3d-credits .credits-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.ae3d-credits .credits-short {
+  flex: 1;
+  min-width: 0;
+}
+
+.ae3d-credits .credits-more {
+  flex: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--notte);
+  cursor: pointer;
+}
+
+.ae3d-credits .credits-full {
+  margin: 2px 0 6px;
+  padding: 0 0 0 14px;
+  max-height: 40vh;
+  overflow: auto;
+}
+
+.ae3d-credits .credits-full[hidden] {
+  display: none;
+}
+
+/* barra informativa compatta: una riga, i dettagli al tocco */
+.infobar {
+  cursor: pointer;
+}
+
+.info-summary {
+  display: none;
+  align-items: baseline;
+  min-width: 0;
+  width: 100%;
+  font-size: 13px;
+}
+
+.infobar.compact {
+  display: flex;
+  flex: 0 1 auto;
+  padding: 7px 6px;
+}
+
+.infobar.compact .info-cell {
+  display: none;
+}
+
+.infobar.compact .info-summary {
+  display: flex;
+}
+
+.info-sum {
+  min-width: 0;
+  padding: 0 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border-left: 1px solid var(--ghiaione);
+}
+
+.info-sum:first-child {
+  border-left: 0;
+  font-weight: 600;
+}
+
+.info-sum-image,
+.info-sum-terrain {
+  flex: 0 1 auto;
+}
+
+.info-sum-where {
+  flex: none;
+}
+
+.info-sum-where:empty {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .info-sum {
+    padding: 0 8px;
+  }
 }
