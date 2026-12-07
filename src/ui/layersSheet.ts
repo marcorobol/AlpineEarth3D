@@ -76,7 +76,7 @@ export class LayersSheet {
       this.s2Row,
       h('h2', {}, ['Terreno']),
       h('div', { class: 'opts' }, [
-        terrainOpt('hd', 'Alta definizione', 'Terreno nudo. In Alto Adige il DTM provinciale: 0,5 m nei fondovalle, 2,5 m altrove. Fuori dall’Alto Adige è lo stesso terreno di Mapterhorn (in Trentino 5 m): la fonte al centro è scritta in basso.'),
+        terrainOpt('hd', 'Alta definizione', 'Terreno nudo. In Alto Adige il DTM provinciale: 0,5 m nei fondovalle, 2,5 m altrove. In Trentino il LiDAR 0,5 m a Sella-Pordoi-Canazei e Marmolada (0,8 m a Catinaccio e Pale di San Martino), altrove Mapterhorn 5 m. Fuori regione è Mapterhorn: la fonte al centro è scritta in basso.'),
         terrainOpt('dsm', 'Con edifici e alberi', 'Tetti e chiome in rilievo: DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e LiDAR Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
         terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico di dati nazionali e regionali: Trentino 5 m, Alto Adige 2,5 m, Svizzera 0,5 m, Austria 1 m, Veneto e Friuli 10 m. Tessere fino a z15 (circa 1,6 m).'),
       ]),

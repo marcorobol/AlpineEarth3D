@@ -33,5 +33,15 @@ export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] 
  */
 export const TN_DSM_REGION_ARCHIVES = TN_DSM_REGION.map((a) => ({ id: a.id, bbox: a.bbox, blocks: a.blocks, maxzoom: 16 as const }));
 
-/** Archivi DSM serviti dal Worker su `/dem/<id>.pmtiles`. */
-export const TN_DSM_ARCHIVES: string[] = [...TN_DSM_ZONES.flatMap(zoneArchiveIds), ...TN_DSM_REGION_ARCHIVES.map((a) => a.id)];
+/**
+ * DTM Trentino 0,5 m (terreno nudo) delle stesse zone, per "Alta definizione": stessi riquadri,
+ * zoom e parti del DSM, id `tn-dtm-…` (download autorizzato dall'utente il 2026-12-07).
+ */
+export const dtmArchiveIds = (z: DsmZone): string[] => zoneArchiveIds(z).map((id) => id.replace('tn-dsm-', 'tn-dtm-'));
+
+/** Archivi DEM serviti dal Worker su `/dem/<id>.pmtiles` (DSM delle zone e della provincia, DTM delle zone). */
+export const TN_DSM_ARCHIVES: string[] = [
+  ...TN_DSM_ZONES.flatMap(zoneArchiveIds),
+  ...TN_DSM_REGION_ARCHIVES.map((a) => a.id),
+  ...TN_DSM_ZONES.flatMap(dtmArchiveIds),
+];

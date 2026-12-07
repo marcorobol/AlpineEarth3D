@@ -361,7 +361,7 @@ async function updateInfo(): Promise<void> {
     if (at?.layer)
       terrain = at.layer.id === MAPTERHORN.id
         ? mapterhornAt()
-        : at.layer.id === HD_DEM.tn05.id || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona
+        : at.layer.label === HD_DEM.tn05.label || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona (DTM e DSM)
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS provinciale${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
   } else {

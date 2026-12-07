@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { handleDem, parseRange, resolveRange, type R2Like } from '../worker/dem';
+import { DEM_ARCHIVES, handleDem, parseRange, resolveRange, type R2Like } from '../worker/dem';
 
 const DATA = Uint8Array.from({ length: 1000 }, (_, i) => i % 256);
 /** Bucket R2 finto in memoria con un solo archivio. */
@@ -57,6 +57,11 @@ describe('handleDem', () => {
     expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', { ...ORIGIN, Range: 'bytes=2000-' }), env)).status).toBe(416);
     expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles'), env)).status).toBe(404); // ammesso ma non caricato
     expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles'), ENV)).status).toBe(503);
+  });
+
+  it('serves the DTM archives of the same zones (Alta definizione)', () => {
+    for (const id of ['tn-dtm-sella-1', 'tn-dtm-sella-2', 'tn-dtm-marmolada-1', 'tn-dtm-marmolada-2', 'tn-dtm-catinaccio', 'tn-dtm-pale'])
+      expect(DEM_ARCHIVES).toContain(id);
   });
 
   it('answers the CORS preflight for Range', async () => {
