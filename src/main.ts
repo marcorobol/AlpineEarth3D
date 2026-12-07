@@ -401,6 +401,10 @@ if (attrib) {
   new ResizeObserver(sync).observe(attrib);
   sync();
 }
+// Su schermi stretti i comandi a destra stanno sopra la barra informativa (alta 1–3 righe).
+const syncInfo = (): void => app.style.setProperty('--info-h', `${info.root.offsetHeight}px`);
+new ResizeObserver(syncInfo).observe(info.root);
+syncInfo();
 map.on('moveend', scheduleInfo);
 map.on('moveend', () => {
   if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates();
