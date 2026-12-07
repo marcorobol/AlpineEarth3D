@@ -59,6 +59,14 @@ export async function covers(s: ImagerySource, lng: number, lat: number): Promis
   return img.data[(j * img.width + i) * 4 + 3] > 0;
 }
 
+/**
+ * La fonte è disegnata a questo zoom della mappa? Le tessere da 256 px si caricano un livello sopra,
+ * come fa MapLibre (stessa regola di src/map/credits.ts).
+ */
+export function drawnAtZoom(s: Pick<ImagerySource, 'minzoom' | 'tileSize'>, zoom: number): boolean {
+  return s.minzoom === undefined || zoom + (s.tileSize <= 256 ? 1 : 0) >= s.minzoom;
+}
+
 /** Prima fonte (dall'alto) che copre il punto. */
 export async function topCoveringSource(stackTopFirst: ImagerySource[], lng: number, lat: number): Promise<ImagerySource | null> {
   for (const s of stackTopFirst) if (await covers(s, lng, lat)) return s;

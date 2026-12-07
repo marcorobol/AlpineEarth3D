@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ESRI_WORLD_ID, esriWorld, IMAGERY, IMAGERY_SETS } from '../src/config/sources';
 import { activeAttributions, shortCredits } from '../src/map/credits';
 import { drawRank } from '../src/map/style';
+import { drawnAtZoom } from '../src/map/coverage';
 import { tileRule } from '../src/sw/policy';
 import { NOT_CACHED } from '../src/offline/download';
 
@@ -27,6 +28,12 @@ describe('Esri World Imagery (only with an API key)', () => {
   it('no key in the test build: the layer and its set entries do not exist', () => {
     expect(IMAGERY.some((x) => x.id === ESRI_WORLD_ID)).toBe(false);
     expect(IMAGERY_SETS.some((set) => set.layers.includes(ESRI_WORLD_ID))).toBe(false);
+  });
+
+  it('the info bar names Esri only where it is drawn (from map zoom 11)', () => {
+    expect(drawnAtZoom(s, 10)).toBe(false);
+    expect(drawnAtZoom(s, 11)).toBe(true);
+    expect(drawnAtZoom({ tileSize: 256 }, 0)).toBe(true);
   });
 
   it('never stored for offline use nor downloaded (cache only within the 24 h HTTP headers)', () => {

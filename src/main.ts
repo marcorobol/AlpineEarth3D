@@ -20,7 +20,7 @@ import { viewFootprint } from './offline/tiles';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
-import { topCoveringSource } from './map/coverage';
+import { drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
@@ -362,6 +362,7 @@ async function updateInfo(): Promise<void> {
 
   const stackTopFirst = currentSet()
     .layers.map(imageryById)
+    .filter((s) => drawnAtZoom(s, map.getZoom()))
     .sort((a, b) => drawRank(b) - drawRank(a));
   const image = await topCoveringSource(stackTopFirst, c.lng, c.lat);
 
