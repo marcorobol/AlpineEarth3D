@@ -777,6 +777,11 @@ output,
   font-size: 12.5px;
 }
 
+/* `display: grid` vincerebbe sull'attributo hidden: la data restava visibile con altri set scelti. */
+.s2-row[hidden] {
+  display: none;
+}
+
 .s2-row select {
   font: inherit;
   padding: 5px 8px;
