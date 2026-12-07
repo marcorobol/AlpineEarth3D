@@ -58,13 +58,6 @@ export class LayersSheet {
       ]),
       this.setList,
       this.s2Row,
-      h('h2', {}, ['Terreno']),
-      h('p', { class: 'opt-desc terrain-note' }, [
-        'Scelto da solo: il dato più fine disponibile (Alto Adige 0,5–2,5 m, Trentino LiDAR 0,5–0,8 m nelle zone rilevate, Lyngen Alps 0,5 m), altrove Mapterhorn. La fonte al centro è scritta in basso.',
-      ]),
-      h('p', { class: 'opt-desc terrain-note' }, [
-        'Edifici e alberi in rilievo (pulsante con l’albero, a destra): tetti e chiome dove c’è il modello di superficie: Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Quote e pendenze includono il bosco.',
-      ]),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
       (this.links = h('div', { class: 'sheet-links' })),
     ]);

@@ -174,7 +174,7 @@ const sheet = new LayersSheet(
 // Interruttori a portata di mano, nella colonna a destra.
 rail.addToggles([
   {
-    label: 'Edifici e alberi in rilievo',
+    label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
     on: state.terrain === 'dsm',
     onChange: (on) => {

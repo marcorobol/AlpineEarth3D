@@ -530,11 +530,6 @@ output,
   color: var(--notte-2);
 }
 
-.terrain-note {
-  margin: 4px 0 0;
-  padding: 0 10px;
-}
-
 .switch {
   display: flex;
   justify-content: space-between;
