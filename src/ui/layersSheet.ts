@@ -136,7 +136,8 @@ export class LayersSheet {
     if (!this.cb.covers || !this.center || this.refined === token) return;
     this.refined = token;
     const [lng, lat] = this.center;
-    const candidates = IMAGERY_SETS.filter((s) => ownSources(s).length && this.here(s));
+    // Solo l'archivio: i set satellitari valgono su aree larghe (Satellite del giorno ha il suo avviso fuori zona).
+    const candidates = IMAGERY_SETS.filter((s) => s.group === 'archivio' && this.here(s));
     const results = await Promise.all(
       candidates.map(async (s) => [s.id, (await Promise.all(ownSources(s).map((o) => this.cb.covers!(o, lng, lat).catch(() => true)))).some(Boolean)] as const),
     );
