@@ -1,9 +1,10 @@
 /**
  * Scarica i fogli LiDAR PAT DSM First (ESRI ASCII 500 × 500 m, CC BY 4.0) delle zone in
  * src/config/demArchives.ts. I fogli finiscono in una cache comune e, per zona, in una cartella di
- * collegamenti fisici da passare a `npm run tiles:tn`. Download autorizzato dall'utente il 2026-12-06.
+ * collegamenti fisici da passare a `npm run tiles:tn`. Download autorizzato dall'utente il 2026-12-06
+ * (DSM) e il 2026-12-07 (DTM, `--dtm`: terreno nudo delle stesse zone per "Alta definizione").
  *
- *   npm run tiles:fetch -- [id zona ...]
+ *   npm run tiles:fetch -- [--dtm] [id zona ...]
  */
 import { existsSync, linkSync, mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,13 +14,14 @@ import { TN_DSM_ZONES, zoneArchiveIds } from '../src/config/demArchives';
 
 /** Lato dei fogli LiDAR PAT (m) e nome del foglio DSM First con spigolo (E, N) in metri. */
 const SHEET_M = 500;
-const dsmSheetName = (e: number, n: number): string => `5h${e / 100}${n / 100}_DSMFirst.asc`;
+const DTM = process.argv.includes('--dtm');
+const sheetName = (e: number, n: number): string => `5h${e / 100}${n / 100}_${DTM ? 'DTM' : 'DSMFirst'}.asc`;
 
-const BASE = 'https://siatservices.provincia.tn.it/stemdata/2014_lidar_dsmfirst_asc/';
-const CACHE = 'data/raw/tn-lidar-2014-dsmfirst-05';
+const BASE = `https://siatservices.provincia.tn.it/stemdata/2014_lidar_${DTM ? 'dtm' : 'dsmfirst'}_asc/`;
+const CACHE = DTM ? 'data/raw/tn-lidar-2014-dtm-05' : 'data/raw/tn-lidar-2014-dsmfirst-05';
 const CONCURRENCY = 3;
 
-const wanted = process.argv.slice(2);
+const wanted = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const zones = wanted.length ? TN_DSM_ZONES.filter((z) => wanted.includes(z.id)) : TN_DSM_ZONES;
 mkdirSync(CACHE, { recursive: true });
 
@@ -34,7 +36,7 @@ function sheetColumns(bbox: [number, number, number, number]): string[][] {
   const cols: string[][] = [];
   for (let x = e0; x < e1; x += SHEET_M) {
     const col: string[] = [];
-    for (let y = n0; y < n1; y += SHEET_M) col.push(dsmSheetName(x, y));
+    for (let y = n0; y < n1; y += SHEET_M) col.push(sheetName(x, y));
     cols.push(col);
   }
   return cols;
@@ -81,11 +83,11 @@ for (const zone of zones) {
   );
   writeFileSync(missingFile, [...missing].sort().join('\n') + '\n');
   // Una cartella per archivio, con fasce est-ovest e una colonna di fogli in comune tra fasce vicine
-  // (niente fessure al confine). Il nome contiene "dsmfirst": build-tn-tiles riconosce il prodotto.
+  // (niente fessure al confine). Il nome contiene "dsmfirst" (o "dtm"): build-tn-tiles riconosce il prodotto.
   const ids = zoneArchiveIds(zone);
   const per = Math.ceil(cols.length / ids.length);
   ids.forEach((id, i) => {
-    const dir = `data/raw/${id.replace('tn-dsm-', 'tn-dsmfirst-')}`;
+    const dir = `data/raw/${id.replace('tn-dsm-', DTM ? 'tn-dtm-' : 'tn-dsmfirst-')}`;
     mkdirSync(dir, { recursive: true });
     const present = new Set(readdirSync(dir));
     const part = cols.slice(i * per, Math.min(cols.length, (i + 1) * per + 1)).flat();

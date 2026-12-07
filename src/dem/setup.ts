@@ -1,5 +1,5 @@
 import { FetchSource, PMTiles } from 'pmtiles';
-import { TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
+import { dtmArchiveIds, TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
 import { HD_DEM, MAPTERHORN, WORKER_URL } from '../config/sources';
 import { groundPixelM } from '../lib/mercator';
 import { Semaphore } from '../lib/async';
@@ -104,6 +104,13 @@ function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e:
   ];
 }
 
+/** DTM Trentino 0,5 m: cartella locale (sviluppo, area di prova) e archivi delle zone sul Worker. */
+function tnDtmLayers(localMetaDtm: LocalDemMeta | null, onError: (id: string, e: unknown) => void): DemLayer[] {
+  const local = localMetaDtm ? [localLayer(HD_DEM.tn05, localMetaDtm, onError)] : [];
+  if (!WORKER_URL) return local;
+  return [...local, ...TN_DSM_ZONES.flatMap((zone) => dtmArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tn05.label, onError)))];
+}
+
 /**
  * DEM HD con la stessa priorità per tutti i renderer:
  * Trentino 0,5 m locale (se generato) → Alto Adige 0,5 m → 2,5 m (WCS) → Mapterhorn.
@@ -113,9 +120,10 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
   const err = (label: string) => (id: string, e: unknown) => onError(label, id, e);
   const [tnMeta, tnDsmMeta] = await Promise.all([localMeta(HD_DEM.tn05), localMeta(HD_DEM.tnDsm05)]);
   const tnDsm = tnDsmLayers(tnDsmMeta, err(HD_DEM.tnDsm05.label));
+  const tnDtm = tnDtmLayers(tnMeta, err(HD_DEM.tn05.label));
   const wcsLimit = new Semaphore(6);
   const dtmLayers: DemLayer[] = [
-    ...(tnMeta ? [localLayer(HD_DEM.tn05, tnMeta, err(HD_DEM.tn05.label))] : []),
+    ...tnDtm,
     wcsLayer({ ...HD_DEM.bz05, semaphore: wcsLimit, onError: err(HD_DEM.bz05.label) }),
     wcsLayer({ ...HD_DEM.bz25, semaphore: wcsLimit, onError: err(HD_DEM.bz25.label) }),
     xyzTerrariumLayer({
@@ -137,7 +145,7 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     wcsLayer({ ...HD_DEM.bzDsm25, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm25.label) }),
     ...dtmLayers,
   ]);
-  const extraAttribution = tnMeta ? [HD_DEM.tn05.attribution] : [];
+  const extraAttribution = tnDtm.length ? [HD_DEM.tn05.attribution] : [];
   return {
     hd,
     dsm,
