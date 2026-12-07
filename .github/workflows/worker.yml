@@ -7,6 +7,8 @@ on:
     paths:
       - 'worker/**'
       - 'tests/*Worker.test.ts'
+      - 'src/config/demArchives.ts'
+      - 'src/config/tnDsmRegion.ts'
       - '.github/workflows/worker.yml'
   workflow_dispatch:
 
