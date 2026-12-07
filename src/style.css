@@ -873,3 +873,29 @@ output,
   width: 100%;
   height: 6px;
 }
+
+.offline-zone {
+  margin-top: 10px;
+}
+
+.offline-zone[hidden],
+.offline-progress[hidden] {
+  display: none;
+}
+
+.offline-zone h3 {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.offline-zone select {
+  font: inherit;
+  font-size: 12.5px;
+  width: 100%;
+  margin: 2px 0 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--ghiaione);
+  border-radius: var(--r-s);
+  background: rgba(255, 255, 255, 0.7);
+}

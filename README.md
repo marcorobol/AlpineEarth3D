@@ -128,7 +128,8 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - Il sito è un'app installabile (manifest e icone in `public/`). Il service worker (`src/sw/sw.ts`, compilato in `sw.js` da `scripts/vite/serviceWorker.ts`) esiste solo nella build: si prova con `npm run build` e `npm run preview`, non con `npm run dev`.
 - All'installazione salva il codice del sito (elenco `precache.json` generato dalla build, prototipo Cesium escluso). Le pagine si chiedono prima alla rete (4 s), poi alla copia.
 - Ogni tessera di immagini, terreno e nomi già vista resta nel browser per 30 giorni (Sentinel-2 delle date recenti 1 ora), fino a circa 30.000 voci; senza rete si usa anche la copia scaduta. Regole in `src/sw/policy.ts`.
-- Pannello Livelli → "Uso offline": spazio occupato, "Non cancellare i dati salvati" (`navigator.storage.persist`) e "Svuota le tessere salvate". Senza rete si vedono solo le zone già visitate.
+- Pannello Livelli → "Uso offline": spazio occupato, "Non cancellare i dati salvati" (`navigator.storage.persist`) e "Svuota le tessere salvate". Senza rete si vedono solo le zone già visitate o scaricate.
+- "Scarica questa zona" (stesso pannello): l'area dello schermo vista dall'alto, allargata del 50%, dal livello 8 fino al dettaglio scelto (zoom 10–18). "Calcola" mostra tessere per fonte e peso stimato (media delle tessere già salvate per server, altrimenti valori indicativi); "Scarica" le chiede con 6 richieste contemporanee e al massimo una ogni 75 ms per server (sotto il limite di 1200/min di swisstopo), con barra di avanzamento e "Annulla". Fonti: quelle degli strati visibili (fotografie del set scelto, terreno attivo, nomi, curve) tranne il Satellite del giorno. Massimo 20.000 tessere per volta. Codice in `src/offline/tiles.ts` (calcoli, testati) e `src/offline/download.ts`.
 
 ## Struttura
 

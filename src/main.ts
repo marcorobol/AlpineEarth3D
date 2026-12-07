@@ -14,13 +14,15 @@ import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryL
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerServiceWorker } from './offline/offline';
-import { OfflinePanel } from './ui/offlinePanel';
+import { OfflinePanel, type ZoneDownloader } from './ui/offlinePanel';
+import { planDownload, runDownload, type DownloadEnv } from './offline/download';
+import { viewFootprint } from './offline/tiles';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
 import { topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
-import { DSM_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
+import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
@@ -169,8 +171,31 @@ const sheet = new LayersSheet(
     onOpen: () => void offline.refresh(),
   },
 );
-const offline = new OfflinePanel();
+// "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
+const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined) };
+const zoneDownloader: ZoneDownloader = {
+  zoomChoices() {
+    const z = map.getZoom();
+    const lat = map.getCenter().lat;
+    const from = Math.max(10, Math.floor(z));
+    const def = Math.min(17, Math.max(13, Math.floor(z) + 2));
+    return Array.from({ length: 18 - from + 1 }, (_, i) => from + i).map((n) => ({
+      z: n,
+      label: `Zoom ${n} · circa ${fmt.res(groundPixelM(n, 512, lat))} per pixel`,
+      selected: n === Math.max(def, from),
+    }));
+  },
+  plan(mapZoom) {
+    const c = map.getCenter();
+    const canvas = map.getCanvas();
+    const box = viewFootprint([c.lng, c.lat], map.getZoom(), canvas.clientWidth, canvas.clientHeight);
+    return planDownload(map, box, mapZoom, downloadEnv);
+  },
+  run: (plan, signal, onProgress) => runDownload(plan, downloadEnv, signal, onProgress),
+};
+const offline = new OfflinePanel(zoneDownloader);
 sheet.addSection(offline.root);
+map.on('moveend', () => offline.viewChanged());
 void registerServiceWorker();
 const info = new InfoBar();
 
