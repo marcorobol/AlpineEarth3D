@@ -4,13 +4,19 @@ const s = (path: string): string =>
 export const ICON = {
   plus: s('<path d="M12 5v14M5 12h14"/>'),
   minus: s('<path d="M5 12h14"/>'),
-  rotL: s('<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/>'),
-  rotR: s('<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v4h-4"/>'),
   layers: s('<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>'),
   close: s('<path d="M6 6l12 12M18 6 6 18"/>'),
   chevron: s('<path d="m6 9 6 6 6-6"/>'),
   search: s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
+  /** Edifici e alberi in rilievo. */
+  tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
+  /** Nomi di cime e paesi. */
+  label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
+  /** Curve di livello. */
+  contours: s('<path d="M3 17c2.5-6 6-9 10-9 3.5 0 6.5 3 8 7"/><path d="M7.5 17c1.5-3.5 3.5-5 5.5-5s3.5 1.5 4.5 4"/><path d="M11.5 17c.5-1 1-1.5 1.8-1.5.6 0 1.2.5 1.6 1.5"/>'),
+  /** Ombreggiatura del rilievo. */
+  hillshade: s('<path d="M2.5 19.5 9 8l4 6.5 2.5-3.5 6 8.5z"/><path d="M9 8l1.5 11.5M15.5 11 16 19.5" stroke-width="1.2"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
   /** Ago della bussola: punta nord colorata dal CSS. */
   compass:

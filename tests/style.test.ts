@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, SEASONS, imageryById } from '../src/config/sources';
+import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, imageryById } from '../src/config/sources';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
 import { LABEL_LAYER_IDS } from '../src/map/labels';
@@ -125,7 +125,6 @@ describe('source catalogue', () => {
   });
 
   it('seasons are claimed only when documented: no winter or spring source yet', () => {
-    expect(SEASONS.map((s) => s.id)).toContain('inverno');
     expect(IMAGERY.some((s) => s.season === 'inverno' || s.season === 'primavera')).toBe(false);
     expect(imageryById('bz-2015').season).toBe('estate-autunno');
   });

@@ -20,13 +20,14 @@ import { viewFootprint } from './offline/tiles';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
-import { drawnAtZoom, topCoveringSource } from './map/coverage';
+import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
+import { ICON } from './ui/icons';
 import { LayersSheet } from './ui/layersSheet';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
@@ -135,7 +136,6 @@ title.set(placeLocality(START_PLACE));
 const rail = new ControlRail(
   {
     zoomBy: (d) => map.easeTo({ zoom: map.getZoom() + d, duration: 300 }),
-    rotateBy: (deg) => map.easeTo({ bearing: map.getBearing() + deg, duration: 400 }),
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     setPitch: (deg) => map.jumpTo({ pitch: deg }),
     locate: () => myLocation.toggle(),
@@ -151,7 +151,7 @@ const myLocation = new MyLocation(
 
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
-  { imagerySet: state.imagerySet, terrain: state.terrain, hillshade: state.hillshade, labels: state.labels, contours: state.contours, stats: state.stats },
+  { imagerySet: state.imagerySet, stats: state.stats },
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
@@ -159,29 +159,6 @@ const sheet = new LayersSheet(
       applyImageryVisibility();
       if (id === S2_RECENT_ID) void refreshS2Dates(true);
       scheduleInfo();
-    },
-    onTerrain: (mode) => {
-      state.terrain = mode;
-      save();
-      // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
-      // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }), { diff: false });
-      map.once('style.load', applyImageryVisibility);
-    },
-    onHillshade: (on) => {
-      state.hillshade = on;
-      save();
-      map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', on ? 'visible' : 'none');
-    },
-    onLabels: (on) => {
-      state.labels = on;
-      save();
-      for (const id of LABEL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-    },
-    onContours: (on) => {
-      state.contours = on;
-      save();
-      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
     onStats: (on) => {
       state.stats = on;
@@ -191,8 +168,57 @@ const sheet = new LayersSheet(
     },
     onS2Date: (d) => applyS2Date(d),
     onOpen: () => void offline.refresh(),
+    covers,
   },
 );
+// Interruttori a portata di mano, nella colonna a destra.
+rail.addToggles([
+  {
+    label: 'Edifici e alberi in rilievo',
+    icon: ICON.tree,
+    on: state.terrain === 'dsm',
+    onChange: (on) => {
+      const mode: TerrainMode = on ? 'dsm' : 'hd';
+      state.terrain = mode;
+      save();
+      // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
+      // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
+      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }), { diff: false });
+      map.once('style.load', applyImageryVisibility);
+    },
+  },
+  {
+    label: 'Nomi di cime, paesi e strade',
+    icon: ICON.label,
+    on: state.labels,
+    onChange: (on) => {
+      state.labels = on;
+      save();
+      for (const id of LABEL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    },
+  },
+  {
+    label: 'Curve di livello',
+    icon: ICON.contours,
+    on: state.contours,
+    onChange: (on) => {
+      state.contours = on;
+      save();
+      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    },
+  },
+  {
+    label: 'Ombreggiatura del rilievo',
+    icon: ICON.hillshade,
+    on: state.hillshade,
+    onChange: (on) => {
+      state.hillshade = on;
+      save();
+      map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', on ? 'visible' : 'none');
+    },
+  },
+]);
+
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined) };
 const zoneDownloader: ZoneDownloader = {
@@ -218,6 +244,15 @@ const zoneDownloader: ZoneDownloader = {
 const offline = new OfflinePanel(zoneDownloader);
 sheet.addSection(offline.root);
 map.on('moveend', () => offline.viewChanged());
+// Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
+// camera inclinata i bordi della mappa arrivano all'orizzonte).
+const updateSheetView = (): void => {
+  const c = map.getCenter();
+  const canvas = map.getCanvas();
+  sheet.setView(viewFootprint([c.lng, c.lat], map.getZoom(), canvas.clientWidth, canvas.clientHeight, 1), [c.lng, c.lat]);
+};
+map.on('moveend', updateSheetView);
+updateSheetView();
 void registerServiceWorker();
 const info = new InfoBar();
 

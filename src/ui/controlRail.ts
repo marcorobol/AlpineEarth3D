@@ -3,13 +3,13 @@ import { ICON } from './icons';
 
 export interface RailCallbacks {
   zoomBy(delta: number): void;
-  rotateBy(deg: number): void;
   resetNorth(): void;
   setPitch(deg: number): void;
   locate(): void;
 }
 
-/** Colonna di controlli a destra: zoom, rotazione/bussola, inclinazione. Il rilievo è sempre in scala reale. */
+/** Colonna di controlli a destra: zoom, posizione, bussola, inclinazione. Si ruota con i gesti o con Q/E;
+ * sotto la bussola gli interruttori dei livelli usati più spesso. Il rilievo è sempre in scala reale. */
 export class ControlRail {
   readonly root: HTMLElement;
   private readonly needle: HTMLElement;
@@ -35,17 +35,29 @@ export class ControlRail {
     this.root = h('nav', { class: 'rail', 'aria-label': 'Navigazione' }, [
       h('div', { class: 'rail-group' }, [btn('Avvicina', ICON.plus, () => cb.zoomBy(1)), btn('Allontana', ICON.minus, () => cb.zoomBy(-1))]),
       h('div', { class: 'rail-group' }, [this.locateBtn]),
-      h('div', { class: 'rail-group' }, [
-        btn('Ruota a sinistra', ICON.rotL, () => cb.rotateBy(-30)),
-        this.needle,
-        btn('Ruota a destra', ICON.rotR, () => cb.rotateBy(30)),
-      ]),
+      h('div', { class: 'rail-group' }, [this.needle]),
       h('div', { class: 'rail-group slider-group', title: 'Inclinazione della vista' }, [
         h('span', { class: 'rail-label' }, ['Incl.']),
         this.pitch,
         this.pitchOut,
       ]),
     ]);
+  }
+
+  /**
+   * Interruttori a portata di mano (rilievo di edifici e alberi, nomi, curve di livello, ombreggiatura).
+   */
+  addToggles(items: { label: string; icon: string; on: boolean; onChange(on: boolean): void }[]): void {
+    const group = h('div', { class: 'rail-group' }, items.map((it) => {
+      const b = h('button', { type: 'button', class: 'rail-btn toggle-btn', title: it.label, 'aria-label': it.label, 'aria-pressed': String(it.on) }, [svg(it.icon)]);
+      b.addEventListener('click', () => {
+        const on = b.getAttribute('aria-pressed') !== 'true';
+        b.setAttribute('aria-pressed', String(on));
+        it.onChange(on);
+      });
+      return b;
+    }));
+    this.root.insertBefore(group, this.root.querySelector('.slider-group'));
   }
 
   /** Stato del pulsante posizione: spento, in attesa del dispositivo, attivo. */

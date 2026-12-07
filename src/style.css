@@ -462,33 +462,6 @@ output,
   margin: 0;
 }
 
-.chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 10px 0 10px;
-}
-
-.chip {
-  border: 1px solid var(--ghiaione);
-  background: rgba(255, 255, 255, 0.55);
-  border-radius: 999px;
-  padding: 4px 11px;
-  font-size: 12.5px;
-}
-
-.chip[aria-checked='true'] {
-  background: var(--notte);
-  border-color: var(--notte);
-  color: #fff;
-}
-
-.chip:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  border-style: dashed;
-}
-
 .set-list {
   display: flex;
   flex-direction: column;
@@ -497,6 +470,16 @@ output,
   overscroll-behavior: contain;
   margin-right: -6px;
   padding-right: 6px;
+}
+
+.set-group {
+  margin: 10px 0 2px;
+  padding: 0 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--notte-2);
 }
 
 .set {
@@ -732,6 +715,15 @@ output,
     height: 44px;
   }
 
+  /* La riga del pulsante Livelli è larga quanto lo schermo: i tocchi a destra vanno ai comandi della colonna. */
+  .layers {
+    pointer-events: none;
+  }
+
+  .layers > * {
+    pointer-events: auto;
+  }
+
   /* La barra occupa tutta la larghezza: la scala le finirebbe sopra. */
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale {
     display: none;
@@ -791,6 +783,16 @@ output,
   border: 1px solid var(--ghiaione);
   border-radius: var(--r-s);
   background: rgba(255, 255, 255, 0.7);
+}
+
+/* Interruttori della colonna: acceso = colore enrosadira su fondo tenue. */
+.toggle-btn {
+  color: var(--notte-2);
+}
+
+.toggle-btn[aria-pressed='true'] {
+  color: var(--enrosadira);
+  background: rgba(224, 108, 125, 0.12);
 }
 
 /* ------------------------------------------------ la mia posizione */

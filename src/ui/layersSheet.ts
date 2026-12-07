@@ -1,32 +1,25 @@
-import { IMAGERY_SETS, S2_RECENT_ID, SEASONS, imageryById, type ImagerySet, type Season } from '../config/sources';
+import { IMAGERY_SETS, S2_RECENT_ID, imageryById, ownSources, setAvailableIn, type Bounds, type ImagerySet, type ImagerySource, type SetGroup } from '../config/sources';
 import { fmtDate, type S2Date } from '../lib/s2';
-import type { TerrainMode } from '../map/style';
 import { fmt, h, svg } from './dom';
 import { ICON } from './icons';
 
 export interface SheetState {
   imagerySet: string;
-  terrain: TerrainMode;
-  hillshade: boolean;
-  labels: boolean;
-  contours: boolean;
   stats: boolean;
 }
 
 export interface SheetCallbacks {
   onImagerySet(id: string): void;
-  onTerrain(mode: TerrainMode): void;
-  onHillshade(on: boolean): void;
-  onLabels(on: boolean): void;
-  onContours(on: boolean): void;
   onStats(on: boolean): void;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
   /** Il pannello si è aperto (per aggiornare dati come lo spazio usato). */
   onOpen?(): void;
+  /** La fonte ha immagini nel punto? (pixel delle tessere: controllo fine dopo il filtro sui riquadri) */
+  covers?(s: ImagerySource, lng: number, lat: number): Promise<boolean>;
 }
 
-const seasonOf = (s: ImagerySet): Season => imageryById(s.primary).season;
+const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Satellite' };
 
 /** Pannello "Livelli": fotografie per stagione/anno, terreno, ombreggiatura, misure. */
 export class LayersSheet {
@@ -34,8 +27,6 @@ export class LayersSheet {
   private readonly panel: HTMLElement;
   private readonly toggle: HTMLButtonElement;
   private readonly setList: HTMLElement;
-  private readonly chips: HTMLElement;
-  private season: Season | 'tutte' = 'tutte';
   private readonly s2Row: HTMLElement;
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
@@ -51,7 +42,6 @@ export class LayersSheet {
     ]);
     this.toggle.addEventListener('click', () => this.setOpen(this.panel.hidden !== false));
 
-    this.chips = h('div', { class: 'chips', role: 'radiogroup', 'aria-label': 'Stagione' });
     this.setList = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Fotografie' });
     this.s2Row = h('div', { class: 's2-row', hidden: true });
 
@@ -66,20 +56,15 @@ export class LayersSheet {
         h('h2', {}, ['Fotografie']),
         h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: () => this.setOpen(false) }, [svg(ICON.close)]),
       ]),
-      this.chips,
       this.setList,
       this.s2Row,
       h('h2', {}, ['Terreno']),
       h('p', { class: 'opt-desc terrain-note' }, [
         'Scelto da solo: il dato più fine disponibile (Alto Adige 0,5–2,5 m, Trentino LiDAR 0,5–0,8 m nelle zone rilevate, Lyngen Alps 0,5 m), altrove Mapterhorn. La fonte al centro è scritta in basso.',
       ]),
-      switchRow('Edifici e alberi in rilievo', state.terrain === 'dsm', (v) => this.cb.onTerrain(v ? 'dsm' : 'hd')),
       h('p', { class: 'opt-desc terrain-note' }, [
-        'Tetti e chiome dove c’è il modello di superficie: Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Quote e pendenze includono il bosco.',
+        'Edifici e alberi in rilievo (pulsante con l’albero, a destra): tetti e chiome dove c’è il modello di superficie: Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Quote e pendenze includono il bosco.',
       ]),
-      switchRow('Nomi di cime, paesi e strade', state.labels, (v) => this.cb.onLabels(v)),
-      switchRow('Curve di livello', state.contours, (v) => this.cb.onContours(v)),
-      switchRow('Ombreggiatura del rilievo', state.hillshade, (v) => this.cb.onHillshade(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
       (this.links = h('div', { class: 'sheet-links' })),
     ]);
@@ -98,7 +83,6 @@ export class LayersSheet {
     );
 
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
-    this.renderChips();
     this.renderSets();
   }
 
@@ -109,6 +93,7 @@ export class LayersSheet {
 
   setOpen(open: boolean): void {
     if (open && this.panel.hidden) this.cb.onOpen?.();
+    if (open) void Promise.resolve().then(() => this.refine());
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));
   }
@@ -122,43 +107,69 @@ export class LayersSheet {
   setS2Dates(dates: S2Date[] | 'loading' | 'error' | 'outside', selected?: string): void {
     this.s2Dates = dates;
     this.s2Selected = selected;
-    this.renderChips();
     this.renderSets();
   }
 
-  private renderChips(): void {
-    const available = new Set(IMAGERY_SETS.map(seasonOf));
-    const chip = (id: Season | 'tutte', label: string, hint: string, disabled: boolean): HTMLButtonElement =>
-      h(
-        'button',
-        {
-          type: 'button',
-          class: 'chip',
-          role: 'radio',
-          'aria-checked': String(this.season === id),
-          disabled,
-          title: hint,
-          onclick: () => {
-            this.season = id;
-            this.renderChips();
-            this.renderSets();
-          },
-        },
-        [label],
-      );
-    this.chips.replaceChildren(
-      chip('tutte', 'Tutte', 'Tutte le fotografie disponibili', false),
-      ...SEASONS.map((s) => chip(s.id, s.label, s.hint, !available.has(s.id))),
+  /**
+   * Vista della mappa: l'elenco mostra solo i set con immagini proprie qui (più quello scelto).
+   * Si ridisegna solo se l'elenco cambia.
+   */
+  setView(view: Bounds, center: [number, number]): void {
+    this.view = view;
+    this.center = center;
+    this.absent = new Set();
+    this.refineToken++;
+    this.renderSets();
+    if (this.panel.hidden === false) void this.refine();
+  }
+
+  private view: Bounds | null = null;
+  private center: [number, number] | null = null;
+  /** Set esclusi dal controllo fine per la vista corrente. */
+  private absent = new Set<string>();
+  private refineToken = 0;
+  private refined = -1;
+
+  /** Controllo fine (solo a pannello aperto: scarica una tessera per fonte candidata). */
+  private async refine(): Promise<void> {
+    const token = this.refineToken;
+    if (!this.cb.covers || !this.center || this.refined === token) return;
+    this.refined = token;
+    const [lng, lat] = this.center;
+    const candidates = IMAGERY_SETS.filter((s) => ownSources(s).length && this.here(s));
+    const results = await Promise.all(
+      candidates.map(async (s) => [s.id, (await Promise.all(ownSources(s).map((o) => this.cb.covers!(o, lng, lat).catch(() => true)))).some(Boolean)] as const),
     );
+    if (token !== this.refineToken) return;
+    this.absent = new Set(results.filter(([, ok]) => !ok).map(([id]) => id));
+    this.renderSets();
+  }
+
+  private here(s: ImagerySet): boolean {
+    return !this.view || (setAvailableIn(s, this.view) && !this.absent.has(s.id));
+  }
+
+  /** Set da elencare: disponibili qui, più quello attivo anche se qui non ha immagini. */
+  private listed(): ImagerySet[] {
+    return IMAGERY_SETS.filter((s) => s.id === this.state.imagerySet || this.here(s));
   }
 
   private renderSets(): void {
-    const sets = IMAGERY_SETS.filter((s) => this.season === 'tutte' || seasonOf(s) === this.season);
+    const sets = this.listed();
+    const here = (s: ImagerySet) => this.here(s);
     this.setList.replaceChildren(
-      ...sets.map((set) => {
+      ...sets.flatMap((set, i) => {
         const src = imageryById(set.primary);
         const selected = set.id === this.state.imagerySet;
-        return h(
+        const title = GROUP_TITLE[set.group];
+        const head = title && sets[i - 1]?.group !== set.group ? [h('h3', { class: 'set-group' }, [title])] : [];
+        const meta = set.summary
+          ? [h('span', { class: 'set-date' }, [set.summary])]
+          : [
+              h('span', { class: 'set-res' }, [fmt.res(src.resolutionM)]),
+              h('span', { class: 'set-date' }, [here(set) ? (src.date ?? 'Data non indicata') : 'Nessuna immagine in questa zona']),
+            ];
+        return [...head, h(
           'button',
           {
             type: 'button',
@@ -170,15 +181,10 @@ export class LayersSheet {
               this.setImagerySet(set.id);
             },
           },
-          [
-            h('span', { class: 'set-name' }, [set.label]),
-            h('span', { class: 'set-res' }, [fmt.res(src.resolutionM)]),
-            h('span', { class: 'set-date' }, [src.date ?? 'Data non indicata']),
-          ],
-        );
+          [h('span', { class: 'set-name' }, [set.label]), ...meta],
+        )];
       }),
     );
-    if (!sets.length) this.setList.append(h('p', { class: 'empty' }, ['Nessuna fotografia reale per questa stagione.']));
     this.renderS2Row();
   }
 

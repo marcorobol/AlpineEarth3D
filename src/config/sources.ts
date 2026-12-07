@@ -12,14 +12,6 @@ export type VerificationStatus = 'verified' | 'partial' | 'unverified';
 /** Stagione dell'acquisizione, solo se documentata dal fornitore. */
 export type Season = 'estate-autunno' | 'inverno' | 'primavera' | 'annuale' | 'non-nota';
 
-export const SEASONS: { id: Season; label: string; hint: string }[] = [
-  { id: 'estate-autunno', label: 'Estate e autunno', hint: 'Voli documentati tra luglio e ottobre' },
-  { id: 'inverno', label: 'Inverno', hint: 'Dicembre–febbraio: solo Sentinel-2 del giorno, se la data scelta è invernale' },
-  { id: 'primavera', label: 'Primavera', hint: 'Marzo–maggio: solo Sentinel-2 del giorno, se la data scelta è primaverile' },
-  { id: 'annuale', label: 'Mosaico annuale', hint: 'Composito senza nubi, non una data precisa' },
-  { id: 'non-nota', label: 'Data non indicata', hint: 'Il fornitore non indica i mesi di volo' },
-];
-
 interface SourceBase {
   id: string;
   label: string;
@@ -532,34 +524,67 @@ export const imageryById = (id: string): ImagerySource => {
  * Combinazioni selezionabili. `layers` dal basso verso l'alto: il primo è lo sfondo,
  * l'ultimo la fonte principale. Le fonti provinciali sono trasparenti fuori copertura.
  */
+export type SetGroup = 'migliore' | 'archivio' | 'satellite';
+
 export interface ImagerySet {
   id: string;
   label: string;
-  /** Fonte principale (determina stagione e data mostrate nel selettore). */
+  /** Fonte principale (determina stagione e data mostrate nel selettore, e l'area in cui il set esiste). */
   primary: string;
   layers: string[];
+  group: SetGroup;
+  /** Testo al posto di risoluzione e data della fonte principale (set che cambiano fonte per zona). */
+  summary?: string;
+  /** Fonti che contano come "immagini del set" (default: la principale); le altre fanno da sfondo. */
+  own?: string[];
 }
 
 /** Esri tra Sentinel-2 e le ortofoto, se c'è la chiave. */
 const ESRI: string[] = ESRI_API_KEY ? [ESRI_WORLD_ID] : [];
 const withBase = (primary: string): string[] => ['s2cloudless-2024', ...ESRI, 'tn-2015', primary];
+const bzSet = (id: string, label: string): ImagerySet => ({ id, label, primary: id, layers: withBase(id), group: 'archivio' });
 
+/** Ordine del selettore: la migliore per zona, poi l'archivio dal più recente, poi il satellite. */
 export const IMAGERY_SETS: ImagerySet[] = [
   // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
-  { id: 'recenti', label: 'Più recenti', primary: 'bz-2023', layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'] },
-  { id: 'agea', label: 'AGEA 2023–2024 (nazionale)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'] },
-  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', ...ESRI, 'tn-2015'] },
-  { id: 'bz-2020', label: '2020', primary: 'bz-2020', layers: withBase('bz-2020') },
-  { id: 'bz-2015', label: '2015', primary: 'bz-2015', layers: withBase('bz-2015') },
-  { id: 'bz-2014-agea', label: '2014 AGEA', primary: 'bz-2014-agea', layers: withBase('bz-2014-agea') },
-  { id: 'bz-2011-agea', label: '2011 AGEA', primary: 'bz-2011-agea', layers: withBase('bz-2011-agea') },
-  { id: 'bz-2008-agea', label: '2008 AGEA', primary: 'bz-2008-agea', layers: withBase('bz-2008-agea') },
-  { id: 'bz-2006', label: '2006', primary: 'bz-2006', layers: withBase('bz-2006') },
-  { id: 'bz-1999', label: '1999', primary: 'bz-1999', layers: withBase('bz-1999') },
-  { id: 'bz-1982', label: '1982–85', primary: 'bz-1982', layers: withBase('bz-1982') },
-  { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'] },
-  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite del giorno', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID] }] : []),
+  {
+    id: 'recenti',
+    label: 'Più recenti',
+    primary: 'bz-2023',
+    layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'],
+    group: 'migliore',
+    summary: 'La foto più recente e dettagliata di ogni zona',
+  },
+  { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
+  bzSet('bz-2020', 'Alto Adige 2020'),
+  bzSet('bz-2015', 'Alto Adige 2015'),
+  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', ...ESRI, 'tn-2015'], group: 'archivio' },
+  bzSet('bz-2014-agea', 'Alto Adige 2014 (AGEA)'),
+  bzSet('bz-2011-agea', 'Alto Adige 2011 (AGEA)'),
+  bzSet('bz-2008-agea', 'Alto Adige 2008 (AGEA)'),
+  bzSet('bz-2006', 'Alto Adige 2006'),
+  bzSet('bz-1999', 'Alto Adige 1999'),
+  bzSet('bz-1982', 'Alto Adige 1982–85'),
+  { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite' },
+  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite del giorno', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'satellite' as const }] : []),
 ];
+
+/** Fonti proprie del set ("Più recenti": nessuna in particolare, vale ovunque). */
+export function ownSources(set: ImagerySet): ImagerySource[] {
+  return set.group === 'migliore' ? [] : (set.own ?? [set.primary]).map(imageryById);
+}
+
+const touches = (a: Bounds, b: Bounds) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
+/**
+ * Filtro veloce: il riquadro di almeno una fonte propria tocca la vista (ovest, sud, est, nord).
+ * I riquadri sono larghi (quello del Trentino comprende la Val Gardena): il controllo fine è sulle
+ * tessere (src/map/coverage.ts).
+ */
+export function setAvailableIn(set: ImagerySet, view: Bounds): boolean {
+  const own = ownSources(set);
+  return !own.length || own.some((s) => !s.bounds || touches(s.bounds, view));
+}
 
 // ---------------------------------------------------------------- luoghi
 
