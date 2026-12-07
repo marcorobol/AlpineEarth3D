@@ -55,11 +55,6 @@ export class LayersSheet {
     this.setList = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Fotografie' });
     this.s2Row = h('div', { class: 's2-row', hidden: true });
 
-    const terrainOpt = (mode: TerrainMode, title: string, desc: string): HTMLElement =>
-      h('label', { class: 'opt' }, [
-        h('input', { type: 'radio', name: 'terrain', value: mode, checked: state.terrain === mode, onchange: () => this.cb.onTerrain(mode) }),
-        h('span', { class: 'opt-body' }, [h('span', { class: 'opt-title' }, [title]), h('span', { class: 'opt-desc' }, [desc])]),
-      ]);
     const switchRow = (label: string, checked: boolean, on: (v: boolean) => void): HTMLElement => {
       const input = h('input', { type: 'checkbox', role: 'switch', checked });
       input.addEventListener('change', () => on(input.checked));
@@ -75,10 +70,12 @@ export class LayersSheet {
       this.setList,
       this.s2Row,
       h('h2', {}, ['Terreno']),
-      h('div', { class: 'opts' }, [
-        terrainOpt('hd', 'Alta definizione', 'Terreno nudo. In Alto Adige il DTM provinciale: 0,5 m nei fondovalle, 2,5 m altrove. In Trentino il LiDAR 0,5 m a Sella-Pordoi-Canazei e Marmolada (0,8 m a Catinaccio e Pale di San Martino), altrove Mapterhorn 5 m. Sulle Lyngen Alps (Norvegia) il DTM Kartverket 0,5 m. Altrove è Mapterhorn: la fonte al centro è scritta in basso.'),
-        terrainOpt('dsm', 'Con edifici e alberi', 'Tetti e chiome in rilievo: DSM Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e LiDAR Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Altrove come Alta definizione. Quote e pendenze includono il bosco.'),
-        terrainOpt('mapterhorn', 'Mapterhorn', 'Mosaico di dati nazionali e regionali: Trentino 5 m, Alto Adige 2,5 m, Svizzera 0,5 m, Austria 1 m, Veneto e Friuli 10 m. Tessere fino a z15 (circa 1,6 m).'),
+      h('p', { class: 'opt-desc terrain-note' }, [
+        'Scelto da solo: il dato più fine disponibile (Alto Adige 0,5–2,5 m, Trentino LiDAR 0,5–0,8 m nelle zone rilevate, Lyngen Alps 0,5 m), altrove Mapterhorn. La fonte al centro è scritta in basso.',
+      ]),
+      switchRow('Edifici e alberi in rilievo', state.terrain === 'dsm', (v) => this.cb.onTerrain(v ? 'dsm' : 'hd')),
+      h('p', { class: 'opt-desc terrain-note' }, [
+        'Tetti e chiome dove c’è il modello di superficie: Alto Adige (0,5 m dove c’è, altrimenti 2,5 m) e Trentino 0,5–0,8 m a Sella-Pordoi-Canazei, Marmolada, Catinaccio e Pale di San Martino. Quote e pendenze includono il bosco.',
       ]),
       switchRow('Nomi di cime, paesi e strade', state.labels, (v) => this.cb.onLabels(v)),
       switchRow('Curve di livello', state.contours, (v) => this.cb.onContours(v)),

@@ -59,6 +59,8 @@ const state: AppState = (() => {
     delete (saved as Record<string, unknown>).exaggeration; // controllo rimosso: rilievo sempre in scala reale
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
+    // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
+    if (s.terrain !== 'dsm') s.terrain = 'hd';
     return s;
   } catch {
     return { ...defaults };
