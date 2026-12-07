@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { effectiveStepM, finestSource } from '../src/map/mapterhornCoverage';
 import { pickLocality, type NamedPoint } from '../src/map/locality';
 import { toResult } from '../src/search/photon';
 
@@ -42,5 +43,25 @@ describe('Photon result', () => {
 
   it('skips unnamed features', () => {
     expect(toResult({ geometry: { coordinates: [0, 0] }, properties: {} })).toBeNull();
+  });
+});
+
+describe('passo Mapterhorn', () => {
+  const cat = new Map([
+    ['ittrentino', { source: 'ittrentino', name: 'LiDAR PAT', resolution: 5 }],
+    ['tinitaly', { source: 'tinitaly', name: 'TINITALY', resolution: 10 }],
+    ['glo30', { source: 'glo30', name: 'COPERNICUS GLO-30', resolution: 30 }],
+  ]);
+  it('picks the finest source covering the point, ignoring unknown ids', () => {
+    expect(finestSource(['glo30', 'tinitaly', 'ittrentino', 'sconosciuta'], cat)?.source).toBe('ittrentino');
+    expect(finestSource(['glo30'], cat)?.resolution).toBe(30);
+    expect(finestSource([], cat)).toBeNull();
+  });
+  it('uses the tile pixel when the available tile is coarser than the source', () => {
+    // z15, 512 px a 46,5° ≈ 1,64 m: vale il dato da 5 m.
+    expect(effectiveStepM(5, 15, 512, 46.5)).toBe(5);
+    // z10 ≈ 52,6 m: la tessera è più grossolana del dato.
+    expect(effectiveStepM(5, 10, 512, 46.5)).toBeCloseTo(52.6, 1);
+    expect(effectiveStepM(2.5, null, 512, 46.5)).toBe(2.5);
   });
 });

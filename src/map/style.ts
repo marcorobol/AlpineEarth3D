@@ -1,4 +1,5 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
+import { coverageLayer, coverageSource, MT_COVERAGE_SOURCE_ID } from './mapterhornCoverage';
 import { HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
@@ -103,6 +104,9 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     sources[CONTOURS_SOURCE_ID] = contourSource(o.contours.url);
     layers.push(...contourLayers(o.contours.visible));
   }
+  // Fonti Mapterhorn al centro (invisibile): serve alla barra informativa per il passo reale.
+  sources[MT_COVERAGE_SOURCE_ID] = coverageSource();
+  layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
   layers.push(...labelLayers(o.labels ?? false));
   return {

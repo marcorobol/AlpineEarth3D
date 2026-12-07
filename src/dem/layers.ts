@@ -1,6 +1,6 @@
 import { fromArrayBuffer } from 'geotiff';
 import { sampleBilinear, type Grid } from './grid';
-import { HALF, m3857ToLngLat, tileBounds3857, type Bbox } from '../lib/mercator';
+import { HALF, lngLatTo3857, m3857ToLngLat, tileBounds3857, type Bbox } from '../lib/mercator';
 import { utmLattice } from '../lib/lattice';
 import { decodeTerrarium } from '../lib/terrarium';
 import { LruCache, Semaphore } from '../lib/async';
@@ -20,6 +20,8 @@ export interface DemLayer {
    * Un riquadro diverso da una tessera serve a CesiumJS, che vuole campioni sui bordi.
    */
   sampleBox(box: Bbox, n: number, z: number): Promise<Float32Array | null>;
+  /** Zoom della tessera sorgente più dettagliata disponibile nel punto (strati XYZ), null se assente. */
+  tileZoomAt?(lng: number, lat: number): Promise<number | null>;
 }
 
 /** Quote ai centri dei pixel della tessera XYZ (z, x, y) di n×n pixel. */
@@ -216,6 +218,15 @@ export function xyzTerrariumLayer(o: XyzTerrariumOptions): DemLayer {
     resolutionM: o.resolutionM,
     minZoom: o.minZoom ?? 0,
     bounds: o.bounds ?? [-180, -85, 180, 85],
+    async tileZoomAt(lng, lat) {
+      const [mx, my] = lngLatTo3857(lng, lat);
+      const size = (2 * HALF) / 2 ** o.maxzoom;
+      const x = Math.floor((mx + HALF) / size);
+      const y = Math.floor((HALF - my) / size);
+      // Stesse tessere (in cache) che usa il terreno, con la stessa risalita ai genitori.
+      for (let d = 0; d <= (o.parentFallback ?? 0) && o.maxzoom - d >= 0; d++) if (await load(o.maxzoom - d, x >> d, y >> d)) return o.maxzoom - d;
+      return null;
+    },
     async sampleBox(b, n, z) {
       if (z < (o.minZoom ?? 0)) return null;
       if (o.bounds && !boxIntersects(b, o.bounds)) return null;

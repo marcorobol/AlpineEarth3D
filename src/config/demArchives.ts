@@ -7,11 +7,13 @@
  * divide la zona in fasce est-ovest con un foglio di sovrapposizione: wrangler carica al più 315 MB
  * per file (misurato: Sella a z18 = 381 MB).
  */
+import { TN_DSM_REGION } from './tnDsmRegion';
+
 export interface DsmZone {
   id: string;
   label: string;
   bbox: [number, number, number, number];
-  maxzoom: 17 | 18;
+  maxzoom: 16 | 17 | 18;
   parts: number;
 }
 
@@ -25,5 +27,11 @@ export const TN_DSM_ZONES: DsmZone[] = [
 /** Identificativi degli archivi di una zona: `<id>` oppure `<id>-1`, `<id>-2`, ... */
 export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] : Array.from({ length: z.parts }, (_, i) => `${z.id}-${i + 1}`));
 
+/**
+ * Tutto il Trentino a z16 (~1,6 m/px), sotto le zone a piena risoluzione: archivi generati da
+ * scripts/pack-tn-region.ts (elenco in tnDsmRegion.ts). Decisione dell'utente, 2026-12-06.
+ */
+export const TN_DSM_REGION_ARCHIVES = TN_DSM_REGION.map((a) => ({ id: a.id, bbox: a.bbox, blocks: a.blocks, maxzoom: 16 as const }));
+
 /** Archivi DSM serviti dal Worker su `/dem/<id>.pmtiles`. */
-export const TN_DSM_ARCHIVES: string[] = TN_DSM_ZONES.flatMap(zoneArchiveIds);
+export const TN_DSM_ARCHIVES: string[] = [...TN_DSM_ZONES.flatMap(zoneArchiveIds), ...TN_DSM_REGION_ARCHIVES.map((a) => a.id)];

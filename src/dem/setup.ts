@@ -1,5 +1,5 @@
 import { FetchSource, PMTiles } from 'pmtiles';
-import { TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
+import { TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
 import { HD_DEM, MAPTERHORN, WORKER_URL } from '../config/sources';
 import { groundPixelM } from '../lib/mercator';
 import { Semaphore } from '../lib/async';
@@ -62,8 +62,15 @@ const ZONE_MARGIN_DEG = 0.01;
  * statico ha il LiDAR Trentino senza cartelle locali. Confini e zoom vengono da TN_DSM_ZONES, quindi
  * l'archivio viene letto solo quando la vista entra nella zona; tessere assenti → strati successivi.
  */
-function archiveLayer(id: string, zone: DsmZone, label: string, onError: (id: string, e: unknown) => void): DemLayer {
+function archiveLayer(
+  id: string,
+  zone: Pick<DsmZone, 'bbox' | 'maxzoom'> & { blocks?: string[] },
+  label: string,
+  onError: (id: string, e: unknown) => void,
+  margin = ZONE_MARGIN_DEG,
+): DemLayer {
   const archive = new PMTiles(new FetchSource(`${WORKER_URL}/dem/${id}.pmtiles`));
+  const blocks = zone.blocks ? new Set(zone.blocks) : null;
   const [w, s, e, n] = zone.bbox;
   return xyzTerrariumLayer({
     id,
@@ -73,8 +80,10 @@ function archiveLayer(id: string, zone: DsmZone, label: string, onError: (id: st
     maxzoom: zone.maxzoom,
     minZoom: 12,
     // Passo dei fogli 0,5 m; a z17 la tessera ne conserva ~0,8 m.
-    resolutionM: zone.maxzoom >= 18 ? 0.5 : +groundPixelM(zone.maxzoom, 256, (s + n) / 2).toFixed(2),
-    bounds: [w - ZONE_MARGIN_DEG, s - ZONE_MARGIN_DEG, e + ZONE_MARGIN_DEG, n + ZONE_MARGIN_DEG],
+    resolutionM: zone.maxzoom >= 18 ? 0.5 : +groundPixelM(zone.maxzoom, 256, (s + n) / 2).toFixed(2), // z16 ≈ 1,6 m
+    bounds: [w - margin, s - margin, e + margin, n + margin],
+    // Archivi z16: solo le tessere dei propri blocchi z12 (i riquadri di archivi vicini si sovrappongono).
+    hasTile: blocks ? (z, x, y) => z >= 12 && blocks.has(`${x >> (z - 12)}/${y >> (z - 12)}`) : undefined,
     getTile: async (z, x, y) => {
       const r = await archive.getZxy(z, x, y);
       return r ? new Blob([r.data], { type: 'image/png' }) : null;
@@ -87,7 +96,12 @@ function archiveLayer(id: string, zone: DsmZone, label: string, onError: (id: st
 function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e: unknown) => void): DemLayer[] {
   const local = localMetaDsm ? [localLayer(HD_DEM.tnDsm05, localMetaDsm, onError)] : [];
   if (!WORKER_URL) return local;
-  return [...local, ...TN_DSM_ZONES.flatMap((zone) => zoneArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tnDsm05.label, onError)))];
+  // Prima le zone a piena risoluzione, poi tutto il Trentino a z16 (confini = blocchi z12 esatti).
+  return [
+    ...local,
+    ...TN_DSM_ZONES.flatMap((zone) => zoneArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tnDsm05.label, onError))),
+    ...TN_DSM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, HD_DEM.tnDsm05.label, onError, 0)),
+  ];
 }
 
 /**
