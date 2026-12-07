@@ -85,6 +85,8 @@ npm run tiles:pack -- data/tiles/tn-dsm-sella-1 data/tiles/tn-dsm-sella-1.pmtile
 npx wrangler r2 object put alpine-earth-dem/tn-dsm-sella-1.pmtiles --file data/tiles/tn-dsm-sella-1.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
 ```
 
+**Tutto il Trentino a z16** (~1,6 m/px, sotto le zone a piena risoluzione): `npm run tiles:region` scarica a blocchi i 25.201 fogli dell'indice ufficiale (194 GB), calcola z16 come media delle celle 0,5 m sotto ogni pixel e z15–z12 dentro ogni blocco z12, e cancella ogni foglio dopo l'ultimo blocco che lo usa (riprende da dove si è fermato: marcatori in `data/tiles/tn-dsm-region/.done/`). Poi `npm run tiles:region:pack` crea gli archivi `tn-dsm-z16-NN.pmtiles` sotto i 300 MiB e rigenera `src/config/tnDsmRegion.ts`; si caricano come sopra.
+
 Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del deploy del Worker, che ha il binding `DEM_BUCKET` in `worker/wrangler.toml`. wrangler carica al più 315 MB per file: per questo le zone grandi sono divise in parti. Per aggiungere una zona: una voce in `demArchives.ts` (app e Worker la leggono da lì), i quattro passi sopra, poi il deploy. Prova in locale con R2 simulato: `npx wrangler r2 object put … --local`, `npx wrangler dev --config worker/wrangler.toml`, poi `WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker VITE_LOCAL_DEM=off npm run dev`. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
 ### Prototipo CesiumJS

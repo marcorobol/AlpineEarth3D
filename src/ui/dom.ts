@@ -27,6 +27,6 @@ export function svg(markup: string): SVGElement {
 
 export const fmt = {
   m: (v: number): string => `${Math.round(v).toLocaleString('it-IT')} m`,
-  res: (m?: number): string => (m === undefined ? 'n.d.' : m < 1 ? `${Math.round(m * 100)} cm` : `${m.toLocaleString('it-IT')} m`),
+  res: (m?: number): string => (m === undefined ? 'n.d.' : m < 1 ? `${Math.round(m * 100)} cm` : `${m.toLocaleString('it-IT', { maximumFractionDigits: m < 10 ? 1 : 0 })} m`),
   coord: (lat: number, lng: number): string => `${lat.toFixed(4)}° N  ${lng.toFixed(4)}° E`,
 };
