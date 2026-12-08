@@ -133,9 +133,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
 - Colonna a destra: zoom, posizione, bussola (tocco: nord), interruttori per edifici e alberi in rilievo, strade e sentieri (con i numeri SAT/AVS e le Alte Vie), nomi, curve di livello e ombreggiatura, "Migliora la qualità" (dopo una conferma: mesh 2× più fitta e foto lontane più nitide, circa 2,5× dati; solo per la sessione), inclinazione.
-- "Livelli": fotografie disponibili nella zona guardata (più recenti, archivio, satellite, "Solo rilievo" senza foto con ombreggiatura; "Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; in tutto il mondo), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione.
-- "Attività": escursionismo (numeri, difficoltà T1–T6, ferrate, Alte Vie) o mountain bike (scala MTB S0–S6, itinerari MTB).
-- "Offline": spazio usato dalle tessere salvate e "Scarica questa zona".
+- "Livelli": fotografie disponibili nella zona guardata (più recenti, archivio, satellite, "Solo rilievo" senza foto con ombreggiatura; "Satellite del giorno": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; in tutto il mondo), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione, uso offline.
 - Barra in basso: una riga con fonte fotografica, terreno e quota al centro; toccandola si aprono risoluzione, data, origine del terreno e coordinate. Sotto, le attribuzioni delle sole fonti nella vista; "ⓘ Fonti" apre l'elenco completo con le licenze (`src/map/credits.ts`, `src/ui/credits.ts`).
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.

@@ -1,7 +1,7 @@
 import { SPORTS, type Sport } from '../map/osmTrails';
 import { h } from './dom';
 
-/** Contenuto del pannello "Attività": escursionismo o mountain bike (stesso aspetto della lista foto). */
+/** Sezione "Attività" del pannello Livelli: escursionismo o mountain bike (stesso aspetto della lista foto). */
 export class SportPicker {
   readonly root: HTMLElement;
   private readonly list: HTMLElement;
@@ -11,7 +11,7 @@ export class SportPicker {
     private readonly onChange: (s: Sport) => void,
   ) {
     this.list = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Attività' });
-    this.root = h('div', { class: 'sport' }, [this.list]);
+    this.root = h('div', { class: 'sport' }, [h('h2', {}, ['Attività']), this.list]);
     this.render();
   }
 

@@ -12,9 +12,6 @@ export const ICON = {
   /** Edifici e alberi in rilievo. */
   tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
   /** Strade e sentieri. */
-  hike: s('<circle cx="12.5" cy="4.3" r="1.8"/><path d="m11.8 8-2.3 5 3 2.6.9 5.4M9.5 13l-2 8M11.8 8l3.2 3 2.3-.8M17.8 9.5l1.2 11.5"/>'),
-  bike: s('<circle cx="6" cy="16.5" r="3.5"/><circle cx="18" cy="16.5" r="3.5"/><path d="m6 16.5 3.5-7h7L18 16.5M9.5 9.5l3.5 7H6M15.5 6.5h2l-1 3"/>'),
-  download: s('<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M5 19.5h14"/>'),
   trail: s('<path d="M5 21c2-4 6-5 6-9s-4-5-2-9"/><path d="M15 21c-1-3 1-5 3-7s1-5-1-7" stroke-dasharray="2 2.2"/>'),
   /** Nomi di cime e paesi. */
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
