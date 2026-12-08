@@ -194,4 +194,25 @@ describe('roads and trails', () => {
       if (osmTrailsUrl) for (const l of osmTrailLayers(true, 'mtb')) expect(ids.indexOf(l.id)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
     }
   });
+
+  it('ski touring: skitour layers from the piste layer, valid with and without archive', async () => {
+    const { osmTrailLayers } = await import('../src/map/osmTrails');
+    const { featureFilter } = await import('@maplibre/maplibre-gl-style-spec');
+    for (const osmTrailsUrl of ['https://w.example/dem/osm-trails.pmtiles', undefined]) {
+      const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl, sport: 'ski' });
+      expect(validateStyleMin(st)).toEqual([]);
+      const ids = st.layers.map((l) => l.id);
+      expect(ids).not.toContain('osm-trail-ref');
+      expect(ids.includes('osm-skitour')).toBe(Boolean(osmTrailsUrl));
+    }
+    const tour = osmTrailLayers(true, 'ski').find((l) => l.id === 'osm-skitour');
+    const downhill = osmTrailLayers(true, 'ski').find((l) => l.id === 'osm-piste-downhill');
+    expect(tour && 'source-layer' in tour && tour['source-layer']).toBe('piste');
+    const match = (l: typeof tour, type: string) => featureFilter((l as unknown as { filter: never }).filter, 'layers[0].filter').filter({ zoom: 13 } as never, { type: 2, properties: { type } } as never);
+    expect(match(tour, 'skitour')).toBe(true);
+    expect(match(tour, 'nordic;hike;skitour')).toBe(true);
+    expect(match(tour, 'downhill')).toBe(false);
+    expect(match(downhill, 'downhill')).toBe(true);
+    expect(match(downhill, 'downhill;skitour')).toBe(false);
+  });
 });

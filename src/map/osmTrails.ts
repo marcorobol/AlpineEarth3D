@@ -10,10 +10,11 @@ import { OSM_TRAILS_REGION } from '../config/osmTrails';
 export const OSM_TRAILS_SOURCE_ID = 'osm-trails';
 
 /** Attività scelta nel pannello Livelli: cambia quali sentieri e percorsi si evidenziano e come. */
-export type Sport = 'hiking' | 'mtb';
+export type Sport = 'hiking' | 'mtb' | 'ski';
 export const SPORTS: { id: Sport; label: string; summary: string }[] = [
   { id: 'hiking', label: 'Escursionismo', summary: 'Numeri dei sentieri, difficoltà T1–T6, ferrate, Alte Vie' },
   { id: 'mtb', label: 'Mountain bike', summary: 'Difficoltà MTB S0–S5, itinerari MTB numerati' },
+  { id: 'ski', label: 'Scialpinismo', summary: 'Itinerari di scialpinismo OSM, piste da discesa e da fondo; meglio con le pendenze' },
 ];
 
 /** Poligono del Nord-Est per l'espressione `within` (filtri degli strati OpenFreeMap). */
@@ -63,7 +64,7 @@ export const mtbScale = (field: string): ExpressionSpecification => ['to-number'
 export const MTB_COLOR = (scale: ExpressionSpecification): ExpressionSpecification => ['step', scale, '#9aa3ab', 0, '#2e9e3e', 1, '#1f6fd1', 2, '#d8262c', 3, '#111111', 4, '#5b1a7a'];
 
 export function osmTrailLayers(visible: boolean, sport: Sport = 'hiking'): LayerSpecification[] {
-  return sport === 'mtb' ? mtbLayers(visible) : hikingLayers(visible);
+  return sport === 'mtb' ? mtbLayers(visible) : sport === 'ski' ? skiLayers(visible) : hikingLayers(visible);
 }
 
 /** Numero del percorso lungo il tracciato, su alone bianco come i segnavia; più percorsi: "601 · 627". */
@@ -130,6 +131,86 @@ function mtbLayers(visible: boolean): LayerSpecification[] {
       filter: ['has', 'mtbr'],
       layout: refLayout('mtbr', visibility),
       paint: { 'text-color': '#6d1f9a', 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 },
+    },
+  ];
+}
+
+/** Tratto con `piste:type` che comprende `skitour` (anche "nordic;hike;skitour"). */
+const isSkitour: ExpressionSpecification = ['in', 'skitour', ['coalesce', ['get', 'type'], '']];
+const pisteType = (t: string): ExpressionSpecification => ['in', t, ['coalesce', ['get', 'type'], '']];
+/** Difficoltà delle piste da discesa come sulle cartine degli impianti: verde, blu, rosso, nero (freeride arancio). */
+const PISTE_COLOR: ExpressionSpecification = [
+  'match',
+  ['coalesce', ['get', 'diff'], ''],
+  'novice', '#2e9e3e',
+  'easy', '#1f6fd1',
+  'intermediate', '#d8262c',
+  ['advanced', 'expert'], '#111111',
+  'freeride', '#e07b12',
+  '#1f6fd1',
+];
+
+/**
+ * Scialpinismo dallo strato `piste` dell'archivio (piste:type di OSM). In evidenza gli itinerari `skitour`, rossi
+ * tratteggiati su alone bianco con il nome; piste da discesa (per colore di difficoltà) e da fondo attenuate, per
+ * orientarsi e per evitarle in salita; sentieri estivi grigi sottili. Le relazioni route=ski non si usano: nel
+ * Trentino-Alto Adige sono quasi tutte anelli da fondo (misurato 2026-12-09, vedi SOURCES.md).
+ */
+function skiLayers(visible: boolean): LayerSpecification[] {
+  const visibility = visible ? 'visible' : 'none';
+  const piste = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'piste', layout: { visibility } } as const;
+  const trail = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'trail', layout: { visibility } } as const;
+  return [
+    {
+      ...trail,
+      id: 'osm-ski-summer',
+      type: 'line',
+      minzoom: 12,
+      filter: ['in', ['get', 'hw'], ['literal', FOOT]],
+      paint: { 'line-color': '#5d6670', 'line-opacity': 0.45, 'line-width': width(0.5, 1.2) },
+    },
+    {
+      ...piste,
+      id: 'osm-piste-nordic',
+      type: 'line',
+      minzoom: 11,
+      filter: ['all', pisteType('nordic'), ['!', isSkitour]],
+      paint: { 'line-color': '#3a8fc4', 'line-opacity': 0.5, 'line-width': width(0.6, 1.6), 'line-dasharray': [1.5, 1.5] },
+    },
+    {
+      ...piste,
+      id: 'osm-piste-downhill',
+      type: 'line',
+      minzoom: 10,
+      filter: ['all', pisteType('downhill'), ['!', isSkitour]],
+      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': PISTE_COLOR, 'line-opacity': 0.45, 'line-width': width(1, 3) },
+    },
+    {
+      ...piste,
+      id: 'osm-skitour-casing',
+      type: 'line',
+      minzoom: 9,
+      filter: isSkitour,
+      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': width(3, 6) },
+    },
+    {
+      ...piste,
+      id: 'osm-skitour',
+      type: 'line',
+      minzoom: 9,
+      filter: isSkitour,
+      paint: { 'line-color': '#c8102e', 'line-width': width(1.4, 3), 'line-dasharray': [2.5, 1.2] },
+    },
+    {
+      ...piste,
+      id: 'osm-skitour-name',
+      type: 'symbol',
+      minzoom: 12,
+      filter: ['all', isSkitour, ['has', 'name']],
+      layout: { ...refLayout('name', visibility), 'text-font': ['Noto Sans Italic'], 'text-size': 11, 'symbol-spacing': 400 },
+      paint: { 'text-color': '#8e0b21', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
     },
   ];
 }

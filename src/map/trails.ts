@@ -83,9 +83,12 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: 
       minzoom: 12,
       filter: outside(['all', classIn(['path']), notTunnel]),
       // In mountain bike: colore della scala MTB (campo `mtb_scale`), grigio sottile se non indicata.
+      // In scialpinismo: grigi sottili, solo per orientarsi (le tessere OpenFreeMap non hanno piste né itinerari).
       paint: mtb
         ? { 'line-color': MTB_COLOR(mtbScale('mtb_scale')), 'line-opacity': 0.9, 'line-width': widthIf(['>=', mtbScale('mtb_scale'), 0], [1, 2.6], [0.5, 1.2]) }
-        : { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
+        : sport === 'ski'
+          ? { 'line-color': '#5d6670', 'line-opacity': 0.45, 'line-width': width(0.5, 1.2) }
+          : { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
     },
     {
       ...base,
