@@ -29,7 +29,7 @@ import { createHdDem } from './dem/setup';
 import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
-import { SLOPE_DSM_PROTOCOL, SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
+import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE, SLOPE_PALETTES } from './config/slopePalettes';
 import { PlaceTitle } from './ui/placeTitle';
 import { PlaceHistory, entryFromPlace } from './search/history';
@@ -159,11 +159,9 @@ const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra 
 });
 registerHdProtocol(dtm);
 registerHdProtocol(dsm, DSM_PROTOCOL);
-// Pendenze: derivate dalle stesse tessere DEM (terreno nudo o superficie secondo la modalità attiva).
+// Pendenze sempre derivate dal DTM, anche quando la mappa mostra il DSM.
 const slopeTiles = new SlopeTiles(dtm);
-const slopeTilesDsm = new SlopeTiles(dsm);
 registerSlopeProtocol(slopeTiles);
-registerSlopeProtocol(slopeTilesDsm, SLOPE_DSM_PROTOCOL);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
 /** Attribuzioni aggiuntive del terreno HD: le stesse con e senza edifici, perché il cambio non ricostruisce le sorgenti. */
@@ -274,7 +272,6 @@ rail.addToggles([
       // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
       // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
       setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
-      applySlopePalette();
     },
   },
   {
@@ -452,7 +449,6 @@ if (import.meta.env.DEV)
       dtm.setSimulation(sim);
       dsm.setSimulation(sim);
       slopeTiles.clear();
-      slopeTilesDsm.clear();
       reloadHdSources();
       applySlopePalette();
     }).root,
@@ -554,10 +550,10 @@ function applyPhotoDetail(): void {
 }
 
 /**
- * Ombreggiatura e pendenze chiedono le stesse tessere DEM del terreno, già in cache: stesso passo (nello
+ * Ombreggiatura e pendenze chiedono lo stesso livello di tessere DEM del terreno: stesso passo (nello
  * stile, vedi TERRAIN_DEM_FACTOR) e stesso arrotondamento, per difetto come fa il terreno. Da sole le due
  * sorgenti arrotondano al livello più vicino e chiedevano un livello in più (misurato 2026-12-08 al
- * Sassolungo a zoom 15: z17 contro z16).
+ * Sassolungo a zoom 15: z17 contro z16). Le pendenze usano sempre il DTM, anche quando il terreno è DSM.
  */
 function demOverlayLevel(): void {
   for (const id of [HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID]) {
@@ -587,8 +583,7 @@ function applySlope(): void {
  * Le pendenze sono ricavate dalle quote già decodificate: nessuna richiesta in più.
  */
 function applySlopePalette(): void {
-  const protocol = state.terrain === 'dsm' ? SLOPE_DSM_PROTOCOL : SLOPE_PROTOCOL;
-  (map.getSource(SLOPE_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([slopeTilesUrl(protocol, state.slopePalette)]);
+  (map.getSource(SLOPE_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([slopeTilesUrl(SLOPE_PROTOCOL, state.slopePalette)]);
   slopeLegend.setPalette(state.slopePalette);
 }
 

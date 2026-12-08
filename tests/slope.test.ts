@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { colorizeSlope, padHeights, slopeClassIndex, slopeDegrees, slopeRadius, SLOPE_WINDOW_M, type AdjacentTiles } from '../src/dem/slope';
-import { parseSlopeUrl, slopeTilesUrl, SLOPE_DSM_PROTOCOL, SLOPE_MINZOOM, SLOPE_PROTOCOL, TERRAIN_DEM_FACTOR } from '../src/dem/slopeTiles';
+import { parseSlopeUrl, slopeTilesUrl, SLOPE_MINZOOM, SLOPE_PROTOCOL, TERRAIN_DEM_FACTOR } from '../src/dem/slopeTiles';
 import { SLOPE_PALETTES, slopeById } from '../src/config/slopePalettes';
 import type { HdDem } from '../src/dem/hdDem';
 import { buildStyle, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../src/map/style';
@@ -247,20 +247,20 @@ describe('tessere di pendenza per MapLibre', () => {
   const tileSize = (st: ReturnType<typeof withSlope>, id: string): number => (st.sources[id] as { tileSize: number }).tileSize;
 
   it("l'URL porta protocollo, tessera e colorazione; senza colorazione vale la prima", () => {
-    const url = slopeTilesUrl(SLOPE_DSM_PROTOCOL, 'soglie').replace('{z}', '15').replace('{x}', '17455').replace('{y}', '11634');
-    expect(url).toBe('hdslopedsm://15/17455/11634?p=soglie');
+    const url = slopeTilesUrl(SLOPE_PROTOCOL, 'soglie').replace('{z}', '15').replace('{x}', '17455').replace('{y}', '11634');
+    expect(url).toBe('hdslope://15/17455/11634?p=soglie');
     expect(parseSlopeUrl(url)).toEqual({ z: 15, x: 17455, y: 11634, palette: 'soglie' });
     expect(parseSlopeUrl(`${SLOPE_PROTOCOL}://13/1/2`).palette).toBe('soglie');
     expect(() => parseSlopeUrl('https://tiles.example/15/1/2')).toThrow();
   });
 
-  it('nello stile segue il terreno, sta sopra le foto e sotto ombreggiatura, curve e nomi, e segue l’interruttore', () => {
+  it('usa sempre il DTM, anche con il DSM visibile, e segue l’interruttore', () => {
     for (const terrain of ['hd', 'dsm'] as const)
       for (const visible of [true, false]) {
         const st = withSlope(terrain, visible, 'soglie');
         expect(st.sources[SLOPE_SOURCE_ID]).toMatchObject({
           type: 'raster',
-          tiles: [`${terrain === 'dsm' ? SLOPE_DSM_PROTOCOL : SLOPE_PROTOCOL}://{z}/{x}/{y}?p=soglie`],
+          tiles: [`${SLOPE_PROTOCOL}://{z}/{x}/{y}?p=soglie`],
           minzoom: SLOPE_MINZOOM,
           maxzoom: HD_DEM.maxzoom,
         });
@@ -303,6 +303,13 @@ describe('tessere di pendenza per MapLibre', () => {
     const sources = await sourcesFromStyle(st, env);
     expect(sources.some((s) => s.id === SLOPE_SOURCE_ID)).toBe(false);
     expect(sources.filter((s) => s.kind === 'hd').map((s) => s.template)).toEqual(['hddem']);
+  });
+
+  it('con il DSM visibile il download offline include anche il DTM per le pendenze', async () => {
+    const st = withSlope('dsm', true, 'soglie');
+    const env = { hd: (protocol: string) => ['hddem', 'hddsm'].includes(protocol) ? { tile: async () => new ArrayBuffer(0) } : undefined };
+    const sources = await sourcesFromStyle(st, env);
+    expect(sources.filter((s) => s.kind === 'hd').map((s) => s.template)).toEqual(expect.arrayContaining(['hddem', 'hddsm']));
   });
 
   it('le vicine si prendono solo tra le tessere DEM già in cache, sui quattro lati e in diagonale, alle coordinate giuste', async () => {

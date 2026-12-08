@@ -1,7 +1,7 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
 import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
-import { SLOPE_DSM_PROTOCOL, SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
+import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
@@ -142,12 +142,12 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     });
   }
   // Pendenze: sopra le foto e sotto l'ombreggiatura (che dà il rilievo ai colori pieni), curve, sentieri
-  // e nomi. Stesso passo e stesso livello delle tessere DEM del terreno (TERRAIN_DEM_FACTOR), così sono
-  // derivate dalla cache del DEM HD; la colorazione è nell'URL (cambiarla ricarica le tessere).
+  // e nomi. Stesso livello delle tessere DEM del terreno (TERRAIN_DEM_FACTOR), ma sempre DTM:
+  // se il terreno visualizzato è DSM possono servire richieste aggiuntive per il DTM.
   if (o.terrain !== 'mapterhorn') {
     sources[SLOPE_SOURCE_ID] = {
       type: 'raster',
-      tiles: [slopeTilesUrl(o.terrain === 'dsm' ? SLOPE_DSM_PROTOCOL : SLOPE_PROTOCOL, o.slope?.palette ?? DEFAULT_SLOPE_PALETTE)],
+      tiles: [slopeTilesUrl(SLOPE_PROTOCOL, o.slope?.palette ?? DEFAULT_SLOPE_PALETTE)],
       tileSize: (HD_TILE_SIZE / meshFactor) * TERRAIN_DEM_FACTOR,
       minzoom: SLOPE_MINZOOM,
       maxzoom: HD_DEM.maxzoom,

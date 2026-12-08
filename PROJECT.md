@@ -3,6 +3,8 @@
 ## Obiettivo
 Visualizzatore personale delle montagne in 3D, ispirato a FATMAP, con priorita assoluta a Trentino-Alto Adige e Dolomiti (non Friuli). Massimizzare dettaglio geometrico e fotografico rispetto alle soluzioni commerciali, con immagini reali di stagioni diverse ove disponibili. Nessuna distribuzione commerciale prevista. Preferire dati aperti, controllo locale e costi contenuti. Nome provvisorio.
 
+Decisione sulle pendenze: usare sempre il DTM, indipendentemente dal DSM visualizzato; dove il fallback Mapterhorn non proviene da un DTM non è garantita l'assenza di vegetazione.
+
 ## Fonti e risultati della ricerca preliminare
 Le risoluzioni riportate sono indicative, da verificare nei metadati delle singole tessere; non sono garanzie di copertura, precisione verticale o risoluzione effettiva del renderer. I link e le affermazioni raccolti nella conversazione precedente non sono stati tutti ricontrollati in questa consegna.
 

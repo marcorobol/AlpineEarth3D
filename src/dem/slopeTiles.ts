@@ -5,9 +5,8 @@ import { groundPixelM, m3857ToLngLat, tileBounds3857 } from '../lib/mercator';
 import { HD_TILE_SIZE, type HdDem } from './hdDem';
 import { colorizeSlope, padHeights, slopeDegrees, slopeRadius, type AdjacentTiles } from './slope';
 
-/** Protocolli delle tessere di pendenza: dal terreno nudo (DTM) e dalla superficie (DSM). */
+/** Protocollo delle tessere di pendenza derivate dal DTM. */
 export const SLOPE_PROTOCOL = 'hdslope';
-export const SLOPE_DSM_PROTOCOL = 'hdslopedsm';
 /**
  * Lo strato esiste dalle tessere z10 in su (fino a circa 210 m per pixel): nelle viste inclinate
  * arrivano alle montagne sullo sfondo. Con il limite a z12, da Sasso Pordoi a zoom 13 tutta la Sella
@@ -39,9 +38,8 @@ export function parseSlopeUrl(url: string): { z: number; x: number; y: number; p
 }
 
 /**
- * Tessere RGBA della pendenza, derivate dal DEM HD fuso: per ogni tessera decodifica quella del
- * terreno (stesso livello, già in cache: nessuna richiesta in più agli strati) e colora la pendenza
- * con la colorazione scelta. Dove manca il dato la tessera è trasparente.
+ * Tessere RGBA della pendenza, derivate dal DTM fuso, indipendentemente dal terreno visualizzato.
+ * Con il DSM visibile possono essere necessarie richieste aggiuntive per il DTM.
  */
 export class SlopeTiles {
   /** Quote decodificate per tessera DEM (256 KB ciascuna): le vicine servono ai bordi. */

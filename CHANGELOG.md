@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Pendenze sempre calcolate dal DTM, anche con edifici e alberi in rilievo; il download offline include il DTM necessario. Con il DSM visualizzato possono servire richieste aggiuntive. Il fallback Mapterhorn può includere modelli di superficie.
+
 ### Modificato
 - "Simulazione del terreno" solo nel server di sviluppo, con l'etichetta "developer mode": tolta dalla build di produzione (decisione dell'utente, 2026-12-08). Strumento per confrontare passi e arrotondamenti, non per l'uso normale.
 - DSM e DTM di tutto il Trentino a z16 (~1,6 m per pixel) in formato compatto: quote arrotondate a 10 cm e WebP senza perdita (`scripts/dem/compact_tiles.py`, poi `npm run tiles:region:pack [-- --dtm]`). Errore massimo dell'arrotondamento 0,051 m; il WebP si decodifica in Chromium identico a Pillow (0 valori diversi su una tessera). DSM 47.330 tessere: 5,78 → 2,63 GB (45,4%), 9 archivi `tn-dsm-c16-NN` invece di 21 `tn-dsm-z16-NN`. DTM 47.369 tessere: 4,90 → 1,91 GB (39,0%), 7 archivi `tn-dtm-c16-NN`. Nomi nuovi: gli archivi PNG su R2 restano finché il sito pubblicato li usa.

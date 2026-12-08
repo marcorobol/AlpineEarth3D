@@ -9,8 +9,9 @@ import type { Map as MapLibreMap, SourceSpecification, StyleSpecification } from
 import { imageryById, MAPTERHORN, S2_RECENT_ID } from '../config/sources';
 import { CONTOURS_SOURCE_ID } from '../map/contours';
 import { LABELS_SOURCE_ID } from '../map/labels';
-import { HILLSHADE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../map/style';
+import { HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../map/style';
 import { COVERAGE_SOURCE_ID } from '../map/terrainCoverage';
+import { HD_PROTOCOL } from '../dem/hdProtocol';
 import { resolvePatUrl } from '../lib/patUrl';
 import { TILE_CACHE_NAME } from './offline';
 import { countTiles, expandTemplate, tileJobs, type DownloadSource, type LngLatBox, type TileJob } from './tiles';
@@ -69,7 +70,8 @@ export async function sourcesFromStyle(style: StyleSpecification, env: DownloadE
 
   const out: PlannedSource[] = [];
   const seen = new Set<string>();
-  for (const id of used) {
+  for (const id of [TERRAIN_SOURCE_ID, ...used]) {
+    if (!used.has(id)) continue;
     if (id === S2_RECENT_ID) continue;
     const spec = style.sources[id];
     const src = spec ? await toDownloadSource(id, spec, env) : null;
@@ -85,6 +87,7 @@ const NAMES: Record<string, string> = {
   [COVERAGE_SOURCE_ID]: 'Aree del terreno',
   [TERRAIN_SOURCE_ID]: 'Terreno',
   [HILLSHADE_SOURCE_ID]: 'Terreno',
+  [SLOPE_SOURCE_ID]: 'Terreno nudo per le pendenze',
   [LABELS_SOURCE_ID]: 'Nomi',
 };
 
@@ -112,6 +115,10 @@ async function toDownloadSource(id: string, spec: SourceSpecification, env: Down
   // Curve di livello: calcolate nel browser dalle tessere Mapterhorn, che sono ciò che va salvato.
   if (id === CONTOURS_SOURCE_ID) {
     return { ...base, kind: 'url', template: MAPTERHORN.tiles[0], minzoom: 5, maxzoom: MAPTERHORN.maxzoom, tileSize: 512, bounds: undefined };
+  }
+  // Le pendenze usano sempre il DTM: con il DSM visibile va scaricato anche il terreno nudo.
+  if (id === SLOPE_SOURCE_ID) {
+    return env.hd(HD_PROTOCOL) ? { ...base, kind: 'hd', template: HD_PROTOCOL } : null;
   }
   let tiles = spec.tiles;
   if (!tiles && spec.url) {
