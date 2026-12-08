@@ -23,13 +23,18 @@ import { viewFootprint } from './offline/tiles';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
+import { arrivalZoom, coordsText, openSharedFromUrl, SharedPin } from './map/sharedPin';
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
+import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
+import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { SLOPE_DSM_PROTOCOL, SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE, SLOPE_PALETTES } from './config/slopePalettes';
 import { PlaceTitle } from './ui/placeTitle';
+import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
+import { searchNominatim } from './search/nominatim';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
@@ -42,6 +47,14 @@ import { Notices, StatsPanel } from './ui/feedback';
 import { CreditsControl } from './ui/credits';
 import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
 import { fmt, h } from './ui/dom';
+import { StravaPanel } from './ui/stravaPanel';
+import { StravaClient } from './strava/api';
+import { StravaController } from './strava/controller';
+import { STRAVA_LAYER_IDS } from './strava/layers';
+import { MyActivitiesPanel } from './ui/myActivitiesPanel';
+import { MY_TRACKS_IDS, MyActivitiesController } from './activities/controller';
+import { IdbActivityStore, MemoryActivityStore } from './activities/store';
+import { isImportable } from './activities/importer';
 
 const fmtRes = fmt.res;
 
@@ -71,6 +84,11 @@ interface AppState {
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
   slope: boolean;
   slopePalette: string;
+  /** Le mie attività Strava e importate. */
+  stravaTracks: boolean;
+  stravaHeat: boolean;
+  myTracks: boolean;
+  myHeat: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
 const defaults: AppState = {
@@ -84,6 +102,10 @@ const defaults: AppState = {
   stats: false,
   slope: false,
   slopePalette: DEFAULT_SLOPE_PALETTE,
+  stravaTracks: true,
+  stravaHeat: false,
+  myTracks: true,
+  myHeat: false,
 };
 const state: AppState = (() => {
   try {
@@ -101,6 +123,14 @@ const state: AppState = (() => {
   }
 })();
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+/** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 /** Alta qualità: solo per la sessione (riapre sempre a risparmio di dati), si accende dopo una conferma. */
 let highQuality = false;
 const confirmHighQuality = (): Promise<boolean> =>
@@ -120,6 +150,8 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
+/** Simulazione del terreno attiva (pannello Livelli, solo sessione). */
+let demSim: DemSimulation = NO_SIMULATION;
 const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
   if (id === MAPTERHORN.id) notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.');
@@ -134,7 +166,8 @@ registerSlopeProtocol(slopeTiles);
 registerSlopeProtocol(slopeTilesDsm, SLOPE_DSM_PROTOCOL);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
-const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
+/** Attribuzioni aggiuntive del terreno HD: le stesse con e senza edifici, perché il cambio non ricostruisce le sorgenti. */
+const demExtra = [...new Set([...dsmExtra, ...dtmExtra])];
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
@@ -177,10 +210,16 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), '
 const t0 = performance.now();
 let firstIdleMs: number | null = null;
 
-const title = new PlaceTitle({
-  onPick: (p) => flyToPlace(p),
-  search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
-});
+// Cronologia dei luoghi: solo nel browser; alla prima apertura sono i luoghi del prototipo.
+const placeHistory = new PlaceHistory(browserStorage(), PLACES.map(entryFromPlace));
+const title = new PlaceTitle(
+  {
+    onPick: (p) => flyToPlace(p),
+    search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
+    searchOnSubmit: (q, signal) => searchNominatim(q, map.getCenter().toArray() as [number, number], signal),
+  },
+  placeHistory,
+);
 title.set(placeLocality(START_PLACE));
 
 const rail = new ControlRail(
@@ -231,9 +270,11 @@ rail.addToggles([
       const mode: TerrainMode = on ? 'dsm' : 'hd';
       state.terrain = mode;
       save();
-      // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
-      // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
-      rebuildStyle();
+      // Stesse sorgenti, altro protocollo: MapLibre ricarica le tessere e mostra le vecchie finché le nuove
+      // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
+      // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
+      setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
+      applySlopePalette();
     },
   },
   {
@@ -329,7 +370,93 @@ sheet.addSection(
     applyTrails();
   }).root,
 );
+// Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
+const stravaPanel = new StravaPanel(
+  { tracks: state.stravaTracks, heat: state.stravaHeat },
+  {
+    connect: () => strava.connect(),
+    refresh: () => void strava.sync(),
+    disconnect: () => void strava.disconnect(),
+    fit: () => strava.fit(),
+    setShow: (s) => {
+      state.stravaTracks = s.tracks;
+      state.stravaHeat = s.heat;
+      save();
+      strava.setShow(s);
+    },
+  },
+);
+sheet.addSection(stravaPanel.root);
+// Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
+const myPanel = new MyActivitiesPanel(
+  { tracks: state.myTracks, heat: state.myHeat },
+  {
+    import: (files) => void myActivities.import(files),
+    fit: () => myActivities.fit(),
+    clear: () => void myActivities.clear(),
+    setShow: (s) => {
+      state.myTracks = s.tracks;
+      state.myHeat = s.heat;
+      save();
+      myActivities.setShow(s);
+    },
+  },
+);
+sheet.addSection(myPanel.root);
+const myActivities = new MyActivitiesController({
+  map,
+  panel: myPanel,
+  store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
+  show: { tracks: state.myTracks, heat: state.myHeat },
+  beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
+  confirm: confirmDialog,
+});
+map.on('style.load', () => myActivities.applyToStyle());
+void myActivities.init();
+// Trascinare i file sulla mappa li importa (solo se ce n'è almeno uno riconosciuto).
+const mapEl = map.getContainer();
+mapEl.addEventListener('dragover', (e) => {
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+mapEl.addEventListener('drop', (e) => {
+  const files = [...(e.dataTransfer?.files ?? [])].filter((f) => isImportable(f.name));
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (!files.length) return;
+  // Pannello aperto sulla sezione, per vedere avanzamento ed esito.
+  sheet.setOpen(true);
+  myPanel.root.scrollIntoView({ block: 'nearest' });
+  void myActivities.import(files);
+});
+const strava = new StravaController({
+  map,
+  panel: stravaPanel,
+  client: new StravaClient({ workerUrl: WORKER_URL, store: localStorage }),
+  store: localStorage,
+  session: sessionStorage,
+  show: { tracks: state.stravaTracks, heat: state.stravaHeat },
+  // Sopra foto e sentieri, sotto i nomi.
+  beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
+});
+map.on('style.load', () => strava.applyToStyle());
+void strava.init();
 sheet.addSection(offline.root);
+// Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
+// quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
+if (import.meta.env.DEV)
+  sheet.addSection(
+    new DemSimPanel((sim) => {
+      demSim = sim;
+      dtm.setSimulation(sim);
+      dsm.setSimulation(sim);
+      slopeTiles.clear();
+      slopeTilesDsm.clear();
+      reloadHdSources();
+      applySlopePalette();
+    }).root,
+  );
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
 // camera inclinata i bordi della mappa arrivano all'orizzonte).
@@ -378,7 +505,7 @@ function styleNow(): maplibregl.StyleSpecification {
     osmTrailsUrl,
     sport: state.sport,
     contours: { url: contoursUrl, visible: state.contours },
-    extraDemAttribution: demExtra(state.terrain),
+    extraDemAttribution: demExtra,
     highQuality,
     slope: { visible: state.slope, palette: state.slopePalette },
   });
@@ -390,9 +517,25 @@ const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm)
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
-  const before = LABEL_LAYER_IDS.find((id) => map.getLayer(id));
+  // Sotto le attività (importate e Strava) e i nomi.
+  const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)))) map.addLayer(l, before);
 }
+
+/**
+ * Ricarica le sorgenti del terreno HD (rilievo e ombreggiatura) senza ricostruire lo stile: MapLibre segna le tessere
+ * come scadute e continua a mostrarle finché la nuova versione non è pronta, poi le sostituisce una alla volta.
+ */
+function reloadHdSources(protocol?: string): void {
+  for (const [id, src] of Object.entries(map.getStyle().sources)) {
+    const tiles = 'tiles' in src ? src.tiles : undefined;
+    if (!tiles?.some((t) => t.startsWith(`${HD_PROTOCOL}://`) || t.startsWith(`${DSM_PROTOCOL}://`))) continue;
+    map.getSource<maplibregl.RasterDEMTileSource>(id)?.setTiles(protocol ? tiles.map((t) => t.replace(/^[a-z]+:\/\//, `${protocol}://`)) : tiles);
+  }
+}
+
+/** Terreno nudo o con edifici e alberi: cambia il protocollo delle sorgenti HD, tessera per tessera. */
+const setHdProtocol = (protocol: string): void => reloadHdSources(protocol);
 
 function rebuildStyle(): void {
   map.setStyle(styleNow(), { diff: false });
@@ -510,7 +653,7 @@ function flyToPlace(p: Place | SearchResult): void {
   const meta = 'detail' in p ? p.detail : placeLocality(p).meta;
   picked = { name: p.name, meta, lng: p.center[0], lat: p.center[1] };
   // I luoghi salvati hanno una vista scelta; i risultati di ricerca tengono l'orientamento attuale.
-  const view = 'bearing' in p ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
+  const view = p.bearing !== undefined && p.pitch !== undefined ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
   map.flyTo({ center: p.center, zoom: p.zoom, ...view, duration: 2600, essential: true });
 }
 
@@ -613,6 +756,8 @@ async function updateInfo(): Promise<void> {
         : at.layer.label === HD_DEM.tn05.label || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona (DTM e DSM)
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS ${at.layer.id.startsWith('no-') ? 'di Kartverket' : 'provinciale'}${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
+    const note = simulationNote(demSim);
+    if (terrain && note) terrain = { ...terrain, detail: `${terrain.detail} · ${note}` };
   } else {
     terrain = mapterhornAt();
   }
@@ -679,6 +824,23 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'e') map.easeTo({ bearing: map.getBearing() + 15, duration: 200 });
   if (e.key === 'w') map.easeTo({ pitch: Math.min(85, map.getPitch() + 5), duration: 200 });
   if (e.key === 's') map.easeTo({ pitch: Math.max(0, map.getPitch() - 5), duration: 200 });
+});
+
+// Posizione condivisa da un'altra app (menu Condividi di Android, link geo:): volo e segnaposto.
+const sharedPin = new SharedPin(map);
+void openSharedFromUrl({
+  workerUrl: WORKER_URL,
+  notify: (t) => notices.message('condivisione', t, 12_000),
+  geocode: async (q) => {
+    // Una sola ricerca per condivisione: se Photon non risponde, Nominatim (ricerca esplicita, ammessa dalla policy).
+    const near = map.getCenter().toArray() as [number, number];
+    const [r] = await searchPlaces(q, near, AbortSignal.timeout(8000)).catch(() => searchNominatim(q, near, AbortSignal.timeout(10_000)));
+    return r ? { lat: r.center[1], lng: r.center[0], label: r.name } : null;
+  },
+  onLocation: (p) => {
+    sharedPin.show(p);
+    flyToPlace({ name: p.label ?? 'Posizione condivisa', detail: coordsText(p.lat, p.lng), center: [p.lng, p.lat], zoom: arrivalZoom(p.zoom) });
+  },
 });
 
 // Solo in sviluppo: espone mappa e DEM per lo script di verifica (scripts/smoke.mjs).

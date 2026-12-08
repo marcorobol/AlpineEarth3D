@@ -3,6 +3,7 @@ import { sampleTile, type DemLayer } from './layers';
 import { decodeTerrarium, encodeTerrarium } from '../lib/terrarium';
 import { LruCache } from '../lib/async';
 import { lngLatTo3857, tileBounds3857 } from '../lib/mercator';
+import { blockFactor, crop, NO_SIMULATION, roundHeights, simMargin, smooth, type DemSimulation } from './simulate';
 
 export const HD_TILE_SIZE = 256;
 
@@ -26,6 +27,16 @@ export class HdDem {
   private stats = { tiles: 0, totalMs: 0 };
 
   constructor(readonly layers: DemLayer[]) {}
+
+  /** Simulazione attiva (sessione): passo più grossolano e arrotondamento delle quote. */
+  private sim: DemSimulation = NO_SIMULATION;
+
+  /** Cambia la simulazione e svuota le tessere già costruite (il chiamante ricarica le sorgenti della mappa). */
+  setSimulation(sim: DemSimulation): void {
+    this.sim = sim;
+    this.tiles.clear();
+    this.info.clear();
+  }
 
   tile(z: number, x: number, y: number): Promise<ArrayBuffer> {
     const key = `${z}/${x}/${y}`;
@@ -65,8 +76,8 @@ export class HdDem {
   private async build(z: number, x: number, y: number): Promise<ArrayBuffer> {
     const t0 = performance.now();
     const n = HD_TILE_SIZE;
-    const layerData = await Promise.all(this.layers.map((l) => sampleTile(l, z, x, y, n)));
-    const { elev, src } = fuseByPriority(layerData, n * n);
+    const { elev, src } = await this.fused(z, x, y, n);
+    roundHeights(elev, this.sim.roundM);
     const canvas = new OffscreenCanvas(n, n);
     const ctx = canvas.getContext('2d')!;
     const img = ctx.createImageData(n, n);
@@ -78,6 +89,27 @@ export class HdDem {
     this.stats.totalMs += ms;
     this.info.set(`${z}/${x}/${y}`, { z, x, y, src, histogram: sourceHistogram(src, this.layers.length), ms });
     return blob.arrayBuffer();
+  }
+
+  /**
+   * Quote fuse della tessera n×n. Con un passo simulato si legge un margine attorno, si filtra e si ritaglia: così le
+   * tessere vicine combaciano.
+   */
+  private async fused(z: number, x: number, y: number, n: number): Promise<{ elev: Float32Array; src: Uint8Array }> {
+    const b = tileBounds3857(z, x, y);
+    // Lato a terra del pixel al centro della tessera.
+    const lat = Math.atan(Math.sinh((b.minY + b.maxY) / 2 / 6378137));
+    const k = blockFactor(this.sim.stepM, ((b.maxX - b.minX) / n) * Math.cos(lat));
+    const pad = simMargin(k);
+    if (!pad) return fuseByPriority(await Promise.all(this.layers.map((l) => sampleTile(l, z, x, y, n))), n * n);
+    const m = n + 2 * pad;
+    const d = ((b.maxX - b.minX) / n) * pad;
+    const box = { minX: b.minX - d, maxX: b.maxX + d, minY: b.minY - d, maxY: b.maxY + d };
+    const { elev, src } = fuseByPriority(await Promise.all(this.layers.map((l) => l.sampleBox(box, m, z))), m * m);
+    smooth(elev, m, k);
+    const keep = new Uint8Array(n * n);
+    for (let y = 0; y < n; y++) keep.set(src.subarray((y + pad) * m + pad, (y + pad) * m + pad + n), y * n);
+    return { elev: crop(elev, m, pad), src: keep };
   }
 
   /**

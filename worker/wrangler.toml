@@ -18,4 +18,7 @@ bucket_name = "alpine-earth-dem"
 # Secret (NON qui): credenziale OAuth del Copernicus Data Space Ecosystem per /s2/...
 #   npx wrangler secret put CDSE_CLIENT_ID     --config worker/wrangler.toml
 #   npx wrangler secret put CDSE_CLIENT_SECRET --config worker/wrangler.toml
+# Secret (NON qui): applicazione API Strava personale per /strava/... (strava.com/settings/api)
+#   npx wrangler secret put STRAVA_CLIENT_ID     --config worker/wrangler.toml
+#   npx wrangler secret put STRAVA_CLIENT_SECRET --config worker/wrangler.toml
 # In locale (`wrangler dev`): file worker/.dev.vars, ignorato da Git.

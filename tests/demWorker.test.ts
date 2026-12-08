@@ -55,13 +55,14 @@ describe('handleDem', () => {
     expect((await handleDem(req('/dem/tn-dsm-05.pmtiles'), env)).status).toBe(404); // archivio di prova non più pubblicato
     expect((await handleDem(req('/dem/x/../tn-dsm-sella-1.pmtiles.bak'), env)).status).toBe(404);
     expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', { ...ORIGIN, Range: 'bytes=2000-' }), env)).status).toBe(416);
-    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles'), env)).status).toBe(404); // ammesso ma non caricato
+    expect((await handleDem(req('/dem/tn-dtm-sella-2.pmtiles'), env)).status).toBe(404); // ammesso ma non caricato
     expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles'), ENV)).status).toBe(503);
   });
 
   it('serves the DTM archives of the same zones (Alta definizione)', () => {
-    for (const id of ['tn-dtm-sella-1', 'tn-dtm-sella-2', 'tn-dtm-marmolada-1', 'tn-dtm-marmolada-2', 'tn-dtm-catinaccio', 'tn-dtm-pale'])
-      expect(DEM_ARCHIVES).toContain(id);
+    for (const id of ['tn-dtm-sella-1', 'tn-dtm-sella-2']) expect(DEM_ARCHIVES).toContain(id);
+    // Zone tolte il 2026-12-08: il Worker non le serve più.
+    for (const id of ['tn-dsm-pale', 'tn-dtm-pale', 'tn-dsm-marmolada-2', 'tn-dtm-catinaccio']) expect(DEM_ARCHIVES).not.toContain(id);
   });
 
   it('answers the CORS preflight for Range', async () => {

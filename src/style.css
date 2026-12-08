@@ -243,6 +243,43 @@ output,
   color: var(--notte-2);
 }
 
+/* Voce della cronologia: scelta a sinistra, "×" per rimuoverla a destra */
+.place-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.place-list li[aria-selected='true'] .pl-remove {
+  background: none;
+  box-shadow: none;
+}
+
+.place-list .pl-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-list .pl-remove {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--notte-3);
+}
+
+.place-list .pl-remove:hover,
+.place-list .pl-remove:focus-visible {
+  color: var(--notte);
+}
+
+.pl-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* ------------------------------------------------ avvisi */
 .notices {
   display: flex;
@@ -1121,4 +1158,164 @@ output,
     visibility: hidden;
   }
 
+}
+
+/* ------------------------------------------------ posizione condivisa */
+/* MapLibre posiziona il segnaposto con transform: la goccia ruotata è un elemento interno. */
+.shared-pin {
+  width: 26px;
+  height: 34px;
+  cursor: pointer;
+}
+
+.shared-pin > span {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--enrosadira);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.shared-pin-popup .maplibregl-popup-content {
+  font-family: var(--font);
+  color: var(--notte);
+  border-radius: var(--r-s);
+  padding: 10px 12px;
+  box-shadow: var(--shadow);
+}
+
+.shared-pin-popup strong {
+  display: block;
+  font-size: 14px;
+}
+
+.shared-pin-popup p {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  color: var(--notte-2);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.shared-pin-remove {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--ghiaione);
+  background: var(--calcare-solid);
+  color: var(--notte);
+  cursor: pointer;
+}
+
+/* Le mie attività Strava */
+.strava-msg {
+  font-weight: 600;
+}
+
+.sheet-btn.strava-connect {
+  background: #fc5200;
+  border-color: #fc5200;
+  color: #fff;
+}
+
+.strava-powered a {
+  color: #fc5200;
+  font-weight: 700;
+}
+
+.strava-legend {
+  list-style: none;
+  margin: 8px 0 4px;
+  padding: 0 10px;
+  font-size: 12.5px;
+  columns: 2;
+  column-gap: 12px;
+}
+
+.strava-legend li {
+  break-inside: avoid;
+  padding: 1px 0;
+}
+
+.strava-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+  vertical-align: -1px;
+}
+
+.strava-n {
+  color: var(--notte-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.strava-pop {
+  display: grid;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--notte);
+}
+
+.strava-pop-meta,
+.strava-pop-more {
+  color: var(--notte-2);
+}
+
+/* Brand guidelines Strava: "View on Strava" in grassetto e arancio #FC5200. */
+.strava-view {
+  margin-top: 4px;
+  color: #fc5200;
+  font-weight: 700;
+}
+
+/* Le mie attività importate da file */
+.strava-note {
+  color: var(--notte-2);
+  font-size: 12.5px;
+}
+
+.my-activities .sheet-btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Simulazione del terreno */
+.demsim-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+
+.demsim-value {
+  justify-self: end;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.demsim-step input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--notte);
+}
+
+.devmode {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: middle;
+  color: #fff;
+  background: #8a4fd8;
 }

@@ -50,6 +50,11 @@ export class SlopeTiles {
 
   constructor(private readonly hd: HdDem) {}
 
+  /** Scarta le quote derivate dopo un cambio del DEM sottostante. */
+  clear(): void {
+    this.heights.clear();
+  }
+
   async tile(z: number, x: number, y: number, paletteId: string): Promise<ArrayBuffer> {
     const n = HD_TILE_SIZE;
     // Prima la tessera e le vicine (il DEM può essere ancora in arrivo), poi il cronometro.

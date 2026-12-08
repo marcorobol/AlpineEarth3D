@@ -65,7 +65,8 @@ export function demSource(mode: TerrainMode, extra: string[] = [], meshFactor = 
       tileSize: (overlay ? HD_TILE_SIZE * TERRAIN_DEM_FACTOR : HD_TILE_SIZE) / meshFactor,
       maxzoom: HD_DEM.maxzoom,
       encoding: 'terrarium',
-      attribution: [...(mode === 'dsm' ? [HD_DEM.dsmAttribution] : []), ...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
+      // Uguale con e senza edifici e alberi: il cambio di modo cambia solo le tessere della sorgente.
+      attribution: [HD_DEM.dsmAttribution, ...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
     };
   }
   return {

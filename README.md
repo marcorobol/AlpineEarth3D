@@ -8,6 +8,7 @@ Requisiti: Node.js ≥ 20 (testato con 24), browser con WebGL2.
 
 ```bash
 npm install
+cp .env.example .env.local   # facoltativo: variabili commentate, tutte con un ripiego se vuote
 ```
 
 ```bash
@@ -42,6 +43,12 @@ Il workflow `.github/workflows/pages.yml` a ogni push su `main` esegue `npm run 
    WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker npm run dev
    ```
    Il server di sviluppo inoltra `/cf-worker/...` al Worker: il browser non deve raggiungere la porta 8787 (utile con inoltro di porta). Per usare il Worker distribuito: `WORKER_DEV_TARGET=https://alpine-earth-pat-proxy.alpine-earth.workers.dev`.
+   **Strava (facoltativo, percorso `/strava/` del Worker, `worker/strava.ts`)**: per vedere le proprie attività serve un'applicazione API Strava personale. Su https://www.strava.com/settings/api si crea l'app (nome senza la parola "Strava", sito `https://marcorobol.github.io/AlpineEarth3D/`, *Authorization Callback Domain* `marcorobol.github.io`; `localhost` e `127.0.0.1` sono sempre ammessi per lo sviluppo), poi si salvano "Client ID" e "Client Secret" solo come secret del Worker:
+   ```bash
+   npx wrangler secret put STRAVA_CLIENT_ID --config worker/wrangler.toml
+   npx wrangler secret put STRAVA_CLIENT_SECRET --config worker/wrangler.toml
+   ```
+   Il Worker usa il secret solo per scambiare, rinnovare e revocare i token; il `client_id` (pubblico) arriva al browser da `/strava/config`, quindi non serve ricompilare il sito. Senza secret la sezione Strava dice "non configurato". Token e attività restano nel `localStorage` del browser. In sviluppo l'origine (es. `http://localhost:5173`) deve essere in `ALLOWED_ORIGINS`.
 2. **GitHub** → Settings → Secrets and variables → Actions: `PAT_WMS_PROXY` = URL del Worker stampato da wrangler, es. `https://alpine-earth-pat-proxy.<sottodominio>.workers.dev` (non il solo sottodominio; come *Variable* o *Secret*; l'URL non è riservato, finisce nel JS pubblico).
 3. **GitHub** → Settings → Pages → Source: *GitHub Actions*.
 
@@ -89,7 +96,16 @@ npx wrangler r2 object put alpine-earth-dem/tn-dsm-sella-1.pmtiles --file data/t
 
 **DTM 0,5 m delle stesse zone** (terreno nudo per "Alta definizione"): `npm run tiles:fetch -- --dtm` scarica i fogli DTM (cache `data/raw/tn-lidar-2014-dtm-05/`, cartelle `data/raw/tn-dtm-<zona>`), poi gli stessi tre passi con i nomi `tn-dtm-…` (es. `MAXZ=18 npm run tiles:tn -- data/raw/tn-dtm-sella-1 data/tiles/tn-dtm-sella-1`). Gli id sono ricavati dalle zone DSM (`dtmArchiveIds` in `demArchives.ts`).
 
-**Tutto il Trentino a z16** (~1,6 m/px, sotto le zone a piena risoluzione): `npm run tiles:region` scarica a blocchi i 25.201 fogli dell'indice ufficiale (194 GB), calcola z16 come media delle celle 0,5 m sotto ogni pixel e z15–z12 dentro ogni blocco z12, e cancella ogni foglio dopo l'ultimo blocco che lo usa (riprende da dove si è fermato: marcatori in `data/tiles/tn-dsm-region/.done/`). Poi `npm run tiles:region:pack` crea gli archivi `tn-dsm-z16-NN.pmtiles` sotto i 300 MiB e rigenera `src/config/tnDsmRegion.ts`; si caricano come sopra.
+**Tutto il Trentino a z16** (~1,6 m/px, sotto le zone a piena risoluzione): `npm run tiles:region` scarica a blocchi i 25.201 fogli dell'indice ufficiale (194 GB), calcola z16 come media delle celle 0,5 m sotto ogni pixel e z15–z12 dentro ogni blocco z12, e cancella ogni foglio dopo l'ultimo blocco che lo usa (riprende da dove si è fermato: marcatori in `data/tiles/tn-dsm-region/.done/`). Con `--dtm` (`npm run tiles:region -- --dtm`) fa lo stesso per il DTM (terreno nudo) in `data/tiles/tn-dtm-region/`. Poi il formato compatto, quote arrotondate a 10 cm e WebP senza perdita (Python con Pillow e numpy):
+
+```bash
+python -I scripts/dem/compact_tiles.py data/tiles/tn-dsm-region data/tiles/tn-dsm-region-c
+python -I scripts/dem/compact_tiles.py data/tiles/tn-dtm-region data/tiles/tn-dtm-region-c
+npm run tiles:region:pack                # archivi tn-dsm-c16-NN.pmtiles, rigenera src/config/tnDsmRegion.ts
+npm run tiles:region:pack -- --dtm       # archivi tn-dtm-c16-NN.pmtiles, rigenera src/config/tnDtmRegion.ts
+```
+
+Gli archivi stanno sotto i 300 MiB e si caricano come sopra. Su una cartella di PNG (senza `.webp`) il pacchetto fa archivi PNG `tn-dsm-z16-NN`, come la prima versione.
 
 **Sentieri OpenStreetMap del Nord-Est** (numeri dei percorsi, difficoltà, ferrate): scaricare `https://download.geofabrik.de/europe/italy/nord-est-latest.osm.pbf` in `data/raw/osm/`, poi
 ```sh
@@ -129,12 +145,14 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Trascina per spostarti, tasto destro (o Ctrl + trascina) per ruotare e inclinare attorno al punto cliccato, che resta fermo sullo schermo, rotellina per lo zoom.
 - Pulsante posizione (colonna a destra, sotto lo zoom): chiede il permesso al browser, porta la mappa sulla tua posizione e la segue con un punto blu e il cerchio di precisione; di nuovo: ricentra; con la mappa già centrata: disattiva. Funziona solo in HTTPS o su localhost.
 - Colonna a destra: zoom, rotazione, bussola (clic = nord), inclinazione. Il rilievo è sempre in scala reale (nessuna esagerazione verticale).
-- Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
+- Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM). A campo vuoto mostra la cronologia dei luoghi scelti (all'inizio i luoghi del prototipo, poi i più recenti in cima, massimo 30); "×" o Maiusc+Canc toglie una voce. La cronologia resta solo nel browser (localStorage).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
-- Titolo in alto a sinistra: menu dei luoghi del prototipo.
 - Colonna a destra: zoom, posizione, bussola (tocco: nord), interruttori per edifici e alberi in rilievo, strade e sentieri (con i numeri SAT/AVS e le Alte Vie), nomi, curve di livello e ombreggiatura, pendenze (vedi sotto), "Migliora la qualità" (dopo una conferma: mesh 2× più fitta e foto lontane più nitide, circa 2,5× dati; solo per la sessione), inclinazione.
 - "Livelli": fotografie disponibili nella zona guardata ("Migliore per zona", archivio, "Tutto il mondo": Esri World Imagery con la chiave, Sentinel-2 2024 senza nubi; "Solo rilievo" senza foto con ombreggiatura; "Sentinel-2 di un giorno a scelta": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; in tutto il mondo), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione, uso offline.
 - Barra in basso: una riga con fonte fotografica, terreno e quota al centro; toccandola si aprono risoluzione, data, origine del terreno e coordinate. Sotto, le attribuzioni delle sole fonti nella vista; "ⓘ Fonti" apre l'elenco completo con le licenze (`src/map/credits.ts`, `src/ui/credits.ts`).
+
+- "Livelli" → "Le mie attività": "Importa attività" (o trascina i file sulla mappa) con l'archivio di Strava o file GPX, FIT, TCX (anche `.gz`) di Garmin, Komoot, Suunto e altri; tracce colorate per sport sul terreno 3D (tocco: nome, sport, data, km, dislivello, tempo; "View on Strava" se l'id è noto), "Mappa di calore", "Inquadra le tracce", "Elimina le attività importate". I file sono letti solo nel browser (Web Worker) e le tracce, semplificate a 5 m, restano in IndexedDB; nulla viene inviato. Per avere l'archivio di Strava: su strava.com, Impostazioni → Il mio account → "Scarica o elimina il tuo account" → "Richiedi un archivio" (nell'aiuto di Strava, in inglese: "Download your account" → "Get Started" → "Request download"; le voci italiane possono differire); dopo qualche ora arriva un'email con il link a un `.zip` con `activities.csv` e la cartella `activities/` (file `.fit.gz`, `.gpx.gz`, `.tcx.gz`). Si importa il `.zip` così com'è, senza estrarlo (anche più `.zip` o file singoli insieme). Codice in `src/activities/`.
+- "Livelli" → "Le mie attività Strava" (solo se il Worker ha i secret Strava; creare l'app API Strava ora richiede un abbonamento a pagamento, quindi di norma nascosta): "Collega Strava", poi tracce colorate per sport sul terreno 3D (tocco: nome, data, distanza, dislivello, "View on Strava"), "Mappa di calore", "Inquadra le tracce", "Aggiorna", "Scollega" (revoca e cancella i dati dal browser). Le attività si riscaricano dopo 48 ore e si cancellano dopo 7 giorni (regole Strava). Codice in `src/strava/`.
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
 
@@ -150,13 +168,20 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - Pannello Livelli → "Uso offline": spazio occupato, "Non cancellare i dati salvati" (`navigator.storage.persist`) e "Svuota le tessere salvate". Senza rete si vedono solo le zone già visitate o scaricate.
 - "Scarica questa zona" (stesso pannello): l'area dello schermo vista dall'alto, allargata del 50%, dal livello 8 fino al dettaglio scelto (zoom 10–18). "Calcola" mostra tessere per fonte e peso stimato (media delle tessere già salvate per server, altrimenti valori indicativi); "Scarica" le chiede con 6 richieste contemporanee e al massimo una ogni 75 ms per server (sotto il limite di 1200/min di swisstopo), con barra di avanzamento e "Annulla". Fonti: quelle degli strati visibili (fotografie del set scelto, terreno attivo, nomi, curve) tranne il Satellite del giorno. Massimo 20.000 tessere per volta. Codice in `src/offline/tiles.ts` (calcoli, testati) e `src/offline/download.ts`.
 
+### Aprire una posizione ricevuta (WhatsApp, Google Maps, altre app)
+- Solo Android con Chrome: installa l'app dal sito pubblicato (menu ⋮ → "Installa app" / "Aggiungi a schermata Home"). Da quel momento "Alpine 3D" compare nel menu Condividi di Android.
+- Da WhatsApp: apri la posizione ricevuta (si apre Google Maps), poi Condividi → Alpine 3D. Funziona anche condividendo direttamente un messaggio con un link di mappa o delle coordinate (tieni premuto il messaggio → Condividi). La mappa vola sul punto e mostra un segnaposto con il nome; tocca il segnaposto per le coordinate o per toglierlo.
+- Link riconosciuti: `geo:`, Google Maps (anche i link brevi `maps.app.goo.gl`, risolti dal Worker), Apple Maps, OpenStreetMap, Komoot e altri link con le coordinate, coordinate scritte (`46.50921, 11.82512` o `46°30'33"N 11°49'30"E`). Regole e test in `src/lib/sharedLocation.ts` e `tests/sharedLocation.test.ts`.
+- Per provarlo in locale senza telefono: `http://localhost:5173/?text=https%3A%2F%2Fmaps.google.com%2F%3Fq%3D46.50921%2C11.82512` oppure `/?geo=geo%3A46.47%2C11.86`.
+- Il menu "Apri con" dei link `maps.google.com` e dei link `geo:` su Android non può elencare un'app web: vedi Limiti noti.
+
 ## Struttura
 
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre). `slope.ts` (pendenza di una griglia di quote: finestra di circa 10 m, margini dalle tessere vicine; funzioni pure) e `slopeTiles.ts` (protocolli `hdslope://` e `hdslopedsm://`: tessere colorate derivate dalle tessere DEM già in cache). `src/config/slopePalettes.ts`: le due colorazioni.
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
-- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`) e archivi DEM PMTiles dal bucket R2 (`dem.ts`). `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
+- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`), archivi DEM PMTiles dal bucket R2 (`dem.ts`), link brevi di mappe condivise risolti nel link completo (`shortLink.ts`, `/link`) e token Strava (`strava.ts`). `src/activities/`: importazione da file (ZIP, gzip, GPX/TCX, FIT, activities.csv, semplificazione, Web Worker, IndexedDB) e strati/popup comuni delle tracce. `src/strava/`: polilinee, attività → GeoJSON, copia locale, client OAuth/API, strati e controllore. `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
 - `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
@@ -177,6 +202,9 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Esri World Imagery (solo con la chiave Esri nella build): da z12 in tutto il mondo, sotto le ortofoto ufficiali; risoluzione e data variabili e non mostrate. Non disponibile offline (il contratto ammette solo la cache di 24 h). Esaurita la quota mensile gratuita (2 milioni di tessere) si torna a Sentinel-2 fino al mese dopo.
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
 - Offline si vedono solo le zone già visitate (o scaricate), ai livelli di zoom già caricati; la ricerca dei luoghi e il "Satellite del giorno" di date mai viste richiedono la rete.
+- Posizioni condivise: solo Android con Chrome e l'app installata (Web Share Target); iPhone/iPad (Safari) e Firefox non permettono a un'app web di ricevere condivisioni. L'app non compare nel menu "Apri con" di Android per i link `maps.google.com` né per i link `geo:` (solo le app native possono registrarli; `protocol_handlers` per `geo:` funziona solo con Chrome desktop). I link brevi richiedono la rete e il Worker; se portano a un indirizzo senza coordinate la posizione è cercata per nome e va verificata.
+- Attività da file: il formato di `activities.csv` non è documentato da Strava (colonne riconosciute: quelle inglesi note da parser di terzi e alcune varianti italiane ipotetiche; altrimenti nome dal file, sport dal file, misure calcolate). Dislivello e tempo in movimento calcolati dai file sono stime. Non provato con un archivio Strava reale: solo archivi generati con la stessa struttura. Le tracce restano nel browser finché non le elimini o non cancelli i dati del sito.
+- Strava: tracce dalla polilinea riassuntiva (semplificata da Strava), non dal GPS completo; al più 4.000 attività per scaricamento e circa 1.500–5.000 nel browser (spazio del `localStorage`); con molte attività il limite di 100 letture ogni 15 minuti dell'applicazione può interrompere lo scaricamento (si riprova con "Aggiorna"). Non provato con un account Strava reale.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
 - Pendenze: stima su circa 10 m (finestra adattata allo zoom); da zoom 10 in su, e lontano (tessere z10–z12, 26–210 m per pixel) è una media sull'area. L'aspetto cambia dove cambia la fonte del terreno (al Piz Boè: DTM Bolzano 2,5 m contro Mapterhorn 5 m lungo il confine di provincia). Con edifici e alberi accesi conta anche la loro superficie. Vicino ai buchi del dato la finestra si restringe e la stima è più grossolana. Confrontata con la pendenza ufficiale della Provincia di Bolzano su una sola finestra (Sassolungo): come a schermo a z15 errore assoluto medio 1,3° (SOURCES.md).
 

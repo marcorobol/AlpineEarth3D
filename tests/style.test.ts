@@ -21,11 +21,13 @@ describe('buildStyle', () => {
     });
   });
 
-  it('DSM terrain uses its own protocol and credits the Bolzano DSM; HD does not', () => {
+  it('DSM terrain uses its own protocol; both HD modes credit the DSM (the toggle only swaps the tiles)', () => {
     const dem = style('dsm').sources['dem-terrain'] as { tiles: string[]; attribution: string };
     expect(dem.tiles).toEqual(['hddsm://{z}/{x}/{y}']);
     expect(dem.attribution).toContain('DSM 0,5 m');
-    expect((style('hd').sources['dem-terrain'] as { attribution: string }).attribution).not.toContain('DSM');
+    const hd = style('hd').sources['dem-terrain'] as { tiles: string[]; attribution: string };
+    expect(hd.tiles).toEqual(['hddem://{z}/{x}/{y}']);
+    expect(hd.attribution).toBe(dem.attribution);
     expect(style('dsm').terrain?.exaggeration).toBe(1);
   });
 

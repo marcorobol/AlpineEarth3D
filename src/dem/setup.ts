@@ -1,5 +1,5 @@
 import { FetchSource, PMTiles } from 'pmtiles';
-import { dtmArchiveIds, TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
+import { dtmArchiveIds, TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, TN_DTM_REGION_ARCHIVES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
 import { HD_DEM, MAPTERHORN, WORKER_URL } from '../config/sources';
 import { groundPixelM } from '../lib/mercator';
 import { Semaphore } from '../lib/async';
@@ -54,6 +54,13 @@ function localLayer(src: LocalSource, meta: LocalDemMeta, onError: (id: string, 
   });
 }
 
+/**
+ * Dove stanno gli archivi DEM: il Worker (`/dem/`, bucket R2) o, in sviluppo, `VITE_DEM_ARCHIVE_URL` (es. /local-dem
+ * per provare archivi nuovi in data/tiles prima di caricarli).
+ */
+const LOCAL_ARCHIVES = import.meta.env.VITE_DEM_ARCHIVE_URL?.trim().replace(/\/+$/, '');
+const DEM_ARCHIVE_BASE = LOCAL_ARCHIVES || (WORKER_URL ? `${WORKER_URL}/dem` : null);
+
 /** Margine (gradi) attorno alla zona: i fogli da 500 m e le tessere sporgono oltre il riquadro scelto. */
 const ZONE_MARGIN_DEG = 0.01;
 
@@ -64,12 +71,12 @@ const ZONE_MARGIN_DEG = 0.01;
  */
 function archiveLayer(
   id: string,
-  zone: Pick<DsmZone, 'bbox' | 'maxzoom'> & { blocks?: string[] },
+  zone: Pick<DsmZone, 'bbox' | 'maxzoom'> & { blocks?: string[]; format?: 'png' | 'webp' },
   label: string,
   onError: (id: string, e: unknown) => void,
   margin = ZONE_MARGIN_DEG,
 ): DemLayer {
-  const archive = new PMTiles(new FetchSource(`${WORKER_URL}/dem/${id}.pmtiles`));
+  const archive = new PMTiles(new FetchSource(`${DEM_ARCHIVE_BASE}/${id}.pmtiles`));
   const blocks = zone.blocks ? new Set(zone.blocks) : null;
   const [w, s, e, n] = zone.bbox;
   return xyzTerrariumLayer({
@@ -86,7 +93,7 @@ function archiveLayer(
     hasTile: blocks ? (z, x, y) => z >= 12 && blocks.has(`${x >> (z - 12)}/${y >> (z - 12)}`) : undefined,
     getTile: async (z, x, y) => {
       const r = await archive.getZxy(z, x, y);
-      return r ? new Blob([r.data], { type: 'image/png' }) : null;
+      return r ? new Blob([r.data], { type: zone.format === 'webp' ? 'image/webp' : 'image/png' }) : null;
     },
     onError,
   });
@@ -95,7 +102,7 @@ function archiveLayer(
 /** Strati DSM Trentino: cartella locale (sviluppo, area di prova) e archivi delle zone sul Worker. */
 function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e: unknown) => void): DemLayer[] {
   const local = localMetaDsm ? [localLayer(HD_DEM.tnDsm05, localMetaDsm, onError)] : [];
-  if (!WORKER_URL) return local;
+  if (!DEM_ARCHIVE_BASE) return local;
   // Prima le zone a piena risoluzione, poi tutto il Trentino a z16 (confini = blocchi z12 esatti).
   return [
     ...local,
@@ -104,11 +111,16 @@ function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e:
   ];
 }
 
-/** DTM Trentino 0,5 m: cartella locale (sviluppo, area di prova) e archivi delle zone sul Worker. */
+/** DTM Trentino 0,5 m: cartella locale (sviluppo, area di prova), archivi della zona e di tutta la provincia sul Worker. */
 function tnDtmLayers(localMetaDtm: LocalDemMeta | null, onError: (id: string, e: unknown) => void): DemLayer[] {
   const local = localMetaDtm ? [localLayer(HD_DEM.tn05, localMetaDtm, onError)] : [];
-  if (!WORKER_URL) return local;
-  return [...local, ...TN_DSM_ZONES.flatMap((zone) => dtmArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tn05.label, onError)))];
+  if (!DEM_ARCHIVE_BASE) return local;
+  // Prima la zona a piena risoluzione, poi tutto il Trentino a z16 (confini = blocchi z12 esatti).
+  return [
+    ...local,
+    ...TN_DSM_ZONES.flatMap((zone) => dtmArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tn05.label, onError))),
+    ...TN_DTM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, HD_DEM.tn05.label, onError, 0)),
+  ];
 }
 
 /**

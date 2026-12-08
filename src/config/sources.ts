@@ -616,6 +616,9 @@ export const PLACES: Place[] = [
   { id: 'marmolada', name: 'Marmolada', group: 'Dolomiti', summitM: 3343, center: [11.8508, 46.4342], zoom: 13, pitch: 62, bearing: 170 },
   // Cima Tosa vista da Madonna di Campiglio (ovest).
   { id: 'brenta', name: 'Dolomiti di Brenta', group: 'Dolomiti', summitM: 3173, center: [10.8750, 46.1600], zoom: 12.8, pitch: 62, bearing: 100 },
+  // Carega e Sengio Alto visti da Recoaro (sud-est). Cima Carega 2259 m, la più alta delle Piccole Dolomiti:
+  // nodo OSM 304859594 (45.7240, 11.1301, ele=2259) e it.wikipedia "Cima Carega", verificati 2026-12-08.
+  { id: 'piccoledolomiti', name: 'Piccole Dolomiti', group: 'Prealpi venete', summitM: 2259, center: [11.1500, 45.7240], zoom: 12.4, pitch: 62, bearing: -55 },
   // Dal versante italiano (Courmayeur). Quota: misura 2023 (4805,6 m); varia di qualche metro con la neve.
   { id: 'montebianco', name: 'Monte Bianco', group: 'Alpi occidentali', summitM: 4806, center: [6.8652, 45.8326], zoom: 12.6, pitch: 62, bearing: -40 },
   // Corno Grande visto da Campo Imperatore (sud).

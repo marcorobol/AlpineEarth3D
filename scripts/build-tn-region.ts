@@ -1,6 +1,7 @@
 /**
  * DSM First LiDAR PAT 2014/2018 di tutto il Trentino → tessere Terrarium z12–z16 (~1,6 m/px).
- * Download autorizzato dall'utente il 2026-12-06 (indice ufficiale: 25.201 fogli, 194 GB).
+ * Download autorizzato dall'utente il 2026-12-06 (indice ufficiale: 25.201 fogli, 194 GB). Con `--dtm` lo stesso per il
+ * DTM (terreno nudo), autorizzato il 2026-12-08: cartella `2014_lidar_dtm_asc`, fogli `…_DTM.asc`.
  *
  * Lavora a blocchi = tessere z12 (~7 × 7 km): scarica i fogli che toccano il blocco, calcola z16 come
  * media delle celle 0,5 m sotto ogni pixel (niente campionamento puntuale, che darebbe aliasing su
@@ -8,7 +9,7 @@
  * Un foglio viene cancellato dopo l'ultimo blocco che lo usa (in disco pochi GB alla volta).
  * Riprende da dove si era fermato (marcatori in <uscita>/.done/).
  *
- *   npm run tiles:region -- [cartella uscita] [numero massimo di blocchi]
+ *   npm run tiles:region -- [--dtm] [cartella uscita] [numero massimo di blocchi]
  */
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -20,11 +21,15 @@ import { utm32To3857 } from '../src/lib/proj';
 import { encodeTerrarium } from '../src/lib/terrarium';
 import { encodePngRgba } from './lib/png';
 
-const BASE = 'https://siatservices.provincia.tn.it/stemdata/2014_lidar_dsmfirst_asc/';
-const INDEX = 'data/raw/tn-dsmfirst-index.txt';
-const CACHE = 'data/raw/tn-dsmfirst-region-cache';
-const OUT = process.argv[2] ?? 'data/tiles/tn-dsm-region';
-const MAX_BLOCKS = Number(process.argv[3] ?? Infinity);
+const DTM = process.argv.includes('--dtm');
+const args = process.argv.slice(2).filter((a) => a !== '--dtm');
+const PRODUCT = DTM ? 'dtm' : 'dsmfirst';
+const SHEET_RE = DTM ? /5h\d{9}_DTM\.asc/g : /5h\d{9}_DSMFirst\.asc/g;
+const BASE = `https://siatservices.provincia.tn.it/stemdata/2014_lidar_${PRODUCT}_asc/`;
+const INDEX = `data/raw/tn-${PRODUCT}-index.txt`;
+const CACHE = `data/raw/tn-${PRODUCT}-region-cache`;
+const OUT = args[0] ?? (DTM ? 'data/tiles/tn-dtm-region' : 'data/tiles/tn-dsm-region');
+const MAX_BLOCKS = Number(args[1] ?? Infinity);
 const BLOCK_Z = 12;
 const MAXZ = 16;
 const N = 256;
@@ -37,7 +42,7 @@ const WINDOW = 3;
 async function loadIndex(): Promise<string[]> {
   if (!existsSync(INDEX)) {
     const html = await (await fetch(BASE)).text();
-    const names = [...new Set(html.match(/5h\d{9}_DSMFirst\.asc/g) ?? [])].sort();
+    const names = [...new Set(html.match(SHEET_RE) ?? [])].sort();
     mkdirSync('data/raw', { recursive: true });
     writeFileSync(INDEX, names.join('\n') + '\n');
   }
