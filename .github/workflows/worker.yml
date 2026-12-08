@@ -9,6 +9,8 @@ on:
       - 'tests/*Worker.test.ts'
       - 'src/config/demArchives.ts'
       - 'src/config/tnDsmRegion.ts'
+      - 'src/config/tnDtmRegion.ts'
+      - 'src/config/osmTrails.ts'
       - '.github/workflows/worker.yml'
   workflow_dispatch:
 
