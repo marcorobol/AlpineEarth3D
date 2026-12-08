@@ -2,6 +2,7 @@ import { IMAGERY_SETS, S2_RECENT_ID, imageryById, ownSources, setAvailableIn, ty
 import { fmtDate, type S2Date } from '../lib/s2';
 import { fmt, h, svg } from './dom';
 import { ICON } from './icons';
+import { joinPanelGroup } from './panelGroup';
 
 export interface SheetState {
   imagerySet: string;
@@ -31,6 +32,7 @@ export class LayersSheet {
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
   private readonly links: HTMLElement;
+  private readonly closeOthers = joinPanelGroup(this);
 
   constructor(
     private state: SheetState,
@@ -79,12 +81,8 @@ export class LayersSheet {
     this.renderSets();
   }
 
-  /** Sezione aggiuntiva (es. uso offline), prima dei collegamenti in fondo. */
-  addSection(el: HTMLElement): void {
-    this.panel.insertBefore(el, this.links);
-  }
-
   setOpen(open: boolean): void {
+    if (open) this.closeOthers();
     if (open && this.panel.hidden) this.cb.onOpen?.();
     if (open) void Promise.resolve().then(() => this.refine());
     this.panel.hidden = !open;

@@ -408,8 +408,16 @@ output,
   pointer-events: auto;
 }
 
-.layers {
+.sheet-row {
   position: relative;
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+}
+
+/* I pannelli si aprono sopra la riga dei pulsanti, allineati a sinistra. */
+.layers {
+  position: static;
 }
 
 .layers-btn {
@@ -710,14 +718,16 @@ output,
 
   .layers-btn {
     height: 44px;
+    padding: 0 12px 0 10px;
+    gap: 6px;
   }
 
-  /* La riga del pulsante Livelli è larga quanto lo schermo: i tocchi a destra vanno ai comandi della colonna. */
-  .layers {
+  /* La riga dei pulsanti è larga quanto lo schermo: i tocchi a destra vanno ai comandi della colonna. */
+  .sheet-row {
     pointer-events: none;
   }
 
-  .layers > * {
+  .sheet-row .layers > * {
     pointer-events: auto;
   }
 

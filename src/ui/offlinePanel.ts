@@ -66,7 +66,7 @@ export class OfflinePanel {
       this.progress,
       this.dlText,
     ]);
-    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, actions, zone]);
+    this.root = h('div', { class: 'offline' }, [this.status, this.usage, actions, zone]);
   }
 
   /** La vista è cambiata: la stima precedente non vale più (salvo download in corso). */

@@ -34,6 +34,7 @@ import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
 import { SportPicker } from './ui/sportPicker';
+import { SheetButton } from './ui/sheetButton';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
 import { CreditsControl } from './ui/credits';
@@ -194,7 +195,6 @@ const sheet = new LayersSheet(
       updateStats();
     },
     onS2Date: (d) => applyS2Date(d),
-    onOpen: () => void offline.refresh(),
     covers,
   },
 );
@@ -288,15 +288,30 @@ const zoneDownloader: ZoneDownloader = {
   run: (plan, signal, onProgress) => runDownload(plan, downloadEnv, signal, onProgress),
 };
 const offline = new OfflinePanel(zoneDownloader);
-sheet.addSection(
-  new SportPicker(state.sport, (sport) => {
+// Pulsanti a parte accanto a "Livelli": attività (sentieri o MTB) e mappe offline.
+const sportInfo = (id: Sport) => SPORTS.find((x) => x.id === id)!;
+const sportIcon = (id: Sport) => (id === 'mtb' ? ICON.bike : ICON.hike);
+const sportButton: SheetButton = new SheetButton({
+  id: 'sport-panel',
+  title: 'Attività',
+  label: sportInfo(state.sport).short,
+  icon: sportIcon(state.sport),
+  content: new SportPicker(state.sport, (sport) => {
     state.sport = sport;
     save();
-    // Con l'interruttore spento la scelta vale per quando si riaccende.
+    sportButton.setLabel(sportInfo(sport).short, sportIcon(sport));
+    // Con l'interruttore dei sentieri spento la scelta vale per quando si riaccende.
     applyTrails();
   }).root,
-);
-sheet.addSection(offline.root);
+});
+const offlineButton = new SheetButton({
+  id: 'offline-panel',
+  title: 'Mappe offline',
+  label: 'Offline',
+  icon: ICON.download,
+  content: offline.root,
+  onOpen: () => void offline.refresh(),
+});
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
 // camera inclinata i bordi della mappa arrivano all'orizzonte).
@@ -313,7 +328,7 @@ const info = new InfoBar();
 app.append(
   h('div', { class: 'top-left' }, [title.root, notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [sheet.root, info.root]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'sheet-row' }, [sheet.root, sportButton.root, offlineButton.root]), info.root]),
   stats.root,
 );
 
