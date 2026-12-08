@@ -9,6 +9,8 @@ export interface PlaceTitleCallbacks {
   onPick(r: SearchResult | Place): void;
   /** Suggerimenti per il testo digitato; può fallire (rete): restano i luoghi del prototipo. */
   search(q: string, signal: AbortSignal): Promise<SearchResult[]>;
+  /** Ripiego su richiesta esplicita (Invio) quando `search` non risponde: un servizio che non ammette suggerimenti. */
+  searchOnSubmit?(q: string, signal: AbortSignal): Promise<SearchResult[]>;
 }
 
 /** Voce della lista: `saved` se sta nella cronologia (si può rimuovere). */
@@ -118,7 +120,32 @@ export class PlaceTitle {
     this.meta.hidden = false;
   }
 
+  /** Testo per cui i suggerimenti sono falliti; frecce usate dopo l'ultimo tasto (Invio sceglie la voce). */
+  private failedQuery = '';
+  private arrowUsed = false;
+
+  private async submitSearch(q: string): Promise<void> {
+    const presets = this.local(q);
+    this.pending?.abort();
+    const ctrl = new AbortController();
+    this.pending = ctrl;
+    this.render(presets, 'Ricerca…');
+    try {
+      const found = await this.cb.searchOnSubmit!(q, ctrl.signal);
+      if (ctrl.signal.aborted) return;
+      const remote = found.filter((r) => !presets.some((p) => norm(p.entry.name) === norm(r.name))).map((r): Item => ({ entry: entryFromResult(r), saved: false }));
+      const all = [...presets, ...remote];
+      this.failedQuery = '';
+      this.render(all, all.length ? '' : `Nessun luogo trovato per “${q}”.`);
+    } catch (err) {
+      if (ctrl.signal.aborted) return;
+      this.render(presets, 'Ricerca non disponibile al momento: restano i luoghi salvati.');
+      console.warn('[ricerca, ripiego]', err instanceof Error ? err.message : err);
+    }
+  }
+
   private onInput(): void {
+    this.arrowUsed = false;
     const q = this.input.value.trim();
     const presets = q ? this.local(q) : this.recent();
     clearTimeout(this.timer);
@@ -142,7 +169,11 @@ export class PlaceTitle {
         this.render(all, all.length ? '' : `Nessun luogo trovato per “${q}”.`);
       } catch (err) {
         if (ctrl.signal.aborted) return;
-        this.render(presets, 'Ricerca non disponibile al momento: restano i luoghi salvati.');
+        this.failedQuery = q;
+        this.render(
+          presets,
+          this.cb.searchOnSubmit ? 'Suggerimenti non disponibili al momento: premi Invio per cercare.' : 'Ricerca non disponibile al momento: restano i luoghi salvati.',
+        );
         console.warn('[ricerca]', err instanceof Error ? err.message : err);
       }
     }, 280);
@@ -199,6 +230,7 @@ export class PlaceTitle {
     } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
       if (!this.items.length) return;
+      this.arrowUsed = true;
       const d = e.key === 'ArrowDown' ? 1 : -1;
       this.active = (this.active + d + this.items.length) % this.items.length;
       this.highlight();
@@ -207,7 +239,10 @@ export class PlaceTitle {
       this.forget(this.active);
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (this.active >= 0) this.pick(this.active);
+      const q = this.input.value.trim();
+      // Suggerimenti falliti per questo testo: Invio cerca con il ripiego (le frecce scelgono ancora tra le voci).
+      if (this.cb.searchOnSubmit && q.length >= 2 && this.failedQuery === q && !this.arrowUsed) void this.submitSearch(q);
+      else if (this.active >= 0) this.pick(this.active);
     }
   }
 

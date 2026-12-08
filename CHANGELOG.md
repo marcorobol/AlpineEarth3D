@@ -35,6 +35,7 @@
 - Workflow `.github/workflows/worker.yml`: deploy automatico del Cloudflare Worker su push in `main` che tocca `worker/**` (typecheck, lint e test del Worker prima di `wrangler deploy`), o a mano. Richiede i secret `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`. Non ancora eseguito.
 
 ### Corretto
+- Ricerca dei luoghi: Photon (photon.komoot.io) non risponde più (2026-12-08: pagina principale 200, API senza risposta per oltre 15 s, anche dal sito pubblicato) e la lista restava su "Ricerca…" per sempre. Ora i suggerimenti hanno un tempo massimo di 6 s; poi la lista dice "premi Invio per cercare" e Invio cerca con Nominatim (OpenStreetMap), che la sua policy ammette solo su richiesta esplicita, non mentre si scrive (al più una richiesta al secondo). Doppioni dello stesso luogo come punto e come confine tolti. Verificato in Chromium con Photon realmente fermo: "bastia" → dopo 6,2 s l'invito, con Invio Bastia (Corsica) e Bastia (Empoli), volo sulla prima. Anche le posizioni condivise senza coordinate usano Nominatim se Photon non risponde. Informativa aggiornata.
 - `cesium.html` sul server di sviluppo e `npm run build` nelle worktree git: il plugin dei file di Cesium cercava il pacchetto solo in `./node_modules` e serviva la pagina HTML al posto dei JSON di Cesium. Ora lo risolve come un import.
 
 ### Cambiato

@@ -30,6 +30,7 @@ import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol'
 import { PlaceTitle } from './ui/placeTitle';
 import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
+import { searchNominatim } from './search/nominatim';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
 import { ICON } from './ui/icons';
@@ -177,6 +178,7 @@ const title = new PlaceTitle(
   {
     onPick: (p) => flyToPlace(p),
     search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
+    searchOnSubmit: (q, signal) => searchNominatim(q, map.getCenter().toArray() as [number, number], signal),
   },
   placeHistory,
 );
@@ -652,7 +654,9 @@ void openSharedFromUrl({
   workerUrl: WORKER_URL,
   notify: (t) => notices.message('condivisione', t, 12_000),
   geocode: async (q) => {
-    const [r] = await searchPlaces(q, map.getCenter().toArray() as [number, number], AbortSignal.timeout(8000));
+    // Una sola ricerca per condivisione: se Photon non risponde, Nominatim (ricerca esplicita, ammessa dalla policy).
+    const near = map.getCenter().toArray() as [number, number];
+    const [r] = await searchPlaces(q, near, AbortSignal.timeout(8000)).catch(() => searchNominatim(q, near, AbortSignal.timeout(10_000)));
     return r ? { lat: r.center[1], lng: r.center[0], label: r.name } : null;
   },
   onLocation: (p) => {

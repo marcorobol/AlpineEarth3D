@@ -25,7 +25,7 @@ interface PhotonFeature {
   };
 }
 
-const TYPE_LABEL: Record<string, string> = {
+export const TYPE_LABEL: Record<string, string> = {
   peak: 'Cima',
   saddle: 'Passo',
   mountain_pass: 'Passo',
@@ -51,7 +51,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 /** Zoom di arrivo per tipo: i luoghi grandi da più lontano. */
-const ZOOM: Record<string, number> = {
+export const ZOOM: Record<string, number> = {
   city: 12.5,
   town: 13.5,
   village: 14.5,
@@ -83,12 +83,17 @@ export function toResult(f: PhotonFeature): SearchResult | null {
   };
 }
 
+/** Oltre questo tempo la ricerca Photon è considerata non disponibile (ripiego: Nominatim con Invio). */
+export const PHOTON_TIMEOUT_MS = 6000;
+
 /**
  * Ricerca con suggerimenti mentre si scrive (Photon, dati OpenStreetMap), in tutto il mondo con
  * priorità ai luoghi vicini alla vista: verificato 2026-12-06, "san martino" vista Dolomiti →
  * San Martino di Castrozza, San Martino in Badia, Pale di San Martino. `signal` annulla la richiesta superata.
  */
 export async function searchPlaces(q: string, near: [number, number], signal: AbortSignal): Promise<SearchResult[]> {
+  // Tempo massimo: il servizio pubblico a volte non risponde affatto (2026-12-08, richieste ferme senza risposta).
+  signal = AbortSignal.any([signal, AbortSignal.timeout(PHOTON_TIMEOUT_MS)]);
   const url =
     `${SEARCH.endpoint}?q=${encodeURIComponent(q)}&limit=${SEARCH.limit}` +
     `&lon=${near[0].toFixed(4)}&lat=${near[1].toFixed(4)}`;
