@@ -51,6 +51,8 @@ export class StravaPanel {
 
   render(v: StravaView): void {
     const text = (t: string, cls = '') => h('p', { class: `offline-text ${cls}`.trim() }, [t]);
+    // Senza credenziali nel Worker (l'API Strava richiede un abbonamento allo sviluppatore) la sezione non si mostra.
+    this.root.hidden = v.kind === 'checking' || v.kind === 'unconfigured';
     const btn = (label: string, on: () => void, primary = false) => h('button', { type: 'button', class: primary ? 'sheet-btn strava-connect' : 'sheet-btn', onclick: on }, [label]);
     if (v.kind === 'checking') {
       this.body.replaceChildren(text('Verifico il collegamento…'));
