@@ -80,7 +80,7 @@ Le tessere sono servite da `npm run dev`/`npm run preview` su `/local-dem`. Senz
 npm run tiles:fetch
 ```
 
-Scarica i fogli DSM First delle zone (cache in `data/raw/tn-lidar-2014-dsmfirst-05/`, fogli fuori copertura in `missing.txt`) e prepara una cartella per archivio: le zone con `parts` > 1 sono divise in fasce est-ovest con una colonna di fogli in comune. Poi, per ogni archivio (`MAXZ=17` per le zone con `maxzoom: 17`):
+Dal 2026-12-09 non ci sono zone (`TN_DSM_ZONES` vuoto): la procedura serve per riaggiungerne una. Scarica i fogli DSM First delle zone (cache in `data/raw/tn-lidar-2014-dsmfirst-05/`, fogli fuori copertura in `missing.txt`) e prepara una cartella per archivio: le zone con `parts` > 1 sono divise in fasce est-ovest con una colonna di fogli in comune. Poi, per ogni archivio (`MAXZ=17` per le zone con `maxzoom: 17`):
 
 ```bash
 MAXZ=18 npm run tiles:tn -- data/raw/tn-dsmfirst-sella-1 data/tiles/tn-dsm-sella-1

@@ -19,11 +19,11 @@ export interface DsmZone {
 }
 
 /**
- * Dal 2026-12-08 (decisione dell'utente) resta solo Sella-Pordoi-Canazei, l'unica zona tenuta a piena risoluzione
- * (z18, ~0,41 m per pixel: il passo 0,5 m dei fogli si vede), come confronto con il dato regionale z16. Marmolada,
- * Catinaccio e Pale tolti dall'app e dal Worker (archivi DSM e DTM da cancellare da R2 alla pubblicazione).
+ * Zone a piena risoluzione (0,5 m, z17–z18): nessuna dal 2026-12-09 (decisione dell'utente, per stare nei 10 GB di
+ * R2). Tolte Marmolada, Catinaccio e Pale il 2026-12-08, Sella-Pordoi-Canazei il 2026-12-09: in tutto il Trentino
+ * restano DSM e DTM regionali a z16 (~1,6 m per pixel). Struttura e script restano per poterne riaggiungere.
  */
-export const TN_DSM_ZONES: DsmZone[] = [{ id: 'tn-dsm-sella', label: 'Sella, Pordoi e Canazei', bbox: [11.75, 46.46, 11.83, 46.5], maxzoom: 18, parts: 2 }];
+export const TN_DSM_ZONES: DsmZone[] = [];
 
 /** Identificativi degli archivi di una zona: `<id>` oppure `<id>-1`, `<id>-2`, ... */
 export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] : Array.from({ length: z.parts }, (_, i) => `${z.id}-${i + 1}`));
