@@ -16,6 +16,8 @@ export const ICON = {
   /** Curve di livello. */
   contours: s('<path d="M3 17c2.5-6 6-9 10-9 3.5 0 6.5 3 8 7"/><path d="M7.5 17c1.5-3.5 3.5-5 5.5-5s3.5 1.5 4.5 4"/><path d="M11.5 17c.5-1 1-1.5 1.8-1.5.6 0 1.2.5 1.6 1.5"/>'),
   /** Ombreggiatura del rilievo. */
+  /** Alta qualità (scarica più dati). */
+  quality: s('<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L10 9z"/><path d="M19 3v3M17.5 4.5h3"/>'),
   hillshade: s('<path d="M2.5 19.5 9 8l4 6.5 2.5-3.5 6 8.5z"/><path d="M9 8l1.5 11.5M15.5 11 16 19.5" stroke-width="1.2"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
   /** Ago della bussola: punta nord colorata dal CSS. */

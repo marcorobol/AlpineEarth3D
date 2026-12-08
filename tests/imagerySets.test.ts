@@ -21,11 +21,12 @@ describe('photo sets offered for the area in view', () => {
   });
 
   it('Yosemite: only the worldwide sets', () => {
-    expect(listed(around(-119.53, 37.75))).toEqual(['recenti', 's2']);
+    // Satellite del giorno c'è solo con il Worker configurato (.env.local)
+    expect(listed(around(-119.53, 37.75)).filter((id) => id !== 's2-recent')).toEqual(['recenti', 's2', 'rilievo']);
   });
 
-  it('order: best first, then the archive, then satellite', () => {
-    const rank = { migliore: 0, archivio: 1, satellite: 2 };
+  it('order: best first, then the archive, then satellite, relief last', () => {
+    const rank = { migliore: 0, archivio: 1, satellite: 2, rilievo: 3 };
     const groups = IMAGERY_SETS.map((s) => rank[s.group]);
     expect(groups).toEqual([...groups].sort((a, b) => a - b));
   });

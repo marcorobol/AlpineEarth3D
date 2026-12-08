@@ -5,7 +5,7 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
+import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIEF_SET_ID, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
@@ -28,6 +28,7 @@ import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
 import { ICON } from './ui/icons';
+import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
@@ -68,6 +69,18 @@ const state: AppState = (() => {
   }
 })();
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+/** Alta qualità: solo per la sessione (riapre sempre a risparmio di dati), si accende dopo una conferma. */
+let highQuality = false;
+const confirmHighQuality = (): Promise<boolean> =>
+  confirmDialog({
+    title: 'Migliorare la qualità?',
+    body: [
+      'Il terreno usa una griglia due volte più fitta e le foto lontane, verso l’orizzonte, restano più nitide.',
+      'Servono più tessere: misurato sul Sella, circa 2,5 volte i dati (da 11 a 27 MB per la stessa vista) e un caricamento più lento. Consuma più batteria e più traffico dati.',
+      'Resta attiva finché non la spegni o ricarichi la pagina.',
+    ],
+    confirm: 'Scarica e migliora',
+  });
 const currentSet = () => IMAGERY_SETS.find((s) => s.id === state.imagerySet) ?? IMAGERY_SETS[0];
 
 // ------------------------------------------------------------------ interfaccia
@@ -90,7 +103,7 @@ const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
 const hasHash = /^#\d/.test(location.hash);
 const map = new maplibregl.Map({
   container: 'map',
-  style: buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain) }),
+  style: styleNow(),
   center: START_PLACE.center,
   zoom: START_PLACE.zoom,
   pitch: START_PLACE.pitch,
@@ -183,8 +196,7 @@ rail.addToggles([
       save();
       // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
       // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
-      map.setStyle(buildStyle({ terrain: mode, imagerySet: currentSet(), hillshade: state.hillshade, labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(mode) }), { diff: false });
-      map.once('style.load', applyImageryVisibility);
+      rebuildStyle();
     },
   },
   {
@@ -214,7 +226,17 @@ rail.addToggles([
     onChange: (on) => {
       state.hillshade = on;
       save();
-      map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', on ? 'visible' : 'none');
+      applyHillshade();
+    },
+  },
+  {
+    label: 'Migliora la qualità (scarica più dati)',
+    icon: ICON.quality,
+    on: highQuality,
+    confirm: confirmHighQuality,
+    onChange: (on) => {
+      highQuality = on;
+      rebuildStyle();
     },
   },
 ]);
@@ -269,7 +291,41 @@ let s2Date: S2Date | null = null;
 let s2Dates: S2Date[] = [];
 let s2QueryAt: [number, number] | null = null;
 
+/**
+ * Stile corrente. Ricostruito da zero ai cambi di terreno o qualità: con il diff MapLibre 6.21 tiene il
+ * terreno della sorgente precedente e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate
+ * fino a +170 m finché non si ricarica).
+ */
+function styleNow(): maplibregl.StyleSpecification {
+  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+}
+
+function rebuildStyle(): void {
+  map.setStyle(styleNow(), { diff: false });
+  map.once('style.load', applyImageryVisibility);
+}
+
+/**
+ * Dettaglio delle foto lontane. MapLibre di default (9,3 livelli sullo schermo, rapporto 3) scende fino a z10
+ * verso l'orizzonte; in alta qualità al massimo 4 livelli (misurato 2026-12-07 al Sella: minimo z13, ma 2,3×
+ * richieste). Non si applica al terreno: MapLibre 6.21 ignora questi parametri per la mesh e il terreno diventa piatto.
+ */
+function applyPhotoDetail(): void {
+  if (!highQuality) return;
+  for (const [id, src] of Object.entries(map.getStyle().sources)) if (src.type === 'raster') map.setSourceTileLodParams(4, 4, id);
+}
+
+/** Ombreggiatura: scelta dall'interruttore, sempre accesa con "Solo rilievo" (senza foto il terreno è grigio uniforme). */
+function hillshadeOn(): boolean {
+  return state.hillshade || currentSet().id === RELIEF_SET_ID;
+}
+
+function applyHillshade(): void {
+  if (map.getLayer(HILLSHADE_LAYER_ID)) map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', hillshadeOn() ? 'visible' : 'none');
+}
+
 function applyImageryVisibility(): void {
+  applyHillshade();
   const set = currentSet();
   for (const s of IMAGERY) {
     const on = set.layers.includes(s.id) && (s.id !== S2_RECENT_ID || s2Date !== null);
@@ -469,6 +525,8 @@ map.on('moveend', () => {
 });
 // Prima del primo passaggio noto il layer resta nascosto (niente tessere di una data a caso).
 map.once('style.load', applyImageryVisibility);
+// Alta qualità: foto lontane più nitide nelle viste inclinate (parametri di dettaglio per le sorgenti raster).
+map.on('style.load', applyPhotoDetail);
 if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates(true);
 map.on('idle', scheduleInfo);
 map.once('idle', () => {

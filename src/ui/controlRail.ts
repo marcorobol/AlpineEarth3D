@@ -45,13 +45,15 @@ export class ControlRail {
   }
 
   /**
-   * Interruttori a portata di mano (rilievo di edifici e alberi, nomi, curve di livello, ombreggiatura).
+   * Interruttori a portata di mano (rilievo di edifici e alberi, nomi, curve di livello, ombreggiatura, qualità).
    */
-  addToggles(items: { label: string; icon: string; on: boolean; onChange(on: boolean): void }[]): void {
+  addToggles(items: { label: string; icon: string; on: boolean; onChange(on: boolean): void; confirm?: () => Promise<boolean> }[]): void {
     const group = h('div', { class: 'rail-group' }, items.map((it) => {
       const b = h('button', { type: 'button', class: 'rail-btn toggle-btn', title: it.label, 'aria-label': it.label, 'aria-pressed': String(it.on) }, [svg(it.icon)]);
-      b.addEventListener('click', () => {
+      b.addEventListener('click', async () => {
         const on = b.getAttribute('aria-pressed') !== 'true';
+        // Conferma richiesta solo per accendere (es. alta qualità: più dati).
+        if (on && it.confirm && !(await it.confirm())) return;
         b.setAttribute('aria-pressed', String(on));
         it.onChange(on);
       });

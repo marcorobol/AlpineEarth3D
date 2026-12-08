@@ -1,5 +1,6 @@
 import { cpSync, createReadStream, statSync } from 'node:fs';
-import { extname, join, resolve, sep } from 'node:path';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import type { Connect, Plugin, ResolvedConfig } from 'vite';
 
 const DIRS = ['Workers', 'Assets', 'ThirdParty', 'Widgets'];
@@ -14,7 +15,9 @@ const MIME: Record<string, string> = {
  * e copiati in dist/cesium alla build. Nessun accesso a Cesium ion.
  */
 export function cesiumAssets(base = '/cesium/'): Plugin {
-  const root = resolve('node_modules/cesium/Build/Cesium');
+  // Risolto come un import (non da ./node_modules): nei worktree git il pacchetto può stare nel
+  // node_modules della cartella superiore.
+  const root = join(dirname(createRequire(import.meta.url).resolve('cesium/package.json')), 'Build', 'Cesium');
   let config: ResolvedConfig;
   const handler: Connect.NextHandleFunction = (req, res, next) => {
     const url = (req.url ?? '').split('?')[0];

@@ -63,6 +63,7 @@ Integrazione diretta dei DTM provinciali alla massima risoluzione nativa.
     | Sella z12,6 | 52,6 / 26,3 m | 26,3 / 26,3 m | 26,3 / 13,2 m | 79 / 222 / 266 MB |
 
     Caricamento: Cesium 129 simile a MapLibre (7–14 s), Cesium 257 2–3× più lento (fino a 47 s). Frame/s in software non rappresentativi.
+  - **Decisione (2026-12-08): alta qualità solo su richiesta.** Mesh 2× (tessere DEM dichiarate da metà dimensione) e dettaglio delle foto lontane (`setSourceTileLodParams(4, 4)`) costano circa 2,5× dati sul Sella; restano dietro il pulsante "Migliora la qualità" con conferma, non persistente. Mesh 4× misurata: 28 ms per fotogramma e poco guadagno. Lo stesso dettaglio sul terreno richiede di modificare MapLibre (il terreno ignora `calculateTileZoom` della sorgente): scartato.
   - **Decisione (2026-12-06): MapLibre resta il visualizzatore.** Con heightmap Cesium guadagna al più 2× di passo della mesh (solo in primo piano o in viste lontane) a 2,5–3× la memoria JS, e a vista d'occhio la differenza è minima (confermato dall'utente): il dettaglio percepito dipende dai dati (LiDAR 0,5 m) e dall'ortofoto, identici nei due renderer. Cesium sarà ripreso solo con mesh 3D fotogrammetriche (3D Tiles) per le pareti verticali. Il prototipo resta nel repository come banco di prova.
 - Valutare ortofoto TN locali in COG, come soluzione definitiva al bianco di "nessun dato" del WMS PAT.
 

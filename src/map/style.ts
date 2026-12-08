@@ -25,14 +25,23 @@ export interface StyleOptions {
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
   extraDemAttribution?: string[];
+  /** Alta qualità su richiesta: mesh del terreno 2× più fitta (più tessere DEM). */
+  highQuality?: boolean;
 }
 
-export function demSource(mode: TerrainMode, extra: string[] = []): SourceSpecification {
+/**
+ * Fattore di infittimento della mesh in alta qualità. MapLibre disegna ogni tessera di terreno con una griglia
+ * fissa: dichiarare tessere DEM grandi la metà fa usare il livello successivo, quindi 2× vertici per lato
+ * (misurato 2026-12-07 al Sella: 52 → 123 tessere DEM, 15 → 17 ms per fotogramma; 4× costa il doppio e migliora poco).
+ */
+export const HQ_MESH_FACTOR = 2;
+
+export function demSource(mode: TerrainMode, extra: string[] = [], meshFactor = 1): SourceSpecification {
   if (mode === 'hd' || mode === 'dsm') {
     return {
       type: 'raster-dem',
       tiles: [`${mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL}://{z}/{x}/{y}`],
-      tileSize: HD_TILE_SIZE,
+      tileSize: HD_TILE_SIZE / meshFactor,
       maxzoom: HD_DEM.maxzoom,
       encoding: 'terrarium',
       attribution: [...(mode === 'dsm' ? [HD_DEM.dsmAttribution] : []), ...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
@@ -84,8 +93,9 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   const sources: Record<string, SourceSpecification> = {
     // Due sorgenti separate per terreno e hillshade, come raccomandato da MapLibre;
     // con il DEM HD le tessere sono condivise dalla cache del protocollo.
-    [TERRAIN_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution),
-    [HILLSHADE_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution),
+    // In alta qualità anche l'ombreggiatura usa lo stesso livello, così le tessere restano condivise.
+    [TERRAIN_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, o.highQuality ? HQ_MESH_FACTOR : 1),
+    [HILLSHADE_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, o.highQuality ? HQ_MESH_FACTOR : 1),
   };
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#c9ced3' } },

@@ -19,7 +19,7 @@ export interface SheetCallbacks {
   covers?(s: ImagerySource, lng: number, lat: number): Promise<boolean>;
 }
 
-const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Satellite' };
+const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Satellite', rilievo: 'Rilievo' };
 
 /** Pannello "Livelli": fotografie per stagione/anno, terreno, ombreggiatura, misure. */
 export class LayersSheet {

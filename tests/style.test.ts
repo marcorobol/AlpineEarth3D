@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, imageryById } from '../src/config/sources';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { buildStyle, HILLSHADE_LAYER_ID, imageryLayerId } from '../src/map/style';
+import { buildStyle, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, HQ_MESH_FACTOR, imageryLayerId, TERRAIN_SOURCE_ID } from '../src/map/style';
 import { LABEL_LAYER_IDS } from '../src/map/labels';
 import { CONTOUR_LAYER_IDS, CONTOUR_THRESHOLDS } from '../src/map/contours';
 
@@ -120,12 +120,20 @@ describe('source catalogue', () => {
   it('every set references existing sources and ends with its primary source', () => {
     for (const s of IMAGERY_SETS) {
       for (const id of s.layers) expect(() => imageryById(id)).not.toThrow();
-      expect(s.layers.at(-1)).toBe(s.primary);
+      if (s.layers.length) expect(s.layers.at(-1)).toBe(s.primary); // "Solo rilievo" non ha foto
     }
   });
 
   it('seasons are claimed only when documented: no winter or spring source yet', () => {
     expect(IMAGERY.some((s) => s.season === 'inverno' || s.season === 'primavera')).toBe(false);
     expect(imageryById('bz-2015').season).toBe('estate-autunno');
+  });
+});
+
+describe('high quality on request', () => {
+  const size = (hq: boolean, id: string) => (buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: true, highQuality: hq }).sources[id] as { tileSize: number }).tileSize;
+  it('denser terrain mesh only when asked, terrain and hillshade on the same level', () => {
+    for (const id of [TERRAIN_SOURCE_ID, HILLSHADE_SOURCE_ID]) expect(size(true, id) * HQ_MESH_FACTOR).toBe(size(false, id));
+    expect(validateStyleMin(buildStyle({ terrain: 'dsm', imagerySet: IMAGERY_SETS[0], hillshade: true, highQuality: true }))).toEqual([]);
   });
 });

@@ -524,7 +524,10 @@ export const imageryById = (id: string): ImagerySource => {
  * Combinazioni selezionabili. `layers` dal basso verso l'alto: il primo è lo sfondo,
  * l'ultimo la fonte principale. Le fonti provinciali sono trasparenti fuori copertura.
  */
-export type SetGroup = 'migliore' | 'archivio' | 'satellite';
+export type SetGroup = 'migliore' | 'archivio' | 'satellite' | 'rilievo';
+
+/** Set senza fotografie: solo la forma del terreno, con l'ombreggiatura sempre accesa. */
+export const RELIEF_SET_ID = 'rilievo';
 
 export interface ImagerySet {
   id: string;
@@ -567,11 +570,12 @@ export const IMAGERY_SETS: ImagerySet[] = [
   bzSet('bz-1982', 'Alto Adige 1982–85'),
   { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite' },
   ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite del giorno', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'satellite' as const }] : []),
+  { id: RELIEF_SET_ID, label: 'Solo rilievo (senza foto)', primary: 's2cloudless-2024', layers: [], group: 'rilievo', summary: 'Nessuna foto: forma del terreno con ombreggiatura' },
 ];
 
-/** Fonti proprie del set ("Più recenti": nessuna in particolare, vale ovunque). */
+/** Fonti proprie del set ("Più recenti" e "Solo rilievo": nessuna in particolare, valgono ovunque). */
 export function ownSources(set: ImagerySet): ImagerySource[] {
-  return set.group === 'migliore' ? [] : (set.own ?? [set.primary]).map(imageryById);
+  return set.group === 'migliore' || set.group === 'rilievo' ? [] : (set.own ?? [set.primary]).map(imageryById);
 }
 
 const touches = (a: Bounds, b: Bounds) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
