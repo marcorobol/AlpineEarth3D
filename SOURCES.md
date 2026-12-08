@@ -137,7 +137,14 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Conseguenza | La geometria 3D vicina è 2–7 volte più grossolana del DEM 0,5 m salvo zoom molto ravvicinati; l'ombreggiatura (texture) mostra invece il dettaglio pieno. |
 | `terrain.meshSize` | FATTO: 255 → 22 ms/frame invece di 16 (SwiftShader) e giunzioni visibili; 512 → geometria corrotta (oltre il limite degli indici a 16 bit). Parametro interno: non usato. |
 
-## Renderer — CesiumJS a confronto (misurato 2026-12-06)
+## DSM Trentino z16 — formati più compatti (misurato 2026-12-08)
+
+| Voce | Esito |
+|---|---|
+| Dimensione per livello | FATTO (tessere locali `data/tiles/tn-dsm-region`): z16 35.075 tessere 4,27 GB (75%), z15 1,12 GB, z14 0,29 GB, z13 0,08 GB, z12 0,02 GB. |
+| Formati | FATTO (400 tessere z16 a caso, Pillow 13): PNG attuale 50,0 MB = 100%; WebP senza perdita 69,8%; quote arrotondate a 10 cm + PNG ottimizzato 64,7%; 10 cm + WebP senza perdita 44,5%. Errore massimo dell'arrotondamento 0,051 m. Il PNG a 10 cm è anche ri-ottimizzato: parte del guadagno può venire dall'ottimizzazione, non misurata a parte. |
+| IPOTESI | z12–z15 con lo stesso rapporto: 5,4 GB → ~2,4 GB. Arrotondare a 10 cm sta sotto l'accuratezza verticale del LiDAR (non verificata qui per il DSM PAT). |
+ (misurato 2026-12-06)
 
 | Voce | Esito |
 |---|---|
