@@ -144,13 +144,20 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - Pannello Livelli → "Uso offline": spazio occupato, "Non cancellare i dati salvati" (`navigator.storage.persist`) e "Svuota le tessere salvate". Senza rete si vedono solo le zone già visitate o scaricate.
 - "Scarica questa zona" (stesso pannello): l'area dello schermo vista dall'alto, allargata del 50%, dal livello 8 fino al dettaglio scelto (zoom 10–18). "Calcola" mostra tessere per fonte e peso stimato (media delle tessere già salvate per server, altrimenti valori indicativi); "Scarica" le chiede con 6 richieste contemporanee e al massimo una ogni 75 ms per server (sotto il limite di 1200/min di swisstopo), con barra di avanzamento e "Annulla". Fonti: quelle degli strati visibili (fotografie del set scelto, terreno attivo, nomi, curve) tranne il Satellite del giorno. Massimo 20.000 tessere per volta. Codice in `src/offline/tiles.ts` (calcoli, testati) e `src/offline/download.ts`.
 
+### Aprire una posizione ricevuta (WhatsApp, Google Maps, altre app)
+- Solo Android con Chrome: installa l'app dal sito pubblicato (menu ⋮ → "Installa app" / "Aggiungi a schermata Home"). Da quel momento "Alpine 3D" compare nel menu Condividi di Android.
+- Da WhatsApp: apri la posizione ricevuta (si apre Google Maps), poi Condividi → Alpine 3D. Funziona anche condividendo direttamente un messaggio con un link di mappa o delle coordinate (tieni premuto il messaggio → Condividi). La mappa vola sul punto e mostra un segnaposto con il nome; tocca il segnaposto per le coordinate o per toglierlo.
+- Link riconosciuti: `geo:`, Google Maps (anche i link brevi `maps.app.goo.gl`, risolti dal Worker), Apple Maps, OpenStreetMap, Komoot e altri link con le coordinate, coordinate scritte (`46.50921, 11.82512` o `46°30'33"N 11°49'30"E`). Regole e test in `src/lib/sharedLocation.ts` e `tests/sharedLocation.test.ts`.
+- Per provarlo in locale senza telefono: `http://localhost:5173/?text=https%3A%2F%2Fmaps.google.com%2F%3Fq%3D46.50921%2C11.82512` oppure `/?geo=geo%3A46.47%2C11.86`.
+- Il menu "Apri con" dei link `maps.google.com` e dei link `geo:` su Android non può elencare un'app web: vedi Limiti noti.
+
 ## Struttura
 
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
 - `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre).
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
-- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`) e archivi DEM PMTiles dal bucket R2 (`dem.ts`). `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
+- `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`) e archivi DEM PMTiles dal bucket R2 (`dem.ts`), link brevi di mappe condivise risolti nel link completo (`shortLink.ts`, `/link`). `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
 - `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, barra informativa, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
@@ -171,6 +178,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Esri World Imagery (solo con la chiave Esri nella build): da z12 in tutto il mondo, sotto le ortofoto ufficiali; risoluzione e data variabili e non mostrate. Non disponibile offline (il contratto ammette solo la cache di 24 h). Esaurita la quota mensile gratuita (2 milioni di tessere) si torna a Sentinel-2 fino al mese dopo.
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
 - Offline si vedono solo le zone già visitate (o scaricate), ai livelli di zoom già caricati; la ricerca dei luoghi e il "Satellite del giorno" di date mai viste richiedono la rete.
+- Posizioni condivise: solo Android con Chrome e l'app installata (Web Share Target); iPhone/iPad (Safari) e Firefox non permettono a un'app web di ricevere condivisioni. L'app non compare nel menu "Apri con" di Android per i link `maps.google.com` né per i link `geo:` (solo le app native possono registrarli; `protocol_handlers` per `geo:` funziona solo con Chrome desktop). I link brevi richiedono la rete e il Worker; se portano a un indirizzo senza coordinate la posizione è cercata per nome e va verificata.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
 
 ## Licenza
