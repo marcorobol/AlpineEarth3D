@@ -549,14 +549,15 @@ const bzSet = (id: string, label: string): ImagerySet => ({ id, label, primary: 
 
 /** Ordine del selettore: la migliore per zona, poi l'archivio dal più recente, poi il satellite. */
 export const IMAGERY_SETS: ImagerySet[] = [
-  // Più recenti: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
+  // Migliore per zona: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
   {
     id: 'recenti',
-    label: 'Più recenti',
+    // Nome scelto il 2026-12-08: "Più recenti" si confondeva con il satellite di un giorno a scelta.
+    label: 'Migliore per zona',
     primary: 'bz-2023',
     layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'],
     group: 'migliore',
-    summary: 'La foto più recente e dettagliata di ogni zona',
+    summary: 'In ogni zona la foto aerea più dettagliata; dove manca Esri, poi Sentinel-2',
   },
   { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
   bzSet('bz-2020', 'Alto Adige 2020'),
@@ -568,12 +569,16 @@ export const IMAGERY_SETS: ImagerySet[] = [
   bzSet('bz-2006', 'Alto Adige 2006'),
   bzSet('bz-1999', 'Alto Adige 1999'),
   bzSet('bz-1982', 'Alto Adige 1982–85'),
-  { id: 's2', label: 'Solo Sentinel-2', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite' },
-  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite del giorno', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'satellite' as const }] : []),
+  // Gruppo "Tutto il mondo": fonti senza confini regionali, sempre elencate.
+  ...(ESRI_API_KEY
+    ? [{ id: 'esri', label: 'Esri World Imagery', primary: ESRI_WORLD_ID, layers: ['s2cloudless-2024', ESRI_WORLD_ID], group: 'satellite' as const, summary: 'Foto aeree e satellitari (da zoom 12); data e risoluzione variano per zona' }]
+    : []),
+  { id: 's2', label: 'Sentinel-2 2024 senza nubi', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite', summary: 'Mosaico satellitare annuale, 10 m' },
+  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Sentinel-2 di un giorno a scelta', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'satellite' as const }] : []),
   { id: RELIEF_SET_ID, label: 'Solo rilievo (senza foto)', primary: 's2cloudless-2024', layers: [], group: 'rilievo', summary: 'Nessuna foto: forma del terreno con ombreggiatura' },
 ];
 
-/** Fonti proprie del set ("Più recenti" e "Solo rilievo": nessuna in particolare, valgono ovunque). */
+/** Fonti proprie del set ("Migliore per zona" e "Solo rilievo": nessuna in particolare, valgono ovunque). */
 export function ownSources(set: ImagerySet): ImagerySource[] {
   return set.group === 'migliore' || set.group === 'rilievo' ? [] : (set.own ?? [set.primary]).map(imageryById);
 }

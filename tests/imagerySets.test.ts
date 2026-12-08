@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { IMAGERY_SETS, setAvailableIn, type Bounds } from '../src/config/sources';
 
 const around = (lng: number, lat: number, d = 0.05): Bounds => [lng - d, lat - d, lng + d, lat + d];
@@ -21,8 +21,19 @@ describe('photo sets offered for the area in view', () => {
   });
 
   it('Yosemite: only the worldwide sets', () => {
-    // Satellite del giorno c'è solo con il Worker configurato (.env.local)
-    expect(listed(around(-119.53, 37.75)).filter((id) => id !== 's2-recent')).toEqual(['recenti', 's2', 'rilievo']);
+    // Sentinel-2 di un giorno c'è solo con il Worker configurato, Esri solo con la chiave (.env.local)
+    expect(listed(around(-119.53, 37.75)).filter((id) => id !== 's2-recent' && id !== 'esri')).toEqual(['recenti', 's2', 'rilievo']);
+  });
+
+  it('with the Esri key: Esri World Imagery is a set of its own, offered everywhere', async () => {
+    vi.stubEnv('VITE_ESRI_API_KEY', 'chiave-di-prova');
+    vi.resetModules();
+    const m = await import('../src/config/sources');
+    const esri = m.IMAGERY_SETS.find((s) => s.id === 'esri')!;
+    expect(esri).toMatchObject({ primary: m.ESRI_WORLD_ID, group: 'satellite' });
+    for (const view of [around(11.8, 46.5), around(-119.53, 37.75), around(19.88, 69.48)]) expect(m.setAvailableIn(esri, view)).toBe(true);
+    vi.unstubAllEnvs();
+    vi.resetModules();
   });
 
   it('order: best first, then the archive, then satellite, relief last', () => {

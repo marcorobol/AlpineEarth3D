@@ -19,7 +19,7 @@ export interface SheetCallbacks {
   covers?(s: ImagerySource, lng: number, lat: number): Promise<boolean>;
 }
 
-const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Satellite', rilievo: 'Rilievo' };
+const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Tutto il mondo', rilievo: 'Rilievo' };
 
 /** Pannello "Livelli": fotografie per stagione/anno, terreno, ombreggiatura, misure. */
 export class LayersSheet {
@@ -194,7 +194,7 @@ export class LayersSheet {
           : d === 'error'
             ? 'Catalogo Copernicus non raggiungibile.'
             : d === 'outside'
-              ? 'Satellite del giorno non disponibile in questa zona.'
+              ? 'Sentinel-2 di un giorno non disponibile in questa zona.'
               : 'Nessun passaggio negli ultimi 90 giorni.';
       this.s2Row.replaceChildren(h('p', { class: 'empty' }, [msg]));
       return;
