@@ -406,15 +406,17 @@ const strava = new StravaController({
 map.on('style.load', () => strava.applyToStyle());
 void strava.init();
 sheet.addSection(offline.root);
-// Simulazione del terreno (sessione): ricostruisce le tessere HD con passo e quote scelti.
-sheet.addSection(
-  new DemSimPanel((sim) => {
-    demSim = sim;
-    dtm.setSimulation(sim);
-    dsm.setSimulation(sim);
-    reloadHdSources();
-  }).root,
-);
+// Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
+// quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
+if (import.meta.env.DEV)
+  sheet.addSection(
+    new DemSimPanel((sim) => {
+      demSim = sim;
+      dtm.setSimulation(sim);
+      dsm.setSimulation(sim);
+      reloadHdSources();
+    }).root,
+  );
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
 // camera inclinata i bordi della mappa arrivano all'orizzonte).

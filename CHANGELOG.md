@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 ### Modificato
+- "Simulazione del terreno" solo nel server di sviluppo, con l'etichetta "developer mode": tolta dalla build di produzione (decisione dell'utente, 2026-12-08). Strumento per confrontare passi e arrotondamenti, non per l'uso normale.
 - DSM e DTM di tutto il Trentino a z16 (~1,6 m per pixel) in formato compatto: quote arrotondate a 10 cm e WebP senza perdita (`scripts/dem/compact_tiles.py`, poi `npm run tiles:region:pack [-- --dtm]`). Errore massimo dell'arrotondamento 0,051 m; il WebP si decodifica in Chromium identico a Pillow (0 valori diversi su una tessera). DSM 47.330 tessere: 5,78 → 2,63 GB (45,4%), 9 archivi `tn-dsm-c16-NN` invece di 21 `tn-dsm-z16-NN`. DTM 47.369 tessere: 4,90 → 1,91 GB (39,0%), 7 archivi `tn-dtm-c16-NN`. Nomi nuovi: gli archivi PNG su R2 restano finché il sito pubblicato li usa.
 - "Alta definizione" in tutto il Trentino con il DTM LiDAR PAT (terreno nudo, CC BY 4.0) a z16, invece di Mapterhorn 5 m: 25.201 fogli DTM scaricati con autorizzazione (194 GB in 76 min, cancellati dopo l'uso). Il Sella resta a 0,5 m (z18). Verificato in Chromium a Trento (z15,5, inclinata): con il DTM gli edifici spariscono, con il DSM ci sono, quote al centro 196 e 215 m.
 - In sviluppo `VITE_DEM_ARCHIVE_URL=/local-dem` legge gli archivi DEM da `data/tiles` invece che dal Worker, per provarli prima di caricarli su R2.

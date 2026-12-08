@@ -7,7 +7,7 @@ export const SIM_STEPS = [0, 1, 1.7, 3.3, 5, 10] as const;
 const stepLabel = (m: number): string => (m ? `passo ${m.toLocaleString('it-IT')} m` : 'dato originale');
 
 /**
- * Sezione "Simulazione del terreno" del pannello Livelli: passo più grossolano e quote arrotondate a 10 cm, applicati
+ * Sezione "Simulazione del terreno" del pannello Livelli, solo nel server di sviluppo ("developer mode"): passo più grossolano e quote arrotondate a 10 cm, applicati
  * dal vivo al terreno ad alta definizione. Solo per la sessione (non salvata): serve a confrontare a occhio.
  */
 export class DemSimPanel {
@@ -23,7 +23,7 @@ export class DemSimPanel {
     const round = h('input', { type: 'checkbox', role: 'switch' });
     round.addEventListener('change', () => this.set({ ...this.sim, roundM: round.checked ? 0.1 : 0 }));
     this.root = h('div', { class: 'demsim' }, [
-      h('h2', {}, ['Simulazione del terreno']),
+      h('h2', {}, ['Simulazione del terreno ', h('span', { class: 'devmode' }, ['developer mode'])]),
       h('p', { class: 'offline-text' }, [
         'Solo con il terreno ad alta definizione e per questa sessione: media il dato a un passo più grossolano e arrotonda le quote, per vedere che cosa si perderebbe. Il passo vale solo dove il dato è più fine e la tessera abbastanza dettagliata.',
       ]),
