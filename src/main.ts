@@ -46,6 +46,10 @@ import { StravaPanel } from './ui/stravaPanel';
 import { StravaClient } from './strava/api';
 import { StravaController } from './strava/controller';
 import { STRAVA_LAYER_IDS } from './strava/layers';
+import { MyActivitiesPanel } from './ui/myActivitiesPanel';
+import { MY_TRACKS_IDS, MyActivitiesController } from './activities/controller';
+import { IdbActivityStore, MemoryActivityStore } from './activities/store';
+import { isImportable } from './activities/importer';
 
 const fmtRes = fmt.res;
 
@@ -75,9 +79,12 @@ interface AppState {
   /** Le mie attività Strava: tracce per sport e mappa di calore. */
   stravaTracks: boolean;
   stravaHeat: boolean;
+  /** Le mie attività importate da file (archivio Strava, GPX, FIT, TCX). */
+  myTracks: boolean;
+  myHeat: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false, stravaTracks: true, stravaHeat: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false, stravaTracks: true, stravaHeat: false, myTracks: true, myHeat: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -337,6 +344,49 @@ const stravaPanel = new StravaPanel(
   },
 );
 sheet.addSection(stravaPanel.root);
+// Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
+const myPanel = new MyActivitiesPanel(
+  { tracks: state.myTracks, heat: state.myHeat },
+  {
+    import: (files) => void myActivities.import(files),
+    fit: () => myActivities.fit(),
+    clear: () => void myActivities.clear(),
+    setShow: (s) => {
+      state.myTracks = s.tracks;
+      state.myHeat = s.heat;
+      save();
+      myActivities.setShow(s);
+    },
+  },
+);
+sheet.addSection(myPanel.root);
+const myActivities = new MyActivitiesController({
+  map,
+  panel: myPanel,
+  store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
+  show: { tracks: state.myTracks, heat: state.myHeat },
+  beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
+  confirm: confirmDialog,
+});
+map.on('style.load', () => myActivities.applyToStyle());
+void myActivities.init();
+// Trascinare i file sulla mappa li importa (solo se ce n'è almeno uno riconosciuto).
+const mapEl = map.getContainer();
+mapEl.addEventListener('dragover', (e) => {
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'copy';
+});
+mapEl.addEventListener('drop', (e) => {
+  const files = [...(e.dataTransfer?.files ?? [])].filter((f) => isImportable(f.name));
+  if (!e.dataTransfer?.types.includes('Files')) return;
+  e.preventDefault();
+  if (!files.length) return;
+  // Pannello aperto sulla sezione, per vedere avanzamento ed esito.
+  sheet.setOpen(true);
+  myPanel.root.scrollIntoView({ block: 'nearest' });
+  void myActivities.import(files);
+});
 const strava = new StravaController({
   map,
   panel: stravaPanel,
@@ -391,8 +441,8 @@ const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm)
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
-  // Sotto le attività Strava e i nomi.
-  const before = [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
+  // Sotto le attività (importate e Strava) e i nomi.
+  const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)))) map.addLayer(l, before);
 }
 

@@ -33,3 +33,31 @@ export function decodePolyline(str: string, precision = 5): [number, number][] {
   }
   return out;
 }
+
+/**
+ * Codifica inversa di decodePolyline: [lng, lat] → polilinea Google (precisione 1e-5, circa 1 m). Usata per salvare
+ * in poco spazio le tracce importate da file (src/activities/): circa 3–6 caratteri per punto.
+ */
+export function encodePolyline(coords: readonly (readonly number[])[], precision = 5): string {
+  const factor = 10 ** precision;
+  let out = '';
+  let pLat = 0;
+  let pLng = 0;
+  const put = (v: number) => {
+    let n = v < 0 ? ~(v << 1) : v << 1;
+    while (n >= 0x20) {
+      out += String.fromCharCode((0x20 | (n & 0x1f)) + 63);
+      n >>>= 5;
+    }
+    out += String.fromCharCode(n + 63);
+  };
+  for (const c of coords) {
+    const lat = Math.round(c[1] * factor);
+    const lng = Math.round(c[0] * factor);
+    put(lat - pLat);
+    put(lng - pLng);
+    pLat = lat;
+    pLng = lng;
+  }
+  return out;
+}

@@ -1,0 +1,97 @@
+import * as maplibregl from 'maplibre-gl';
+import { h } from '../ui/dom';
+import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
+import { trackLayers, trackSource, type TrackLayerIds } from './layers';
+
+export interface TrackOverlayOptions {
+  map: maplibregl.Map;
+  ids: TrackLayerIds;
+  show: { tracks: boolean; heat: boolean };
+  attribution?: string;
+  /** Strato prima del quale inserire le tracce (i nomi restano sopra). */
+  beforeLayer(): string | undefined;
+}
+
+/**
+ * Un insieme di tracce sulla mappa: sorgente GeoJSON, strati (tracce per sport e mappa di calore), visibilità,
+ * popup e inquadratura. Usato per le attività dell'API Strava e per quelle importate da file.
+ */
+export class TrackOverlay {
+  private data: GeoJSON.FeatureCollection<GeoJSON.LineString, TrackProps> = { type: 'FeatureCollection', features: [] };
+  private readonly map: maplibregl.Map;
+
+  constructor(private readonly o: TrackOverlayOptions) {
+    this.map = o.map;
+    this.map.on('click', o.ids.hit, (e) => this.popup(e));
+    this.map.on('mouseenter', o.ids.hit, () => (this.map.getCanvas().style.cursor = 'pointer'));
+    this.map.on('mouseleave', o.ids.hit, () => (this.map.getCanvas().style.cursor = ''));
+  }
+
+  get count(): number {
+    return this.data.features.length;
+  }
+
+  setActivities(list: ActivitySummary[]): void {
+    this.data = toFeatureCollection(list);
+    if (!this.data.features.length) this.map.getCanvas().style.cursor = '';
+    this.applyToStyle();
+  }
+
+  fit(): void {
+    const b = tracksBounds(this.data);
+    if (b) this.map.fitBounds(b, { padding: 60, pitch: Math.min(this.map.getPitch(), 50), duration: 1500, maxZoom: 15 });
+  }
+
+  setShow(show: { tracks: boolean; heat: boolean }): void {
+    this.o.show = show;
+    if (!this.map.getLayer(this.o.ids.hit)) return this.applyToStyle();
+    const vis = (on: boolean) => (on ? 'visible' : 'none');
+    for (const id of this.o.ids.tracks) this.map.setLayoutProperty(id, 'visibility', vis(show.tracks));
+    for (const id of this.o.ids.heat) this.map.setLayoutProperty(id, 'visibility', vis(show.heat));
+    this.map.setLayoutProperty(this.o.ids.hit, 'visibility', vis(show.tracks || show.heat));
+  }
+
+  /** (Ri)aggiunge sorgente e strati: dopo ogni stile nuovo (rebuildStyle) e quando arrivano i dati. */
+  applyToStyle(): void {
+    try {
+      this.applyNow();
+    } catch {
+      // Stile non ancora caricato: ci pensa l'evento style.load (main.ts).
+    }
+  }
+
+  private applyNow(): void {
+    const { ids } = this.o;
+    const src = this.map.getSource(ids.source) as maplibregl.GeoJSONSource | undefined;
+    if (!this.data.features.length) {
+      for (const id of ids.all) if (this.map.getLayer(id)) this.map.removeLayer(id);
+      if (src) this.map.removeSource(ids.source);
+      return;
+    }
+    if (src) src.setData(this.data);
+    else this.map.addSource(ids.source, trackSource(this.data, this.o.attribution));
+    if (!this.map.getLayer(ids.hit)) for (const l of trackLayers(ids, this.o.show)) this.map.addLayer(l, this.o.beforeLayer());
+  }
+
+  private popup(e: maplibregl.MapLayerMouseEvent): void {
+    const f = e.features?.[0];
+    if (!f) return;
+    const p = f.properties as unknown as TrackProps;
+    const stravaId = p.stravaId === undefined ? NaN : Number(p.stravaId);
+    const cat = CATEGORIES.find((c) => c.id === sportCategory(String(p.sport))) ?? CATEGORIES[CATEGORIES.length - 1];
+    const others = new Set((e.features ?? []).map((x) => (x.properties as { id: number | string }).id)).size - 1;
+    const date = fmtActivity.date(String(p.start));
+    const figures = [fmtActivity.km(Number(p.distanceM)), fmtActivity.gain(Number(p.gainM)), Number(p.movingS) > 0 ? fmtActivity.duration(Number(p.movingS)) : ''].filter(Boolean);
+    const content = h('div', { class: 'strava-pop' }, [
+      h('strong', {}, [String(p.name)]),
+      h('div', { class: 'strava-pop-meta' }, [h('span', { class: 'strava-swatch', style: `background:${cat.color}` }), date ? `${cat.label} · ${date}` : cat.label]),
+      h('div', {}, [figures.join(' · ')]),
+      others > 0 ? h('div', { class: 'strava-pop-more' }, [`Qui passano altre ${others} attività: avvicinati per sceglierle.`]) : null,
+      // Brand guidelines Strava: collegamenti ai dati originali con il testo "View on Strava", grassetto o arancio #FC5200.
+      Number.isFinite(stravaId) && stravaId > 0
+        ? h('a', { class: 'strava-view', href: `https://www.strava.com/activities/${stravaId}`, target: '_blank', rel: 'noopener' }, ['View on Strava'])
+        : null,
+    ]);
+    new maplibregl.Popup({ closeButton: true, maxWidth: '280px', className: 'strava-popup' }).setLngLat(e.lngLat).setDOMContent(content).addTo(this.map);
+  }
+}
