@@ -122,10 +122,15 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         ],
         'text-font': BOLD,
         'text-size': 12.5,
-        'text-anchor': 'bottom',
+        // Sopra la cima se c'è posto, altrimenti sotto o di lato: nelle viste radenti le cime lontane si
+        // affollano vicino all'orizzonte e con una sola posizione quasi tutte perdevano la collisione.
+        'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right'],
+        'text-radial-offset': 0.2,
         'text-max-width': 9,
-        // rank 1 = cima più importante della cella: vince le collisioni.
-        'symbol-sort-key': ['coalesce', ['get', 'rank'], 99],
+        // Le più alte vincono le collisioni. Il rank di OpenMapTiles vale solo dentro la propria cella:
+        // misurato 2026-12-08 da Piz Boè verso sud (pitch 85°) Punta Penia (rank 1) perdeva contro il Gran Vernel.
+        // Con quota e posizioni alternative: 44 → 63 nomi, cime oltre 3000 m da 3 a 10.
+        'symbol-sort-key': ['-', 0, ['coalesce', ['get', 'ele'], 0]],
       },
       paint: { 'text-color': '#fff6e0', ...HALO },
     },

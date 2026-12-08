@@ -30,6 +30,7 @@
 - `cesium.html` sul server di sviluppo e `npm run build` nelle worktree git: il plugin dei file di Cesium cercava il pacchetto solo in `./node_modules` e serviva la pagina HTML al posto dei JSON di Cesium. Ora lo risolve come un import.
 
 ### Cambiato
+- Nomi delle cime nelle viste radenti: vince la cima più alta (prima il rank di OpenMapTiles, che vale solo dentro la propria cella) e il nome può stare sopra, sotto o di lato. Misurato da Piz Boè verso sud a 85° di inclinazione: 44 → 63 nomi, cime oltre 3000 m da 3 a 10 (ora compare la Marmolada). Oltre la distanza a cui MapLibre smette di disegnare il terreno (qui il nome più lontano è Cima d'Asta, circa 40 km dal centro della vista) non ci sono nomi. Abbassare il livello minimo del layer non aggiunge nomi (+2).
 - Pannello Livelli più corto: tolta la sezione di testo sul terreno (la fonte al centro è nella barra in basso, il pulsante con l'albero ha la sua descrizione).
 - "Satellite del giorno" in tutto il mondo (prima solo l'arco alpino): il Worker accetta tessere ovunque. La quota gratuita CDSE resta la stessa (circa 200 viste nuove al mese, condivise). Ai poli d'inverno non ci sono passaggi utili (notte polare).
 - Fotografie: l'elenco mostra solo i set con immagini nella zona guardata (filtro sui riquadri, poi controllo sulle tessere al centro della vista a pannello aperto), più quello scelto; ordinato in "Più recenti", "Archivio di questa zona" (dal più recente) e "Satellite". Nomi espliciti ("Alto Adige 2020"…). Tolti i filtri per stagione (quasi tutte le fonti non indicano i mesi di volo).
