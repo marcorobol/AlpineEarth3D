@@ -8,6 +8,7 @@
  * per file (misurato: Sella a z18 = 381 MB).
  */
 import { TN_DSM_REGION } from './tnDsmRegion';
+import { TN_DTM_REGION } from './tnDtmRegion';
 
 export interface DsmZone {
   id: string;
@@ -31,7 +32,20 @@ export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] 
  * Tutto il Trentino a z16 (~1,6 m/px), sotto le zone a piena risoluzione: archivi generati da
  * scripts/pack-tn-region.ts (elenco in tnDsmRegion.ts). Decisione dell'utente, 2026-12-06.
  */
-export const TN_DSM_REGION_ARCHIVES = TN_DSM_REGION.map((a) => ({ id: a.id, bbox: a.bbox, blocks: a.blocks, maxzoom: 16 as const }));
+export interface RegionArchive {
+  id: string;
+  bbox: [number, number, number, number];
+  blocks: string[];
+  maxzoom: 16;
+  /** Formato delle tessere: 'webp' = compatto (quote a 10 cm, WebP senza perdita). */
+  format: 'png' | 'webp';
+}
+const region = (list: { id: string; bbox: [number, number, number, number]; blocks: string[]; format?: 'png' | 'webp' }[]): RegionArchive[] =>
+  list.map((a) => ({ id: a.id, bbox: a.bbox, blocks: a.blocks, maxzoom: 16 as const, format: a.format ?? 'png' }));
+export const TN_DSM_REGION_ARCHIVES = region(TN_DSM_REGION);
+
+/** DTM di tutto il Trentino a z16 (terreno nudo, "Alta definizione"), stessa struttura (decisione dell'utente, 2026-12-08). */
+export const TN_DTM_REGION_ARCHIVES = region(TN_DTM_REGION);
 
 /**
  * DTM Trentino 0,5 m (terreno nudo) delle stesse zone, per "Alta definizione": stessi riquadri,
@@ -44,4 +58,5 @@ export const TN_DSM_ARCHIVES: string[] = [
   ...TN_DSM_ZONES.flatMap(zoneArchiveIds),
   ...TN_DSM_REGION_ARCHIVES.map((a) => a.id),
   ...TN_DSM_ZONES.flatMap(dtmArchiveIds),
+  ...TN_DTM_REGION_ARCHIVES.map((a) => a.id),
 ];
