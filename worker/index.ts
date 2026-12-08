@@ -1,13 +1,14 @@
 /**
  * Router del Worker: /s2/... → Sentinel-2 datato (CDSE), /dem/... → archivi PMTiles (R2), /link → link brevi di
- * mappe condivise risolti nel link completo, il resto → proxy WMS PAT.
+ * mappe condivise risolti nel link completo, /strava/... → token Strava, il resto → proxy WMS PAT.
  */
 import { handleDem, type Env as DemEnv } from './dem';
 import { handle as handlePat } from './patProxy';
 import { handleS2, type Env as S2Env } from './s2';
 import { handleShortLink } from './shortLink';
+import { handleStrava, type Env as StravaEnv } from './strava';
 
-type Env = S2Env & DemEnv;
+type Env = S2Env & DemEnv & StravaEnv;
 
 export default {
   fetch(req: Request, env: Env): Promise<Response> {
@@ -15,6 +16,7 @@ export default {
     if (path.startsWith('/s2/')) return handleS2(req, env);
     if (path.startsWith('/dem/')) return handleDem(req, env);
     if (path === '/link') return handleShortLink(req, env);
+    if (path.startsWith('/strava/')) return handleStrava(req, env);
     return handlePat(req, env);
   },
 };

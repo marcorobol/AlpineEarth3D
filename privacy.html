@@ -29,7 +29,7 @@
     <main>
       <p><a href="./">← Torna alla mappa</a></p>
       <h1>Informativa sulla privacy</h1>
-      <p class="meta">Alpine Earth 3D · aggiornata l'8 dicembre 2026 (posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
+      <p class="meta">Alpine Earth 3D · aggiornata l'8 dicembre 2026 (collegamento facoltativo al profilo Strava, posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
 
       <p>
         Alpine Earth 3D è un visualizzatore 3D delle montagne del Trentino-Alto Adige, realizzato per uso personale e
@@ -95,6 +95,17 @@
           mappa: quei servizi ricevono quindi le richieste per quell'area. Il sito può essere installato come app: è
           solo una scorciatoia allo stesso sito.
         </li>
+        <li>
+          <strong>Le tue attività Strava (facoltativo).</strong> Solo se premi "Collega Strava" e lo autorizzi nella
+          pagina di Strava, il sito legge l'elenco delle tue attività (anche quelle private: nome, sport, data,
+          distanza, dislivello, tempo e percorso semplificato) per mostrarle sulla mappa a te soltanto. Il browser le
+          chiede direttamente a Strava e le conserva solo nel tuo <code>localStorage</code>, insieme ai codici di
+          accesso (token): le riscarica dopo 48 ore e le cancella comunque dopo 7 giorni. Per ottenere e rinnovare i
+          token il browser passa da un Cloudflare Worker del titolare, che aggiunge la chiave segreta dell'app e
+          inoltra la richiesta a Strava senza salvare nulla; le attività non passano dal Worker. "Scollega" revoca
+          l'autorizzazione su Strava e cancella token e attività dal browser; puoi revocarla anche da Strava
+          (<a href="https://www.strava.com/settings/apps">strava.com/settings/apps</a>).
+        </li>
       </ul>
       <p>Il sito non usa cookie, né di profilazione né di altro tipo, e non mostra pubblicità.</p>
 
@@ -119,7 +130,7 @@
           </tr>
           <tr>
             <td>Cloudflare, Inc. (USA)</td>
-            <td>Statistiche di visita; inoltro delle ortofoto del Trentino e delle immagini Sentinel-2; lettura dei link brevi di mappe condivisi</td>
+            <td>Statistiche di visita; inoltro delle ortofoto del Trentino e delle immagini Sentinel-2; lettura dei link brevi di mappe condivisi; scambio dei token Strava (solo se colleghi Strava)</td>
             <td><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a></td>
           </tr>
           <tr>
@@ -197,6 +208,11 @@
             <td>Immagini satellitari ad alta risoluzione in tutto il mondo, sotto le ortofoto ufficiali</td>
             <td><a href="https://www.esri.com/en-us/privacy/overview">Esri</a></td>
           </tr>
+          <tr>
+            <td>Strava, Inc. (USA)</td>
+            <td>Le tue attività, solo se colleghi il tuo profilo</td>
+            <td><a href="https://www.strava.com/legal/privacy">Strava</a></td>
+          </tr>
         </tbody>
       </table>
 
@@ -205,7 +221,8 @@
         GitHub, Cloudflare ed Esri hanno sede negli Stati Uniti, come Google (che riceve, tramite il Worker, solo i link brevi di mappe condivisi verso l'app). Nelle rispettive informative dichiarano di aderire
         all'EU-U.S. Data Privacy Framework, riconosciuto dalla Commissione europea come garanzia adeguata. Il servizio
         svizzero (swisstopo) riceve i dati tecnici di navigazione in Svizzera, paese per cui la Commissione europea ha
-        adottato una decisione di adeguatezza.
+        adottato una decisione di adeguatezza. Anche Strava ha sede negli Stati Uniti: se colleghi il tuo profilo, i
+        tuoi dati sono già presso Strava secondo il rapporto che hai con quel servizio e la sua informativa.
       </p>
 
       <h2>Conservazione</h2>
