@@ -96,7 +96,16 @@ npx wrangler r2 object put alpine-earth-dem/tn-dsm-sella-1.pmtiles --file data/t
 
 **DTM 0,5 m delle stesse zone** (terreno nudo per "Alta definizione"): `npm run tiles:fetch -- --dtm` scarica i fogli DTM (cache `data/raw/tn-lidar-2014-dtm-05/`, cartelle `data/raw/tn-dtm-<zona>`), poi gli stessi tre passi con i nomi `tn-dtm-…` (es. `MAXZ=18 npm run tiles:tn -- data/raw/tn-dtm-sella-1 data/tiles/tn-dtm-sella-1`). Gli id sono ricavati dalle zone DSM (`dtmArchiveIds` in `demArchives.ts`).
 
-**Tutto il Trentino a z16** (~1,6 m/px, sotto le zone a piena risoluzione): `npm run tiles:region` scarica a blocchi i 25.201 fogli dell'indice ufficiale (194 GB), calcola z16 come media delle celle 0,5 m sotto ogni pixel e z15–z12 dentro ogni blocco z12, e cancella ogni foglio dopo l'ultimo blocco che lo usa (riprende da dove si è fermato: marcatori in `data/tiles/tn-dsm-region/.done/`). Poi `npm run tiles:region:pack` crea gli archivi `tn-dsm-z16-NN.pmtiles` sotto i 300 MiB e rigenera `src/config/tnDsmRegion.ts`; si caricano come sopra.
+**Tutto il Trentino a z16** (~1,6 m/px, sotto le zone a piena risoluzione): `npm run tiles:region` scarica a blocchi i 25.201 fogli dell'indice ufficiale (194 GB), calcola z16 come media delle celle 0,5 m sotto ogni pixel e z15–z12 dentro ogni blocco z12, e cancella ogni foglio dopo l'ultimo blocco che lo usa (riprende da dove si è fermato: marcatori in `data/tiles/tn-dsm-region/.done/`). Con `--dtm` (`npm run tiles:region -- --dtm`) fa lo stesso per il DTM (terreno nudo) in `data/tiles/tn-dtm-region/`. Poi il formato compatto, quote arrotondate a 10 cm e WebP senza perdita (Python con Pillow e numpy):
+
+```bash
+python -I scripts/dem/compact_tiles.py data/tiles/tn-dsm-region data/tiles/tn-dsm-region-c
+python -I scripts/dem/compact_tiles.py data/tiles/tn-dtm-region data/tiles/tn-dtm-region-c
+npm run tiles:region:pack                # archivi tn-dsm-c16-NN.pmtiles, rigenera src/config/tnDsmRegion.ts
+npm run tiles:region:pack -- --dtm       # archivi tn-dtm-c16-NN.pmtiles, rigenera src/config/tnDtmRegion.ts
+```
+
+Gli archivi stanno sotto i 300 MiB e si caricano come sopra. Su una cartella di PNG (senza `.webp`) il pacchetto fa archivi PNG `tn-dsm-z16-NN`, come la prima versione.
 
 **Sentieri OpenStreetMap del Nord-Est** (numeri dei percorsi, difficoltà, ferrate): scaricare `https://download.geofabrik.de/europe/italy/nord-est-latest.osm.pbf` in `data/raw/osm/`, poi
 ```sh

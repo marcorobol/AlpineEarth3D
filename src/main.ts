@@ -140,7 +140,8 @@ registerHdProtocol(dtm);
 registerHdProtocol(dsm, DSM_PROTOCOL);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
-const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
+/** Attribuzioni aggiuntive del terreno HD: le stesse con e senza edifici, perché il cambio non ricostruisce le sorgenti. */
+const demExtra = [...new Set([...dsmExtra, ...dtmExtra])];
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
@@ -243,9 +244,10 @@ rail.addToggles([
       const mode: TerrainMode = on ? 'dsm' : 'hd';
       state.terrain = mode;
       save();
-      // Stile ricostruito da zero: con il diff MapLibre 6.21 tiene il terreno della sorgente precedente
-      // e mescola tessere dei due DEM (misurato 2026-12-06: quote sbagliate fino a +170 m finché non si ricarica).
-      rebuildStyle();
+      // Stesse sorgenti, altro protocollo: MapLibre ricarica le tessere e mostra le vecchie finché le nuove
+      // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
+      // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
+      setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
     },
   },
   {
@@ -445,7 +447,7 @@ let s2QueryAt: [number, number] | null = null;
  * fino a +170 m finché non si ricarica).
  */
 function styleNow(): maplibregl.StyleSpecification {
-  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, sport: state.sport, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, sport: state.sport, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra, highQuality });
 }
 
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
@@ -463,13 +465,16 @@ function applyTrails(): void {
  * Ricarica le sorgenti del terreno HD (rilievo e ombreggiatura) senza ricostruire lo stile: MapLibre segna le tessere
  * come scadute e continua a mostrarle finché la nuova versione non è pronta, poi le sostituisce una alla volta.
  */
-function reloadHdSources(): void {
+function reloadHdSources(protocol?: string): void {
   for (const [id, src] of Object.entries(map.getStyle().sources)) {
     const tiles = 'tiles' in src ? src.tiles : undefined;
     if (!tiles?.some((t) => t.startsWith(`${HD_PROTOCOL}://`) || t.startsWith(`${DSM_PROTOCOL}://`))) continue;
-    map.getSource<maplibregl.RasterDEMTileSource>(id)?.setTiles(tiles);
+    map.getSource<maplibregl.RasterDEMTileSource>(id)?.setTiles(protocol ? tiles.map((t) => t.replace(/^[a-z]+:\/\//, `${protocol}://`)) : tiles);
   }
 }
+
+/** Terreno nudo o con edifici e alberi: cambia il protocollo delle sorgenti HD, tessera per tessera. */
+const setHdProtocol = (protocol: string): void => reloadHdSources(protocol);
 
 function rebuildStyle(): void {
   map.setStyle(styleNow(), { diff: false });
