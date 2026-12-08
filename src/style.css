@@ -1042,3 +1042,54 @@ output,
   padding: 8px 16px;
   font-size: 14px;
 }
+
+/* ------------------------------------------------ posizione condivisa */
+/* MapLibre posiziona il segnaposto con transform: la goccia ruotata è un elemento interno. */
+.shared-pin {
+  width: 26px;
+  height: 34px;
+  cursor: pointer;
+}
+
+.shared-pin > span {
+  display: block;
+  width: 26px;
+  height: 26px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--enrosadira);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+.shared-pin-popup .maplibregl-popup-content {
+  font-family: var(--font);
+  color: var(--notte);
+  border-radius: var(--r-s);
+  padding: 10px 12px;
+  box-shadow: var(--shadow);
+}
+
+.shared-pin-popup strong {
+  display: block;
+  font-size: 14px;
+}
+
+.shared-pin-popup p {
+  margin: 2px 0 8px;
+  font-size: 12px;
+  color: var(--notte-2);
+  font-variant-numeric: tabular-nums;
+  user-select: all;
+}
+
+.shared-pin-remove {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: var(--r-s);
+  border: 1px solid var(--ghiaione);
+  background: var(--calcare-solid);
+  color: var(--notte);
+  cursor: pointer;
+}

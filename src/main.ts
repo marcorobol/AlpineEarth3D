@@ -23,6 +23,7 @@ import { viewFootprint } from './offline/tiles';
 import { mapterhornSourceAt } from './map/terrainCoverage';
 import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
+import { arrivalZoom, coordsText, openSharedFromUrl, SharedPin } from './map/sharedPin';
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
@@ -592,6 +593,21 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'e') map.easeTo({ bearing: map.getBearing() + 15, duration: 200 });
   if (e.key === 'w') map.easeTo({ pitch: Math.min(85, map.getPitch() + 5), duration: 200 });
   if (e.key === 's') map.easeTo({ pitch: Math.max(0, map.getPitch() - 5), duration: 200 });
+});
+
+// Posizione condivisa da un'altra app (menu Condividi di Android, link geo:): volo e segnaposto.
+const sharedPin = new SharedPin(map);
+void openSharedFromUrl({
+  workerUrl: WORKER_URL,
+  notify: (t) => notices.message('condivisione', t, 12_000),
+  geocode: async (q) => {
+    const [r] = await searchPlaces(q, map.getCenter().toArray() as [number, number], AbortSignal.timeout(8000));
+    return r ? { lat: r.center[1], lng: r.center[0], label: r.name } : null;
+  },
+  onLocation: (p) => {
+    sharedPin.show(p);
+    flyToPlace({ name: p.label ?? 'Posizione condivisa', detail: coordsText(p.lat, p.lng), center: [p.lng, p.lat], zoom: arrivalZoom(p.zoom) });
+  },
 });
 
 // Solo in sviluppo: espone mappa e DEM per lo script di verifica (scripts/smoke.mjs).

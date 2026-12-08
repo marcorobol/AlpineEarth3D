@@ -29,7 +29,7 @@
     <main>
       <p><a href="./">← Torna alla mappa</a></p>
       <h1>Informativa sulla privacy</h1>
-      <p class="meta">Alpine Earth 3D · aggiornata il 7 dicembre 2026 (uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
+      <p class="meta">Alpine Earth 3D · aggiornata l'8 dicembre 2026 (posizioni condivise da altre app)</p>
 
       <p>
         Alpine Earth 3D è un visualizzatore 3D delle montagne del Trentino-Alto Adige, realizzato per uso personale e
@@ -71,6 +71,15 @@
           Premendo di nuovo il pulsante con la mappa centrata la posizione si disattiva.
         </li>
         <li>
+          <strong>Posizioni condivise (facoltative).</strong> Se condividi verso l'app installata un luogo o un messaggio
+          (ad esempio da WhatsApp o Google Maps), il testo ricevuto viene letto solo nel tuo browser per trovarvi le
+          coordinate e poi tolto dall'indirizzo della pagina. Se contiene un link breve di Google Maps
+          (<code>maps.app.goo.gl</code> e simili), quel solo link viene inviato al Worker Cloudflare del sito, che chiede a
+          Google dove porta e restituisce il link completo, senza registrarlo né conservarlo; Google riceve quindi la
+          richiesta del link dal Worker. Se il link porta a un indirizzo senza coordinate, il nome viene cercato con Photon
+          come nella ricerca dei luoghi. Il resto del testo condiviso non viene inviato a nessuno.
+        </li>
+        <li>
           <strong>Preferenze.</strong> Le scelte fatte nel pannello Livelli (fotografie, terreno, etichette) sono
           salvate solo nel tuo browser (<code>localStorage</code>) e non vengono inviate a nessuno. Puoi cancellarle
           dalle impostazioni del browser. La posizione della mappa è nell'indirizzo della pagina.
@@ -109,8 +118,13 @@
           </tr>
           <tr>
             <td>Cloudflare, Inc. (USA)</td>
-            <td>Statistiche di visita; inoltro delle ortofoto del Trentino e delle immagini Sentinel-2</td>
+            <td>Statistiche di visita; inoltro delle ortofoto del Trentino e delle immagini Sentinel-2; lettura dei link brevi di mappe condivisi</td>
             <td><a href="https://www.cloudflare.com/privacypolicy/">Cloudflare</a></td>
+          </tr>
+          <tr>
+            <td>Google (link brevi <code>maps.app.goo.gl</code>, tramite il Worker Cloudflare)</td>
+            <td>Solo se condividi verso l'app un link breve di Google Maps: il Worker ne legge la destinazione</td>
+            <td><a href="https://policies.google.com/privacy">Google</a></td>
           </tr>
           <tr>
             <td>Photon – komoot GmbH (Germania)</td>
@@ -187,7 +201,7 @@
 
       <h2>Trasferimenti fuori dall'Unione europea</h2>
       <p>
-        GitHub, Cloudflare ed Esri hanno sede negli Stati Uniti. Nelle rispettive informative dichiarano di aderire
+        GitHub, Cloudflare ed Esri hanno sede negli Stati Uniti, come Google (che riceve, tramite il Worker, solo i link brevi di mappe condivisi verso l'app). Nelle rispettive informative dichiarano di aderire
         all'EU-U.S. Data Privacy Framework, riconosciuto dalla Commissione europea come garanzia adeguata. Il servizio
         svizzero (swisstopo) riceve i dati tecnici di navigazione in Svizzera, paese per cui la Commissione europea ha
         adottato una decisione di adeguatezza.

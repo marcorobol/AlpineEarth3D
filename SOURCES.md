@@ -260,5 +260,15 @@ FATTO (risposte reali delle tessere): Mapterhorn 7 giorni, EOX 7 giorni, basemap
 | MapTiler, Protomaps API | IPOTESI: richiedono chiave API; esclusi per la regola "niente credenziali". |
 | Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
 
+## Posizioni condivise da altre app (verificato 2026-12-08)
+
+| Tema | Esito |
+|---|---|
+| Web Share Target | FATTO (https://developer.chrome.com/docs/capabilities/web-apis/web-share-target): Chrome Android 76+, Chrome desktop 89+; l'app deve essere installata; `share_target` con `action`, `method` GET e `params` `title`/`text`/`url`; "on Android the `url` field will be empty", i link arrivano spesso in `text` (a volte in `title`); un solo `share_target` per manifest; consigliato mettere in cache la pagina dell'azione. FATTO (MDN browser-compat-data, `manifests/webapp/share_target`): Safari e Safari iOS non supportato (webkit.org/b/194593), Firefox non supportato, WebView Android no. |
+| protocol_handlers / registerProtocolHandler | FATTO (MDN, registerProtocolHandler): `geo` è tra gli schemi ammessi senza prefisso `web+`; handler HTTPS della stessa origine con `%s`. FATTO (MDN browser-compat-data): `protocol_handlers` nel manifest Chrome desktop 96+, Chrome Android no, Safari e Firefox no; `registerProtocolHandler` con `geo` Chrome desktop 30+ e Firefox, Chrome Android no. Conclusione: la voce `geo` nel manifest serve solo su Chrome desktop (Windows, macOS, Linux) con l'app installata. |
+| Menu "Apri con" di Android | FATTO (https://web.dev/articles/webapks): una WebAPK registra filtri d'intenti solo per gli URL dentro il proprio `scope` (origine + percorso). Quindi non può comparire per i link `maps.google.com` (dominio Google) e, senza `protocol_handlers` su Android, nemmeno per `geo:`. IPOTESI: il menu con Google Maps, Komoot, Suunto che l'utente vede su WhatsApp è il selettore di Android per un intento `geo:` o per un link di Google Maps; non verificato su un telefono. |
+| Formato di WhatsApp | IPOTESI (non da fonte ufficiale): i messaggi di posizione portano a `https://maps.google.com/maps?q=LAT%2CLNG&z=17&hl=…` e la condivisione da Google Maps manda nome, indirizzo e un link breve `https://maps.app.goo.gl/…`. Il link breve rinvia a un link completo che può contenere coordinate (`@lat,lng`, `!3d…!4d…`, `q=lat,lng`) o solo nome e indirizzo (`q=Nome,+Indirizzo&ftid=…`): per questo caso la ricerca per nome. Da confermare con condivisioni reali dopo la pubblicazione. |
+| iOS | FATTO (MDN browser-compat-data): Safari iOS non supporta né `share_target` né `protocol_handlers`; le app web installate su iPhone non possono ricevere condivisioni. Ripiego: copiare il link o le coordinate e incollarli nella ricerca (non implementato). |
+
 ## Non ancora verificato
 TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
