@@ -13,7 +13,7 @@ import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
-import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
+import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerServiceWorker } from './offline/offline';
@@ -26,10 +26,13 @@ import { MyLocation } from './map/myLocation';
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
+import { SLOPE_DSM_PROTOCOL, SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
+import { DEFAULT_SLOPE_PALETTE, SLOPE_PALETTES } from './config/slopePalettes';
 import { PlaceTitle } from './ui/placeTitle';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
+import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
@@ -65,9 +68,23 @@ interface AppState {
   sport: Sport;
   contours: boolean;
   stats: boolean;
+  /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
+  slope: boolean;
+  slopePalette: string;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false };
+const defaults: AppState = {
+  imagerySet: 'recenti',
+  terrain: 'hd',
+  hillshade: false,
+  labels: true,
+  trails: true,
+  sport: 'hiking',
+  contours: false,
+  stats: false,
+  slope: false,
+  slopePalette: DEFAULT_SLOPE_PALETTE,
+};
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -75,6 +92,7 @@ const state: AppState = (() => {
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
+    if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
     // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
     if (s.terrain !== 'dsm') s.terrain = 'hd';
     return s;
@@ -109,6 +127,11 @@ const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra 
 });
 registerHdProtocol(dtm);
 registerHdProtocol(dsm, DSM_PROTOCOL);
+// Pendenze: derivate dalle stesse tessere DEM (terreno nudo o superficie secondo la modalità attiva).
+const slopeTiles = new SlopeTiles(dtm);
+const slopeTilesDsm = new SlopeTiles(dsm);
+registerSlopeProtocol(slopeTiles);
+registerSlopeProtocol(slopeTilesDsm, SLOPE_DSM_PROTOCOL);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
 const demExtra = (mode: TerrainMode) => (mode === 'dsm' ? dsmExtra : dtmExtra);
@@ -254,6 +277,16 @@ rail.addToggles([
     },
   },
   {
+    label: 'Pendenze (colori per inclinazione del terreno in uso)',
+    icon: ICON.slope,
+    on: state.slope,
+    onChange: (on) => {
+      state.slope = on;
+      save();
+      applySlope();
+    },
+  },
+  {
     label: 'Migliora la qualità (scarica più dati)',
     icon: ICON.quality,
     on: highQuality,
@@ -309,11 +342,18 @@ map.on('moveend', updateSheetView);
 updateSheetView();
 void registerServiceWorker();
 const info = new InfoBar();
+// Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
+const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
+  state.slopePalette = id;
+  save();
+  applySlopePalette();
+});
+slopeLegend.setVisible(state.slope);
 
 app.append(
   h('div', { class: 'top-left' }, [title.root, notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [sheet.root, info.root]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root]), info.root]),
   stats.root,
 );
 
@@ -329,7 +369,19 @@ let s2QueryAt: [number, number] | null = null;
  * fino a +170 m finché non si ricarica).
  */
 function styleNow(): maplibregl.StyleSpecification {
-  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, sport: state.sport, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+  return buildStyle({
+    terrain: state.terrain,
+    imagerySet: currentSet(),
+    hillshade: hillshadeOn(),
+    labels: state.labels,
+    trails: state.trails,
+    osmTrailsUrl,
+    sport: state.sport,
+    contours: { url: contoursUrl, visible: state.contours },
+    extraDemAttribution: demExtra(state.terrain),
+    highQuality,
+    slope: { visible: state.slope, palette: state.slopePalette },
+  });
 }
 
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
@@ -351,19 +403,50 @@ function rebuildStyle(): void {
  * Dettaglio delle foto lontane. MapLibre di default (9,3 livelli sullo schermo, rapporto 3) scende fino a z10
  * verso l'orizzonte; in alta qualità al massimo 4 livelli (misurato 2026-12-07 al Sella: minimo z13, ma 2,3×
  * richieste). Non si applica al terreno: MapLibre 6.21 ignora questi parametri per la mesh e il terreno diventa piatto.
+ * Né all'ombreggiatura e alle pendenze, che devono chiedere le stesse tessere del terreno (vedi demOverlayLevel).
  */
 function applyPhotoDetail(): void {
   if (!highQuality) return;
-  for (const [id, src] of Object.entries(map.getStyle().sources)) if (src.type === 'raster') map.setSourceTileLodParams(4, 4, id);
+  for (const [id, src] of Object.entries(map.getStyle().sources)) if (src.type === 'raster' && id !== SLOPE_SOURCE_ID) map.setSourceTileLodParams(4, 4, id);
 }
 
-/** Ombreggiatura: scelta dall'interruttore, sempre accesa con "Solo rilievo" (senza foto il terreno è grigio uniforme). */
+/**
+ * Ombreggiatura e pendenze chiedono le stesse tessere DEM del terreno, già in cache: stesso passo (nello
+ * stile, vedi TERRAIN_DEM_FACTOR) e stesso arrotondamento, per difetto come fa il terreno. Da sole le due
+ * sorgenti arrotondano al livello più vicino e chiedevano un livello in più (misurato 2026-12-08 al
+ * Sassolungo a zoom 15: z17 contro z16).
+ */
+function demOverlayLevel(): void {
+  for (const id of [HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID]) {
+    const source = map.getSource(id) as maplibregl.RasterTileSource | undefined;
+    if (source) source.roundZoom = false;
+  }
+}
+
+/** Ombreggiatura: scelta dall'interruttore, sempre accesa con "Solo rilievo" (senza foto il terreno è grigio uniforme)
+ * e con le pendenze (dà il rilievo ai colori, con le stesse tessere DEM). */
 function hillshadeOn(): boolean {
-  return state.hillshade || currentSet().id === RELIEF_SET_ID;
+  return state.hillshade || state.slope || currentSet().id === RELIEF_SET_ID;
 }
 
 function applyHillshade(): void {
   if (map.getLayer(HILLSHADE_LAYER_ID)) map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', hillshadeOn() ? 'visible' : 'none');
+}
+
+function applySlope(): void {
+  if (map.getLayer(SLOPE_LAYER_ID)) map.setLayoutProperty(SLOPE_LAYER_ID, 'visibility', state.slope ? 'visible' : 'none');
+  slopeLegend.setVisible(state.slope);
+  applyHillshade();
+}
+
+/**
+ * Colorazione delle pendenze: sta nell'URL delle tessere, quindi se ne cambiano quelle della sorgente.
+ * Le pendenze sono ricavate dalle quote già decodificate: nessuna richiesta in più.
+ */
+function applySlopePalette(): void {
+  const protocol = state.terrain === 'dsm' ? SLOPE_DSM_PROTOCOL : SLOPE_PROTOCOL;
+  (map.getSource(SLOPE_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([slopeTilesUrl(protocol, state.slopePalette)]);
+  slopeLegend.setPalette(state.slopePalette);
 }
 
 function applyImageryVisibility(): void {
@@ -470,6 +553,8 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
     notices.report('Terreno', 'Il terreno può risultare piatto in quest’area.');
   } else if (sourceId === CONTOURS_SOURCE_ID) {
     notices.report('Curve di livello', 'Non disponibili in quest’area al momento.');
+  } else if (sourceId === SLOPE_SOURCE_ID) {
+    notices.report('Pendenze', 'Non disponibili in quest’area al momento.');
   } else if (sourceId === OSM_TRAILS_SOURCE_ID) {
     // Ripiego esplicito: senza il nostro archivio tornano i sentieri OpenFreeMap anche nel Nord-Est.
     if (osmTrailsUrl) {
@@ -577,6 +662,8 @@ map.on('moveend', () => {
 map.once('style.load', applyImageryVisibility);
 // Alta qualità: foto lontane più nitide nelle viste inclinate (parametri di dettaglio per le sorgenti raster).
 map.on('style.load', applyPhotoDetail);
+// Ombreggiatura e pendenze seguono il livello delle tessere DEM del terreno, a ogni stile caricato.
+map.on('style.load', demOverlayLevel);
 if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates(true);
 map.on('idle', scheduleInfo);
 map.once('idle', () => {
@@ -595,4 +682,4 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Solo in sviluppo: espone mappa e DEM per lo script di verifica (scripts/smoke.mjs).
-if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: dtm, __dsm: dsm, __state: state });
+if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: dtm, __dsm: dsm, __slope: slopeTiles, __state: state });

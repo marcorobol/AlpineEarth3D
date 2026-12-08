@@ -1,6 +1,8 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
 import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
+import { SLOPE_DSM_PROTOCOL, SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
+import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
 import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
@@ -11,6 +13,8 @@ import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCove
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
 export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
 export const HILLSHADE_LAYER_ID = 'hillshade';
+export const SLOPE_SOURCE_ID = 'dem-slope';
+export const SLOPE_LAYER_ID = 'slope';
 
 /** hd = terreno nudo (DTM); dsm = superficie con edifici e alberi (solo Alto Adige). */
 export type TerrainMode = 'hd' | 'dsm' | 'mapterhorn';
@@ -35,6 +39,8 @@ export interface StyleOptions {
   extraDemAttribution?: string[];
   /** Alta qualità su richiesta: mesh del terreno 2× più fitta (più tessere DEM). */
   highQuality?: boolean;
+  /** Pendenze colorate derivate dal DEM HD (slopeTiles.ts): visibilità e colorazione (id in slopePalettes.ts). */
+  slope?: { visible: boolean; palette: string };
 }
 
 /**
@@ -44,12 +50,19 @@ export interface StyleOptions {
  */
 export const HQ_MESH_FACTOR = 2;
 
-export function demSource(mode: TerrainMode, extra: string[] = [], meshFactor = 1): SourceSpecification {
+/**
+ * `overlay`: sorgente per uno strato che deriva dal DEM (ombreggiatura, pendenze) e deve chiedere le
+ * stesse tessere della mesh. Il terreno le chiede al livello di un passo doppio di quello dichiarato
+ * (TERRAIN_DEM_FACTOR) e arrotonda per difetto; la sorgente dello strato, da sola, ne chiedeva uno
+ * più fine (misurato 2026-12-08 al Sassolungo a zoom 15: l'ombreggiatura caricava z17 contro z16,
+ * 64 tessere DEM su 72 in più, 122 richieste).
+ */
+export function demSource(mode: TerrainMode, extra: string[] = [], meshFactor = 1, overlay = false): SourceSpecification {
   if (mode === 'hd' || mode === 'dsm') {
     return {
       type: 'raster-dem',
       tiles: [`${mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL}://{z}/{x}/{y}`],
-      tileSize: HD_TILE_SIZE / meshFactor,
+      tileSize: (overlay ? HD_TILE_SIZE * TERRAIN_DEM_FACTOR : HD_TILE_SIZE) / meshFactor,
       maxzoom: HD_DEM.maxzoom,
       encoding: 'terrarium',
       attribution: [...(mode === 'dsm' ? [HD_DEM.dsmAttribution] : []), ...extra, HD_DEM.attribution, MAPTERHORN.attribution].join('; '),
@@ -106,12 +119,12 @@ export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean): 
 }
 
 export function buildStyle(o: StyleOptions): StyleSpecification {
+  const meshFactor = o.highQuality ? HQ_MESH_FACTOR : 1;
   const sources: Record<string, SourceSpecification> = {
     // Due sorgenti separate per terreno e hillshade, come raccomandato da MapLibre;
-    // con il DEM HD le tessere sono condivise dalla cache del protocollo.
-    // In alta qualità anche l'ombreggiatura usa lo stesso livello, così le tessere restano condivise.
-    [TERRAIN_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, o.highQuality ? HQ_MESH_FACTOR : 1),
-    [HILLSHADE_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, o.highQuality ? HQ_MESH_FACTOR : 1),
+    // con il DEM HD chiedono le stesse tessere (stesso livello: vedi TERRAIN_DEM_FACTOR), condivise dalla cache del protocollo.
+    [TERRAIN_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, meshFactor),
+    [HILLSHADE_SOURCE_ID]: demSource(o.terrain, o.extraDemAttribution, meshFactor, true),
   };
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#c9ced3' } },
@@ -124,6 +137,25 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
       type: 'raster',
       source: s.id,
       layout: { visibility: o.imagerySet.layers.includes(s.id) ? 'visible' : 'none' },
+      paint: { 'raster-fade-duration': 200 },
+    });
+  }
+  // Pendenze: sopra le foto e sotto l'ombreggiatura (che dà il rilievo ai colori pieni), curve, sentieri
+  // e nomi. Stesso passo e stesso livello delle tessere DEM del terreno (TERRAIN_DEM_FACTOR), così sono
+  // derivate dalla cache del DEM HD; la colorazione è nell'URL (cambiarla ricarica le tessere).
+  if (o.terrain !== 'mapterhorn') {
+    sources[SLOPE_SOURCE_ID] = {
+      type: 'raster',
+      tiles: [slopeTilesUrl(o.terrain === 'dsm' ? SLOPE_DSM_PROTOCOL : SLOPE_PROTOCOL, o.slope?.palette ?? DEFAULT_SLOPE_PALETTE)],
+      tileSize: (HD_TILE_SIZE / meshFactor) * TERRAIN_DEM_FACTOR,
+      minzoom: SLOPE_MINZOOM,
+      maxzoom: HD_DEM.maxzoom,
+    };
+    layers.push({
+      id: SLOPE_LAYER_ID,
+      type: 'raster',
+      source: SLOPE_SOURCE_ID,
+      layout: { visibility: o.slope?.visible ? 'visible' : 'none' },
       paint: { 'raster-fade-duration': 200 },
     });
   }

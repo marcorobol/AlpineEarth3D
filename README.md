@@ -132,11 +132,16 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 - Titolo in alto: la località al centro della vista. Cliccalo o premi "/" per cercare cime, paesi e rifugi (Photon, dati OSM).
 - Tasti: frecce per spostarsi, Q/E ruotano, W/S inclinano.
 - Titolo in alto a sinistra: menu dei luoghi del prototipo.
-- Colonna a destra: zoom, posizione, bussola (tocco: nord), interruttori per edifici e alberi in rilievo, strade e sentieri (con i numeri SAT/AVS e le Alte Vie), nomi, curve di livello e ombreggiatura, "Migliora la qualità" (dopo una conferma: mesh 2× più fitta e foto lontane più nitide, circa 2,5× dati; solo per la sessione), inclinazione.
+- Colonna a destra: zoom, posizione, bussola (tocco: nord), interruttori per edifici e alberi in rilievo, strade e sentieri (con i numeri SAT/AVS e le Alte Vie), nomi, curve di livello e ombreggiatura, pendenze (vedi sotto), "Migliora la qualità" (dopo una conferma: mesh 2× più fitta e foto lontane più nitide, circa 2,5× dati; solo per la sessione), inclinazione.
 - "Livelli": fotografie disponibili nella zona guardata ("Migliore per zona", archivio, "Tutto il mondo": Esri World Imagery con la chiave, Sentinel-2 2024 senza nubi; "Solo rilievo" senza foto con ombreggiatura; "Sentinel-2 di un giorno a scelta": Sentinel-2 10 m di una data scelta tra i passaggi degli ultimi 90 giorni sul centro della vista, con la nuvolosità della scena di 110 km; in tutto il mondo), terreno automatico (il dato più fine disponibile, altrimenti Mapterhorn) (nomi da OpenFreeMap, curve di livello fino a 20 m), misure di prestazione, uso offline.
 - Barra in basso: una riga con fonte fotografica, terreno e quota al centro; toccandola si aprono risoluzione, data, origine del terreno e coordinate. Sotto, le attribuzioni delle sole fonti nella vista; "ⓘ Fonti" apre l'elenco completo con le licenze (`src/map/credits.ts`, `src/ui/credits.ts`).
 
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
+
+### Pendenze
+- Interruttore "Pendenze" nella colonna a destra: il terreno colorato per inclinazione, calcolato nel browser dalle tessere DEM del terreno in uso (terreno nudo; con edifici e alberi accesi anche la loro superficie). Nessun dato o servizio nuovo e nessuna richiesta in più: le tessere sono quelle del terreno. Si accende insieme l'ombreggiatura, che dà il rilievo ai colori.
+- Legenda accanto a Livelli, solo con lo strato acceso: striscia delle classi in gradi e pulsante per alternare "Pendenza" (verde → viola) e ">30°" (sotto i 30° si vedono le foto). La scelta resta salvata; cambiarla ricolora le tessere già calcolate.
+- La colorazione predefinita è «>30°»; una scelta precedente salvata nel browser viene mantenuta. La pendenza è stimata su circa 10 m, da zoom 10 in su. È indicativa: non serve a valutare il rischio di valanghe.
 
 ### Uso offline
 - Il sito è un'app installabile (manifest e icone in `public/`). Il service worker (`src/sw/sw.ts`, compilato in `sw.js` da `scripts/vite/serviceWorker.ts`) esiste solo nella build: si prova con `npm run build` e `npm run preview`, non con `npm run dev`.
@@ -148,7 +153,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 ## Struttura
 
 - `src/config/sources.ts`: catalogo sorgenti (URL, licenza, attribuzione, risoluzione e date dichiarate, stagione, stato di verifica), combinazioni fotografiche, luoghi.
-- `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre).
+- `src/dem/`: DEM Alta definizione. `ascii.ts` (lettura ESRI ASCII, mosaico, piramide), `layers.ts` (strati WCS e Terrarium XYZ), `grid.ts` (campionamento bilineare con NoData, fusione per priorità), `hdProtocol.ts` (protocolli `hddem://` e `hddsm://` per MapLibre). `slope.ts` (pendenza di una griglia di quote: finestra di circa 10 m, margini dalle tessere vicine; funzioni pure) e `slopeTiles.ts` (protocolli `hdslope://` e `hdslopedsm://`: tessere colorate derivate dalle tessere DEM già in cache). `src/config/slopePalettes.ts`: le due colorazioni.
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
 - `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`) e archivi DEM PMTiles dal bucket R2 (`dem.ts`). `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
@@ -173,6 +178,7 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 - Le tessere locali non sono incluse in `dist/`: servono `npm run dev` o `npm run preview`.
 - Offline si vedono solo le zone già visitate (o scaricate), ai livelli di zoom già caricati; la ricerca dei luoghi e il "Satellite del giorno" di date mai viste richiedono la rete.
 - Le tessere HD richiedono 1–2 s ciascuna (rete inclusa): il primo caricamento è più lento che con Mapterhorn.
+- Pendenze: stima su circa 10 m (finestra adattata allo zoom); da zoom 10 in su, e lontano (tessere z10–z12, 26–210 m per pixel) è una media sull'area. L'aspetto cambia dove cambia la fonte del terreno (al Piz Boè: DTM Bolzano 2,5 m contro Mapterhorn 5 m lungo il confine di provincia). Con edifici e alberi accesi conta anche la loro superficie. Vicino ai buchi del dato la finestra si restringe e la stima è più grossolana. Confrontata con la pendenza ufficiale della Provincia di Bolzano su una sola finestra (Sassolungo): come a schermo a z15 errore assoluto medio 1,3° (SOURCES.md).
 
 ## Licenza
 

@@ -77,7 +77,8 @@ output,
 .sheet,
 .infobar,
 .stats,
-.notice {
+.notice,
+.slope-legend {
   background: var(--calcare);
   backdrop-filter: var(--blur);
   -webkit-backdrop-filter: var(--blur);
@@ -405,6 +406,18 @@ output,
 }
 
 .bottom > * {
+  pointer-events: auto;
+}
+
+.bottom-tools {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--gap);
+  min-width: 0;
+  pointer-events: none;
+}
+
+.bottom-tools > * {
   pointer-events: auto;
 }
 
@@ -1041,4 +1054,71 @@ output,
 .confirm-actions .sheet-btn {
   padding: 8px 16px;
   font-size: 14px;
+}
+
+/* ------------------------------------------------ legenda delle pendenze */
+/* Accanto a Livelli, solo con lo strato delle pendenze acceso. */
+.slope-legend {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 2px 10px;
+  width: 330px;
+  max-width: calc(100vw - 130px);
+  padding: 7px 10px;
+  border-radius: var(--r-m);
+}
+
+.slope-legend[hidden] {
+  display: none;
+}
+
+.slope-palette-toggle {
+  border: 0;
+  border-radius: var(--r-s);
+  padding: 7px 8px;
+  background: rgba(224, 108, 125, 0.16);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Classi larghe in proporzione ai gradi; le tacche sotto usano le stesse colonne. */
+.slope-strip,
+.slope-ticks {
+  display: grid;
+}
+
+/* Sfondo a scacchi: si vedono anche le classi trasparenti o molto chiare, come sopra una foto. */
+.slope-strip {
+  background: repeating-conic-gradient(rgba(29, 42, 54, 0.3) 0 25%, rgba(29, 42, 54, 0.14) 0 50%) 0 0 / 8px 8px;
+}
+
+.slope-class {
+  height: 12px;
+}
+
+.slope-class:first-child {
+  border-radius: 3px 0 0 3px;
+}
+
+.slope-class:last-child {
+  border-radius: 0 3px 3px 0;
+}
+
+.slope-ticks {
+  margin-top: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--notte-2);
+}
+
+@media (max-width: 760px) {
+  .slope-legend {
+    width: 260px;
+  }
+
+  .slope-ticks [data-minor] {
+    visibility: hidden;
+  }
+
 }

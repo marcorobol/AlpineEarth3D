@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, imageryById } from '../src/config/sources';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { buildStyle, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, HQ_MESH_FACTOR, imageryLayerId, TERRAIN_SOURCE_ID } from '../src/map/style';
+import { buildStyle, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, HQ_MESH_FACTOR, imageryLayerId, SLOPE_LAYER_ID, TERRAIN_SOURCE_ID } from '../src/map/style';
 import { LABEL_LAYER_IDS } from '../src/map/labels';
 import { CONTOUR_LAYER_IDS, CONTOUR_THRESHOLDS } from '../src/map/contours';
+import { TERRAIN_DEM_FACTOR } from '../src/dem/slopeTiles';
 
 const set = IMAGERY_SETS.find((s) => s.id === 'recenti')!;
 const style = (terrain: 'hd' | 'dsm' | 'mapterhorn') => buildStyle({ terrain, imagerySet: set, hillshade: true });
@@ -71,14 +72,16 @@ describe('buildStyle', () => {
     expect(style('mapterhorn').sources['dem-terrain']).toMatchObject({ type: 'raster-dem', tileSize: 512, maxzoom: MAPTERHORN.maxzoom });
   });
 
-  it('draws Sentinel-2 below Trentino, Trentino below Alto Adige, hillshade above all imagery', () => {
+  it('draws Sentinel-2 below Trentino, Trentino below Alto Adige, slope above all imagery, hillshade above the slope', () => {
     const ids = style('hd').layers.map((l) => l.id);
     const s2 = ids.indexOf(imageryLayerId('s2cloudless-2024'));
     const tn = ids.indexOf(imageryLayerId('tn-2015'));
     for (const bz of IMAGERY.filter((s) => s.id.startsWith('bz-'))) expect(ids.indexOf(imageryLayerId(bz.id))).toBeGreaterThan(tn);
     expect(s2).toBeLessThan(tn);
     const lastImagery = Math.max(...IMAGERY.map((x) => ids.indexOf(imageryLayerId(x.id))));
-    expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBe(lastImagery + 1);
+    // L'ombreggiatura dà il rilievo ai colori delle pendenze: sta sopra.
+    expect(ids.indexOf(SLOPE_LAYER_ID)).toBe(lastImagery + 1);
+    expect(ids.indexOf(HILLSHADE_LAYER_ID)).toBe(lastImagery + 2);
   });
 
   it('neighbouring countries: Bavaria below Switzerland below AGEA/Austria/France; white no-data masked', () => {
@@ -135,6 +138,11 @@ describe('high quality on request', () => {
   it('denser terrain mesh only when asked, terrain and hillshade on the same level', () => {
     for (const id of [TERRAIN_SOURCE_ID, HILLSHADE_SOURCE_ID]) expect(size(true, id) * HQ_MESH_FACTOR).toBe(size(false, id));
     expect(validateStyleMin(buildStyle({ terrain: 'dsm', imagerySet: IMAGERY_SETS[0], hillshade: true, highQuality: true }))).toEqual([]);
+  });
+  it('the hillshade asks for the tiles the terrain mesh uses: declared at twice the step (TERRAIN_DEM_FACTOR)', () => {
+    for (const hq of [false, true]) expect(size(hq, HILLSHADE_SOURCE_ID)).toBe(size(hq, TERRAIN_SOURCE_ID) * TERRAIN_DEM_FACTOR);
+    expect(size(false, HILLSHADE_SOURCE_ID)).toBe(512);
+    expect(size(true, HILLSHADE_SOURCE_ID)).toBe(256);
   });
 });
 

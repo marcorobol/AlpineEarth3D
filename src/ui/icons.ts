@@ -21,6 +21,8 @@ export const ICON = {
   /** Alta qualità (scarica più dati). */
   quality: s('<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L10 9z"/><path d="M19 3v3M17.5 4.5h3"/>'),
   hillshade: s('<path d="M2.5 19.5 9 8l4 6.5 2.5-3.5 6 8.5z"/><path d="M9 8l1.5 11.5M15.5 11 16 19.5" stroke-width="1.2"/>'),
+  /** Pendenze: piano inclinato con l'angolo alla base. */
+  slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
   /** Ago della bussola: punta nord colorata dal CSS. */
   compass:

@@ -1,6 +1,6 @@
 import { fuseByPriority, sourceHistogram } from './grid';
 import { sampleTile, type DemLayer } from './layers';
-import { encodeTerrarium } from '../lib/terrarium';
+import { decodeTerrarium, encodeTerrarium } from '../lib/terrarium';
 import { LruCache } from '../lib/async';
 import { lngLatTo3857, tileBounds3857 } from '../lib/mercator';
 
@@ -36,6 +36,30 @@ export class HdDem {
       this.tiles.set(key, p);
     }
     return p;
+  }
+
+  /** La tessera se è in cache o in costruzione, senza costruirla (es. vicine per le pendenze). */
+  peek(z: number, x: number, y: number): Promise<ArrayBuffer> | undefined {
+    return this.tiles.get(`${z}/${x}/${y}`);
+  }
+
+  /**
+   * Quote ai centri dei pixel della tessera (NaN = dato assente), decodificate dalla tessera in cache:
+   * per chi deriva dalla stessa griglia (pendenze) senza nuove richieste agli strati.
+   */
+  async pixelHeights(z: number, x: number, y: number): Promise<Float32Array> {
+    const n = HD_TILE_SIZE;
+    const buf = await this.tile(z, x, y);
+    const bmp = await createImageBitmap(new Blob([buf], { type: 'image/png' }));
+    const ctx = new OffscreenCanvas(n, n).getContext('2d', { willReadFrequently: true })!;
+    ctx.drawImage(bmp, 0, 0);
+    const px = ctx.getImageData(0, 0, n, n).data;
+    bmp.close();
+    // Nella tessera il dato assente è codificato come 0 m: lo distingue l'indice dello strato.
+    const src = this.info.get(`${z}/${x}/${y}`)?.src;
+    const out = new Float32Array(n * n);
+    for (let i = 0; i < out.length; i++) out[i] = src?.[i] === 255 ? NaN : decodeTerrarium(px[i * 4], px[i * 4 + 1], px[i * 4 + 2]);
+    return out;
   }
 
   private async build(z: number, x: number, y: number): Promise<ArrayBuffer> {
