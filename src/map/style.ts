@@ -2,6 +2,7 @@ import type { StyleSpecification, SourceSpecification, LayerSpecification } from
 import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
+import { trailLayers } from './trails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -21,6 +22,8 @@ export interface StyleOptions {
   hillshade: boolean;
   /** Nomi di cime, località, strade e acque (OpenFreeMap). */
   labels?: boolean;
+  /** Strade, sentieri e impianti a fune (stesse tessere dei nomi). */
+  trails?: boolean;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -126,7 +129,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   sources[COVERAGE_SOURCE_ID] = coverageSource();
   layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
-  layers.push(...labelLayers(o.labels ?? false));
+  layers.push(...trailLayers(o.trails ?? false), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

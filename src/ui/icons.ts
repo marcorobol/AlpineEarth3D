@@ -11,6 +11,8 @@ export const ICON = {
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   /** Edifici e alberi in rilievo. */
   tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
+  /** Strade e sentieri. */
+  trail: s('<path d="M5 21c2-4 6-5 6-9s-4-5-2-9"/><path d="M15 21c-1-3 1-5 3-7s1-5-1-7" stroke-dasharray="2 2.2"/>'),
   /** Nomi di cime e paesi. */
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
   /** Curve di livello. */

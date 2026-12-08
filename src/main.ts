@@ -9,6 +9,7 @@ import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIE
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
+import { TRAIL_LAYER_IDS } from './map/trails';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
@@ -50,11 +51,12 @@ interface AppState {
   terrain: TerrainMode;
   hillshade: boolean;
   labels: boolean;
+  trails: boolean;
   contours: boolean;
   stats: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, contours: false, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, contours: false, stats: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -200,6 +202,16 @@ rail.addToggles([
     },
   },
   {
+    label: 'Strade, sentieri e impianti a fune',
+    icon: ICON.trail,
+    on: state.trails,
+    onChange: (on) => {
+      state.trails = on;
+      save();
+      for (const id of TRAIL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+    },
+  },
+  {
     label: 'Nomi di cime, paesi e strade',
     icon: ICON.label,
     on: state.labels,
@@ -297,7 +309,7 @@ let s2QueryAt: [number, number] | null = null;
  * fino a +170 m finché non si ricarica).
  */
 function styleNow(): maplibregl.StyleSpecification {
-  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
 }
 
 function rebuildStyle(): void {

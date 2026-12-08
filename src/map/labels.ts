@@ -56,7 +56,9 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       'source-layer': 'waterway',
       minzoom: 12,
       filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['river', 'stream']]]],
-      layout: { visibility, 'text-field': NAME, 'text-font': ITALIC, 'text-size': 11.5, 'symbol-placement': 'line', 'text-letter-spacing': 0.06 },
+      // Lungo il corso d'acqua ma dritto verso chi guarda: posato sul suolo diventava illeggibile guardando
+      // il versante di taglio (segnalato 2026-12-08). Stessa scelta dei nomi delle strade.
+      layout: { visibility, 'text-field': NAME, 'text-font': ITALIC, 'text-size': 11.5, 'symbol-placement': 'line', 'text-pitch-alignment': 'viewport', 'text-letter-spacing': 0.06 },
       paint: { 'text-color': '#cfe6ff', ...HALO },
     },
     {

@@ -137,3 +137,18 @@ describe('high quality on request', () => {
     expect(validateStyleMin(buildStyle({ terrain: 'dsm', imagerySet: IMAGERY_SETS[0], hillshade: true, highQuality: true }))).toEqual([]);
   });
 });
+
+describe('roads and trails', () => {
+  it('valid style, layers below the labels, visibility follows the switch', async () => {
+    const { TRAIL_LAYER_IDS } = await import('../src/map/trails');
+    for (const trails of [true, false]) {
+      const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails });
+      expect(validateStyleMin(st)).toEqual([]);
+      const ids = st.layers.map((l) => l.id);
+      for (const id of TRAIL_LAYER_IDS) {
+        expect(ids.indexOf(id)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
+        expect((st.layers.find((l) => l.id === id)!.layout as { visibility: string }).visibility).toBe(trails ? 'visible' : 'none');
+      }
+    }
+  });
+});
