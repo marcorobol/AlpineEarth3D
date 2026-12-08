@@ -83,15 +83,15 @@ npm run tiles:fetch
 Scarica i fogli DSM First delle zone (cache in `data/raw/tn-lidar-2014-dsmfirst-05/`, fogli fuori copertura in `missing.txt`) e prepara una cartella per archivio: le zone con `parts` > 1 sono divise in fasce est-ovest con una colonna di fogli in comune. Poi, per ogni archivio (`MAXZ=17` per le zone con `maxzoom: 17`):
 
 ```bash
-MAXZ=18 npm run tiles:tn -- data/raw/tn-dsmfirst-sella-1 data/tiles/tn-dsm-sella-1
+MAXZ=17 npm run tiles:tn -- data/raw/tn-dsmfirst-pale data/tiles/tn-dsm-pale
 ```
 
 ```bash
-npm run tiles:pack -- data/tiles/tn-dsm-sella-1 data/tiles/tn-dsm-sella-1.pmtiles
+npm run tiles:pack -- data/tiles/tn-dsm-pale data/tiles/tn-dsm-pale.pmtiles
 ```
 
 ```bash
-npx wrangler r2 object put alpine-earth-dem/tn-dsm-sella-1.pmtiles --file data/tiles/tn-dsm-sella-1.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
+npx wrangler r2 object put alpine-earth-dem/tn-dsm-pale.pmtiles --file data/tiles/tn-dsm-pale.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
 ```
 
 **DTM 0,5 m delle stesse zone** (terreno nudo per "Alta definizione"): `npm run tiles:fetch -- --dtm` scarica i fogli DTM (cache `data/raw/tn-lidar-2014-dtm-05/`, cartelle `data/raw/tn-dtm-<zona>`), poi gli stessi tre passi con i nomi `tn-dtm-…` (es. `MAXZ=18 npm run tiles:tn -- data/raw/tn-dtm-sella-1 data/tiles/tn-dtm-sella-1`). Gli id sono ricavati dalle zone DSM (`dtmArchiveIds` in `demArchives.ts`).

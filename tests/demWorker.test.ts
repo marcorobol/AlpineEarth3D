@@ -6,10 +6,10 @@ const DATA = Uint8Array.from({ length: 1000 }, (_, i) => i % 256);
 function bucket(): R2Like {
   return {
     async head(key) {
-      return key === 'tn-dsm-sella-1.pmtiles' ? { size: DATA.length, httpEtag: '"e1"' } : null;
+      return key === 'tn-dsm-pale.pmtiles' ? { size: DATA.length, httpEtag: '"e1"' } : null;
     },
     async get(key, options) {
-      if (key !== 'tn-dsm-sella-1.pmtiles') return null;
+      if (key !== 'tn-dsm-pale.pmtiles') return null;
       const r = options?.range as { offset: number; length: number } | undefined;
       const part = r ? DATA.slice(r.offset, r.offset + r.length) : DATA;
       return { body: new Response(part).body, size: DATA.length, httpEtag: '"e1"' };
@@ -38,7 +38,7 @@ describe('parseRange / resolveRange', () => {
 describe('handleDem', () => {
   it('serves a byte range with 206, CORS and ETag', async () => {
     const env = { ...ENV, DEM_BUCKET: bucket() };
-    const res = await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', { ...ORIGIN, Range: 'bytes=10-19' }), env);
+    const res = await handleDem(req('/dem/tn-dsm-pale.pmtiles', { ...ORIGIN, Range: 'bytes=10-19' }), env);
     expect(res.status).toBe(206);
     expect(res.headers.get('Content-Range')).toBe('bytes 10-19/1000');
     expect(res.headers.get('Access-Control-Allow-Origin')).toBe('https://marcorobol.github.io');
@@ -49,23 +49,24 @@ describe('handleDem', () => {
 
   it('rejects other origins, unknown archives, bad ranges and missing bucket', async () => {
     const env = { ...ENV, DEM_BUCKET: bucket() };
-    expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', { Origin: 'https://evil.example' }), env)).status).toBe(403);
-    expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', {}), env)).status).toBe(403);
+    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles', { Origin: 'https://evil.example' }), env)).status).toBe(403);
+    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles', {}), env)).status).toBe(403);
     expect((await handleDem(req('/dem/altro.pmtiles'), env)).status).toBe(404);
     expect((await handleDem(req('/dem/tn-dsm-05.pmtiles'), env)).status).toBe(404); // archivio di prova non più pubblicato
-    expect((await handleDem(req('/dem/x/../tn-dsm-sella-1.pmtiles.bak'), env)).status).toBe(404);
-    expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles', { ...ORIGIN, Range: 'bytes=2000-' }), env)).status).toBe(416);
-    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles'), env)).status).toBe(404); // ammesso ma non caricato
-    expect((await handleDem(req('/dem/tn-dsm-sella-1.pmtiles'), ENV)).status).toBe(503);
+    expect((await handleDem(req('/dem/x/../tn-dsm-pale.pmtiles.bak'), env)).status).toBe(404);
+    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles', { ...ORIGIN, Range: 'bytes=2000-' }), env)).status).toBe(416);
+    expect((await handleDem(req('/dem/tn-dtm-pale.pmtiles'), env)).status).toBe(404); // ammesso ma non caricato
+    expect((await handleDem(req('/dem/tn-dsm-pale.pmtiles'), ENV)).status).toBe(503);
   });
 
   it('serves the DTM archives of the same zones (Alta definizione)', () => {
-    for (const id of ['tn-dtm-sella-1', 'tn-dtm-sella-2', 'tn-dtm-marmolada-1', 'tn-dtm-marmolada-2', 'tn-dtm-catinaccio', 'tn-dtm-pale'])
-      expect(DEM_ARCHIVES).toContain(id);
+    expect(DEM_ARCHIVES).toContain('tn-dtm-pale');
+    // Zone tolte il 2026-12-08: il Worker non le serve più.
+    for (const id of ['tn-dsm-sella-1', 'tn-dtm-sella-1', 'tn-dsm-marmolada-2', 'tn-dtm-catinaccio']) expect(DEM_ARCHIVES).not.toContain(id);
   });
 
   it('answers the CORS preflight for Range', async () => {
-    const res = await handleDem(new Request('https://w.dev/dem/tn-dsm-sella-1.pmtiles', { method: 'OPTIONS', headers: ORIGIN }), ENV);
+    const res = await handleDem(new Request('https://w.dev/dem/tn-dsm-pale.pmtiles', { method: 'OPTIONS', headers: ORIGIN }), ENV);
     expect(res.status).toBe(204);
     expect(res.headers.get('Access-Control-Allow-Headers')).toContain('Range');
   });

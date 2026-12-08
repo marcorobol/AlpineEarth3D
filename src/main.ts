@@ -410,7 +410,7 @@ sheet.addSection(
     demSim = sim;
     dtm.setSimulation(sim);
     dsm.setSimulation(sim);
-    if (state.terrain === 'hd' || state.terrain === 'dsm') rebuildStyle();
+    reloadHdSources();
   }).root,
 );
 map.on('moveend', () => offline.viewChanged());
@@ -457,6 +457,18 @@ function applyTrails(): void {
   // Sotto le attività (importate e Strava) e i nomi.
   const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)))) map.addLayer(l, before);
+}
+
+/**
+ * Ricarica le sorgenti del terreno HD (rilievo e ombreggiatura) senza ricostruire lo stile: MapLibre segna le tessere
+ * come scadute e continua a mostrarle finché la nuova versione non è pronta, poi le sostituisce una alla volta.
+ */
+function reloadHdSources(): void {
+  for (const [id, src] of Object.entries(map.getStyle().sources)) {
+    const tiles = 'tiles' in src ? src.tiles : undefined;
+    if (!tiles?.some((t) => t.startsWith(`${HD_PROTOCOL}://`) || t.startsWith(`${DSM_PROTOCOL}://`))) continue;
+    map.getSource<maplibregl.RasterDEMTileSource>(id)?.setTiles(tiles);
+  }
 }
 
 function rebuildStyle(): void {

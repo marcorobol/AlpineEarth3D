@@ -17,12 +17,12 @@ export interface DsmZone {
   parts: number;
 }
 
-export const TN_DSM_ZONES: DsmZone[] = [
-  { id: 'tn-dsm-sella', label: 'Sella, Pordoi e Canazei', bbox: [11.75, 46.46, 11.83, 46.5], maxzoom: 18, parts: 2 },
-  { id: 'tn-dsm-marmolada', label: 'Marmolada', bbox: [11.81, 46.42, 11.89, 46.46], maxzoom: 18, parts: 2 },
-  { id: 'tn-dsm-catinaccio', label: 'Catinaccio e Vajolet', bbox: [11.61, 46.41, 11.7, 46.47], maxzoom: 17, parts: 1 },
-  { id: 'tn-dsm-pale', label: 'Pale di San Martino', bbox: [11.78, 46.22, 11.89, 46.3], maxzoom: 17, parts: 1 },
-];
+/**
+ * Dal 2026-12-08 (decisione dell'utente) resta solo le Pale, come confronto con il dato regionale z16: Sella,
+ * Marmolada e Catinaccio tolti dall'app e dal Worker (archivi DSM e DTM da cancellare da R2 alla pubblicazione).
+ * Le Pale sono a z17 (~0,83 m per pixel a 46,26° N), non al passo pieno di 0,5 m dei fogli (servirebbe z18, ~0,41 m).
+ */
+export const TN_DSM_ZONES: DsmZone[] = [{ id: 'tn-dsm-pale', label: 'Pale di San Martino', bbox: [11.78, 46.22, 11.89, 46.3], maxzoom: 17, parts: 1 }];
 
 /** Identificativi degli archivi di una zona: `<id>` oppure `<id>-1`, `<id>-2`, ... */
 export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] : Array.from({ length: z.parts }, (_, i) => `${z.id}-${i + 1}`));
