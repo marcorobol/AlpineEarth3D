@@ -26,6 +26,8 @@ import { MyLocation } from './map/myLocation';
 import { arrivalZoom, coordsText, openSharedFromUrl, SharedPin } from './map/sharedPin';
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
+import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
+import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
 import { PlaceHistory, entryFromPlace } from './search/history';
@@ -127,6 +129,8 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
+/** Simulazione del terreno attiva (pannello Livelli, solo sessione). */
+let demSim: DemSimulation = NO_SIMULATION;
 const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
   if (id === MAPTERHORN.id) notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.');
@@ -400,6 +404,15 @@ const strava = new StravaController({
 map.on('style.load', () => strava.applyToStyle());
 void strava.init();
 sheet.addSection(offline.root);
+// Simulazione del terreno (sessione): ricostruisce le tessere HD con passo e quote scelti.
+sheet.addSection(
+  new DemSimPanel((sim) => {
+    demSim = sim;
+    dtm.setSimulation(sim);
+    dsm.setSimulation(sim);
+    if (state.terrain === 'hd' || state.terrain === 'dsm') rebuildStyle();
+  }).root,
+);
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
 // camera inclinata i bordi della mappa arrivano all'orizzonte).
@@ -632,6 +645,8 @@ async function updateInfo(): Promise<void> {
         : at.layer.label === HD_DEM.tn05.label || at.layer.label === HD_DEM.tnDsm05.label // cartella locale o archivi di zona (DTM e DSM)
           ? { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, rilievo 2014${at.layer.label === HD_DEM.tnDsm05.label ? ', con edifici e alberi' : ''}` }
           : { label: at.layer.label, detail: `passo ${fmtRes(at.layer.resolutionM)}, dal servizio WCS ${at.layer.id.startsWith('no-') ? 'di Kartverket' : 'provinciale'}${at.layer.id.includes('dsm') ? ', con edifici e alberi' : ''}` };
+    const note = simulationNote(demSim);
+    if (terrain && note) terrain = { ...terrain, detail: `${terrain.detail} · ${note}` };
   } else {
     terrain = mapterhornAt();
   }

@@ -1205,3 +1205,25 @@ output,
   opacity: 0.6;
   cursor: progress;
 }
+
+/* Simulazione del terreno */
+.demsim-step {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 10px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 0 10px;
+}
+
+.demsim-value {
+  justify-self: end;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.demsim-step input {
+  grid-column: 1 / -1;
+  width: 100%;
+  accent-color: var(--notte);
+}

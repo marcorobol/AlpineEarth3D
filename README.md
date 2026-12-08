@@ -8,6 +8,7 @@ Requisiti: Node.js ≥ 20 (testato con 24), browser con WebGL2.
 
 ```bash
 npm install
+cp .env.example .env.local   # facoltativo: variabili commentate, tutte con un ripiego se vuote
 ```
 
 ```bash

@@ -12,6 +12,7 @@ cache/
 *.pmtiles
 .env
 .env.*
+!.env.example
 screenshots/
 .claude/worktrees/
 # segreti locali di wrangler dev (credenziali CDSE)
