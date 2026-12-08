@@ -3,7 +3,7 @@
 ## Non rilasciato
 
 ### Modificato
-- Zone LiDAR Trentino a 0,5 m ridotte alle sole Pale di San Martino (z17, ~0,83 m per pixel), tenute come confronto con il dato regionale: Sella-Pordoi-Canazei, Marmolada e Catinaccio (DSM e DTM) non sono più usati dall'app né serviti dal Worker. Lì il DSM resta quello di tutto il Trentino a z16 (~1,6 m); il terreno nudo, fino al DTM regionale, è Mapterhorn. Gli archivi su R2 si cancellano alla pubblicazione (prima il sito pubblicato li usa ancora).
+- Zone LiDAR Trentino a 0,5 m ridotte al solo Sella-Pordoi-Canazei (z18, ~0,41 m per pixel, l'unica a piena risoluzione), tenuta come confronto con il dato regionale: Marmolada, Catinaccio e Pale di San Martino (DSM e DTM) non sono più usati dall'app né serviti dal Worker. Lì il DSM resta quello di tutto il Trentino a z16 (~1,6 m); il terreno nudo, fino al DTM regionale, è Mapterhorn. Gli archivi su R2 si cancellano alla pubblicazione (prima il sito pubblicato li usa ancora).
 - Simulazione del terreno: al cambio di passo o di arrotondamento le tessere si ricaricano una alla volta (MapLibre `setTiles` su rilievo e ombreggiatura), senza ricostruire lo stile: la vista resta com'è e ogni tessera cambia quando la nuova è pronta. Misurato al Pordoi (z17, Chromium): nessun `style.load`, terreno mai piatto, ricarica completa in ~15 s.
 
 ### Aggiunto

@@ -18,11 +18,11 @@ export interface DsmZone {
 }
 
 /**
- * Dal 2026-12-08 (decisione dell'utente) resta solo le Pale, come confronto con il dato regionale z16: Sella,
- * Marmolada e Catinaccio tolti dall'app e dal Worker (archivi DSM e DTM da cancellare da R2 alla pubblicazione).
- * Le Pale sono a z17 (~0,83 m per pixel a 46,26° N), non al passo pieno di 0,5 m dei fogli (servirebbe z18, ~0,41 m).
+ * Dal 2026-12-08 (decisione dell'utente) resta solo Sella-Pordoi-Canazei, l'unica zona tenuta a piena risoluzione
+ * (z18, ~0,41 m per pixel: il passo 0,5 m dei fogli si vede), come confronto con il dato regionale z16. Marmolada,
+ * Catinaccio e Pale tolti dall'app e dal Worker (archivi DSM e DTM da cancellare da R2 alla pubblicazione).
  */
-export const TN_DSM_ZONES: DsmZone[] = [{ id: 'tn-dsm-pale', label: 'Pale di San Martino', bbox: [11.78, 46.22, 11.89, 46.3], maxzoom: 17, parts: 1 }];
+export const TN_DSM_ZONES: DsmZone[] = [{ id: 'tn-dsm-sella', label: 'Sella, Pordoi e Canazei', bbox: [11.75, 46.46, 11.83, 46.5], maxzoom: 18, parts: 2 }];
 
 /** Identificativi degli archivi di una zona: `<id>` oppure `<id>-1`, `<id>-2`, ... */
 export const zoneArchiveIds = (z: DsmZone): string[] => (z.parts === 1 ? [z.id] : Array.from({ length: z.parts }, (_, i) => `${z.id}-${i + 1}`));

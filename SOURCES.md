@@ -144,6 +144,7 @@ Dai titoli/abstract WMS (`https://geoservices.buergernetz.bz.it/mapproxy/ows`): 
 | Dimensione per livello | FATTO (tessere locali `data/tiles/tn-dsm-region`): z16 35.075 tessere 4,27 GB (75%), z15 1,12 GB, z14 0,29 GB, z13 0,08 GB, z12 0,02 GB. |
 | Formati | FATTO (400 tessere z16 a caso, Pillow 13): PNG attuale 50,0 MB = 100%; WebP senza perdita 69,8%; quote arrotondate a 10 cm + PNG ottimizzato 64,7%; 10 cm + WebP senza perdita 44,5%. Errore massimo dell'arrotondamento 0,051 m. Il PNG a 10 cm è anche ri-ottimizzato: parte del guadagno può venire dall'ottimizzazione, non misurata a parte. |
 | IPOTESI | z12–z15 con lo stesso rapporto: 5,4 GB → ~2,4 GB. Arrotondare a 10 cm sta sotto l'accuratezza verticale del LiDAR (non verificata qui per il DSM PAT). |
+| Tutto il Trentino a z17 (~0,83 m) | FATTO sulle Pale (2026-12-08): PNG z17/z16 = 3,74× per il DSM (111,8/29,9 MB), 3,61× per il DTM (91,5/25,3 MB); 10 cm + WebP senza perdita su 300 tessere z17 a caso: DSM 42,6%, DTM 34,5% del PNG. IPOTESI (rapporti delle Pale applicati ai totali regionali; le Pale sono roccia, il resto ha più bosco e abitati): DSM z12–17 ≈ 9,4 GB (z17 ≈ 4,27 GB × 3,74 × 0,426 = 6,8 GB, z12–16 ≈ 5,78 GB × 0,445 = 2,6 GB), DTM z12–17 ≈ 6,3 GB (z17 ≈ 3,59 × 3,61 × 0,345 = 4,5 GB, z12–16 ≈ 1,8 GB). Insieme ≈ 15,7 GB, oltre i 10 GB gratuiti di R2. |
  (misurato 2026-12-06)
 
 | Voce | Esito |
