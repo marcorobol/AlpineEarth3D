@@ -8,9 +8,14 @@
  */
 import { decodePolyline } from './polyline';
 
-/** Attività come salvata nel browser: pochi campi, polilinea ancora codificata (compatta). */
-export interface StravaActivity {
-  id: number;
+/**
+ * Attività come salvata nel browser (dall'API Strava o importata da file, src/activities/): pochi campi,
+ * polilinea ancora codificata (compatta).
+ */
+export interface ActivitySummary {
+  id: number | string;
+  /** Id dell'attività su strava.com, se noto: abilita il collegamento "View on Strava". */
+  stravaId?: number;
   name: string;
   /** sport_type di Strava (es. "MountainBikeRide"), o `type` per le attività più vecchie. */
   sport: string;
@@ -20,6 +25,11 @@ export interface StravaActivity {
   gainM: number;
   movingS: number;
   polyline: string;
+}
+
+/** Attività dall'API Strava: l'id è quello di strava.com. */
+export interface StravaActivity extends ActivitySummary {
+  id: number;
 }
 
 export type SportCategory = 'escursione' | 'corsa' | 'mtb' | 'bici' | 'inverno' | 'arrampicata' | 'acqua' | 'altro';
@@ -72,7 +82,8 @@ export function fromApi(raw: unknown): StravaActivity | null {
 }
 
 export interface TrackProps {
-  id: number;
+  id: number | string;
+  stravaId?: number;
   name: string;
   sport: string;
   category: SportCategory;
@@ -84,18 +95,29 @@ export interface TrackProps {
 
 export type TrackFeature = GeoJSON.Feature<GeoJSON.LineString, TrackProps>;
 
-export function toFeature(a: StravaActivity): TrackFeature | null {
+export function toFeature(a: ActivitySummary): TrackFeature | null {
   const coords = decodePolyline(a.polyline);
   if (coords.length < 2) return null;
+  const stravaId = a.stravaId ?? (typeof a.id === 'number' ? a.id : undefined);
   return {
     type: 'Feature',
     id: a.id,
     geometry: { type: 'LineString', coordinates: coords },
-    properties: { id: a.id, name: a.name, sport: a.sport, category: sportCategory(a.sport), start: a.start, distanceM: a.distanceM, gainM: a.gainM, movingS: a.movingS },
+    properties: {
+      id: a.id,
+      ...(stravaId !== undefined ? { stravaId } : {}),
+      name: a.name,
+      sport: a.sport,
+      category: sportCategory(a.sport),
+      start: a.start,
+      distanceM: a.distanceM,
+      gainM: a.gainM,
+      movingS: a.movingS,
+    },
   };
 }
 
-export function toFeatureCollection(list: StravaActivity[]): GeoJSON.FeatureCollection<GeoJSON.LineString, TrackProps> {
+export function toFeatureCollection(list: ActivitySummary[]): GeoJSON.FeatureCollection<GeoJSON.LineString, TrackProps> {
   return { type: 'FeatureCollection', features: list.map(toFeature).filter((f): f is TrackFeature => f !== null) };
 }
 
@@ -108,7 +130,7 @@ export function tracksBounds(fc: GeoJSON.FeatureCollection<GeoJSON.LineString>):
 }
 
 /** Numero di attività per categoria (solo quelle presenti), nell'ordine della legenda. */
-export function categoryCounts(list: StravaActivity[]): { id: SportCategory; label: string; color: string; count: number }[] {
+export function categoryCounts(list: { sport: string }[]): { id: SportCategory; label: string; color: string; count: number }[] {
   const n = new Map<SportCategory, number>();
   for (const a of list) n.set(sportCategory(a.sport), (n.get(sportCategory(a.sport)) ?? 0) + 1);
   return CATEGORIES.filter((c) => n.has(c.id)).map((c) => ({ id: c.id, label: c.label, color: c.color, count: n.get(c.id)! }));
