@@ -16,6 +16,9 @@ export interface PlaceTitleCallbacks {
 /** Voce della lista: `saved` se sta nella cronologia (si può rimuovere). */
 type Item = { entry: HistoryEntry; saved: boolean };
 
+/** Dopo un errore dei suggerimenti non si richiedono per 5 minuti: si cerca con Invio. */
+const SUGGEST_PAUSE_MS = 5 * 60_000;
+
 /** Confronto senza maiuscole né accenti: "boe" trova "Boè". */
 const norm = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
@@ -120,12 +123,17 @@ export class PlaceTitle {
     this.meta.hidden = false;
   }
 
-  /** Testo per cui i suggerimenti sono falliti; frecce usate dopo l'ultimo tasto (Invio sceglie la voce). */
-  private failedQuery = '';
+  /**
+   * Testo i cui risultati remoti sono in lista (Invio allora sceglie la voce); frecce usate dopo l'ultimo tasto;
+   * fino a quando non chiedere suggerimenti dopo un errore (il servizio fermo farebbe attendere a ogni parola).
+   */
+  private shownQuery = '';
   private arrowUsed = false;
+  private suggestPausedUntil = 0;
 
   private async submitSearch(q: string): Promise<void> {
     const presets = this.local(q);
+    clearTimeout(this.timer);
     this.pending?.abort();
     const ctrl = new AbortController();
     this.pending = ctrl;
@@ -135,7 +143,7 @@ export class PlaceTitle {
       if (ctrl.signal.aborted) return;
       const remote = found.filter((r) => !presets.some((p) => norm(p.entry.name) === norm(r.name))).map((r): Item => ({ entry: entryFromResult(r), saved: false }));
       const all = [...presets, ...remote];
-      this.failedQuery = '';
+      this.shownQuery = q;
       this.render(all, all.length ? '' : `Nessun luogo trovato per “${q}”.`);
     } catch (err) {
       if (ctrl.signal.aborted) return;
@@ -146,6 +154,7 @@ export class PlaceTitle {
 
   private onInput(): void {
     this.arrowUsed = false;
+    this.shownQuery = '';
     const q = this.input.value.trim();
     const presets = q ? this.local(q) : this.recent();
     clearTimeout(this.timer);
@@ -154,7 +163,11 @@ export class PlaceTitle {
       this.render(presets, '');
       return;
     }
-    this.render(presets, 'Ricerca…');
+    if (this.cb.searchOnSubmit && Date.now() < this.suggestPausedUntil) {
+      this.render(presets, 'Premi Invio per cercare.');
+      return;
+    }
+    this.render(presets, this.cb.searchOnSubmit ? 'Ricerca… (Invio per cercare subito)' : 'Ricerca…');
     // Attesa breve: una richiesta per pausa di battitura, non per tasto (uso corretto del servizio).
     this.timer = window.setTimeout(async () => {
       const ctrl = new AbortController();
@@ -166,10 +179,11 @@ export class PlaceTitle {
           .filter((r) => !presets.some((p) => norm(p.entry.name) === norm(r.name)))
           .map((r): Item => ({ entry: entryFromResult(r), saved: false }));
         const all = [...presets, ...remote];
+        this.shownQuery = q;
         this.render(all, all.length ? '' : `Nessun luogo trovato per “${q}”.`);
       } catch (err) {
         if (ctrl.signal.aborted) return;
-        this.failedQuery = q;
+        this.suggestPausedUntil = Date.now() + SUGGEST_PAUSE_MS;
         this.render(
           presets,
           this.cb.searchOnSubmit ? 'Suggerimenti non disponibili al momento: premi Invio per cercare.' : 'Ricerca non disponibile al momento: restano i luoghi salvati.',
@@ -240,8 +254,9 @@ export class PlaceTitle {
     } else if (e.key === 'Enter') {
       e.preventDefault();
       const q = this.input.value.trim();
-      // Suggerimenti falliti per questo testo: Invio cerca con il ripiego (le frecce scelgono ancora tra le voci).
-      if (this.cb.searchOnSubmit && q.length >= 2 && this.failedQuery === q && !this.arrowUsed) void this.submitSearch(q);
+      // Invio prima che arrivino i suggerimenti (o se sono falliti) cerca subito; con i risultati in lista, o dopo
+      // aver scelto con le frecce, apre la voce evidenziata.
+      if (this.cb.searchOnSubmit && q.length >= 2 && this.shownQuery !== q && !this.arrowUsed) void this.submitSearch(q);
       else if (this.active >= 0) this.pick(this.active);
     }
   }
