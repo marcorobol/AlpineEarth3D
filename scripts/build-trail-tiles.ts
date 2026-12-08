@@ -30,8 +30,8 @@ for await (const line of createInterface({ input: createReadStream(src) })) {
   const f = JSON.parse(line) as Feature;
   const layer = f.properties.layer as 'trail' | 'piste';
   delete f.properties.layer;
-  // Più percorsi sullo stesso tratto: "601;627" → "601 · 627", pronto per l'etichetta.
-  if (typeof f.properties.hk === 'string') f.properties.hk = f.properties.hk.replaceAll(';', ' · ');
+  // Più percorsi sullo stesso tratto: "601;627" → "601 · 627", pronto per l'etichetta (anche MTB, bici, scialpinismo).
+  for (const k of ['hk', 'mtbr', 'bike', 'skir']) if (typeof f.properties[k] === 'string') f.properties[k] = (f.properties[k] as string).replaceAll(';', ' · ');
   all[layer].push(f);
   for (const [x, y] of f.geometry.coordinates) {
     bounds[0] = Math.min(bounds[0], x);

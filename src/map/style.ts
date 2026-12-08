@@ -3,7 +3,7 @@ import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, ty
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
-import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID } from './osmTrails';
+import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -27,6 +27,8 @@ export interface StyleOptions {
   trails?: boolean;
   /** Archivio PMTiles dei sentieri OSM del Nord-Est (osmTrails.ts); senza, solo i sentieri OpenFreeMap. */
   osmTrailsUrl?: string;
+  /** Attività: quali sentieri e percorsi evidenziare (default escursionismo). */
+  sport?: Sport;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -95,6 +97,14 @@ export function drawRank(s: ImagerySource): number {
  * Stile completo. Tutti i layer immagine sono presenti; la combinazione scelta
  * ne rende visibili alcuni, così cambiare anno/stagione non ricarica lo stile.
  */
+/**
+ * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM del Nord-Est: tutti sotto i nomi.
+ * Usato anche per cambiare attività senza ricostruire lo stile.
+ */
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean): LayerSpecification[] {
+  return osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport);
+}
+
 export function buildStyle(o: StyleOptions): StyleSpecification {
   const sources: Record<string, SourceSpecification> = {
     // Due sorgenti separate per terreno e hillshade, come raccomandato da MapLibre;
@@ -132,14 +142,8 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   sources[COVERAGE_SOURCE_ID] = coverageSource();
   layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
-  const trails = o.trails ?? false;
-  if (o.osmTrailsUrl) {
-    sources[OSM_TRAILS_SOURCE_ID] = osmTrailsSource(o.osmTrailsUrl);
-    layers.push(...trailLayers(trails, OSM_TRAILS_POLYGON), ...osmTrailLayers(trails));
-  } else {
-    layers.push(...trailLayers(trails));
-  }
-  layers.push(...labelLayers(o.labels ?? false));
+  if (o.osmTrailsUrl) sources[OSM_TRAILS_SOURCE_ID] = osmTrailsSource(o.osmTrailsUrl);
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl)), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

@@ -68,7 +68,8 @@ class Ways(osmium.SimpleHandler):
             geom = self.factory.create_linestring(w)
         except Exception:  # nodi mancanti ai bordi dell'estratto
             return
-        props = {k: v for k, v in props.items() if v not in (None, '', 0)}
+        # Solo i valori assenti: mtb:scale=0 (facile) e' un dato.
+        props = {k: v for k, v in props.items() if v is not None and v != ''}
         self.out.write(json.dumps({'type': 'Feature', 'properties': {'layer': layer, **props}, 'geometry': json.loads(geom)}, ensure_ascii=False, separators=(',', ':')) + '\n')
         self.written[layer] += 1
 

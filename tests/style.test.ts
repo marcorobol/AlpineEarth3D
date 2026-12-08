@@ -154,7 +154,8 @@ describe('roads and trails', () => {
 
   it('OSM trail archive: own source and layers; OpenFreeMap trails excluded inside the Nord-Est', async () => {
     const { TRAIL_LAYER_IDS } = await import('../src/map/trails');
-    const { OSM_TRAIL_LAYER_IDS, OSM_TRAILS_SOURCE_ID } = await import('../src/map/osmTrails');
+    const { osmTrailLayers, OSM_TRAILS_SOURCE_ID } = await import('../src/map/osmTrails');
+    const OSM_TRAIL_LAYER_IDS = osmTrailLayers(true).map((l) => l.id);
     const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl: 'https://w.example/dem/osm-trails.pmtiles' });
     expect(validateStyleMin(st)).toEqual([]);
     expect(st.sources[OSM_TRAILS_SOURCE_ID]).toMatchObject({ type: 'vector', url: 'pmtiles://https://w.example/dem/osm-trails.pmtiles' });
@@ -169,5 +170,18 @@ describe('roads and trails', () => {
     const plain = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, trails: true });
     expect(plain.sources[OSM_TRAILS_SOURCE_ID]).toBeUndefined();
     expect(JSON.stringify(plain.layers)).not.toContain('"within"');
+  });
+
+  it('mountain bike: MTB layers, no hiking numbers, valid with and without archive', async () => {
+    const { osmTrailLayers } = await import('../src/map/osmTrails');
+    for (const osmTrailsUrl of ['https://w.example/dem/osm-trails.pmtiles', undefined]) {
+      const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl, sport: 'mtb' });
+      expect(validateStyleMin(st)).toEqual([]);
+      const ids = st.layers.map((l) => l.id);
+      expect(ids).not.toContain('trail-ref');
+      expect(ids).not.toContain('osm-trail-ref');
+      expect(ids).toContain('trail-path');
+      if (osmTrailsUrl) for (const l of osmTrailLayers(true, 'mtb')) expect(ids.indexOf(l.id)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
+    }
   });
 });

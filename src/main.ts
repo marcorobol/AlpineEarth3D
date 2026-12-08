@@ -9,12 +9,11 @@ import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIE
 import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { TRAIL_LAYER_IDS } from './map/trails';
-import { OSM_TRAIL_LAYER_IDS, OSM_TRAILS_SOURCE_ID } from './map/osmTrails';
+import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
-import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
+import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerServiceWorker } from './offline/offline';
@@ -34,6 +33,7 @@ import { ControlRail } from './ui/controlRail';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
+import { SportPicker } from './ui/sportPicker';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
 import { CreditsControl } from './ui/credits';
@@ -49,7 +49,6 @@ maplibregl.addProtocol('pmtiles', new PmtilesProtocol().tile);
  * Senza Worker restano i sentieri OpenFreeMap.
  */
 let osmTrailsUrl = import.meta.env.VITE_OSM_TRAILS_URL?.trim() || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
-const trailLayerIds = (): readonly string[] => (osmTrailsUrl ? [...TRAIL_LAYER_IDS, ...OSM_TRAIL_LAYER_IDS] : TRAIL_LAYER_IDS);
 registerPatProtocol();
 registerWhiteMaskProtocol();
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
@@ -62,17 +61,19 @@ interface AppState {
   hillshade: boolean;
   labels: boolean;
   trails: boolean;
+  sport: Sport;
   contours: boolean;
   stats: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, contours: false, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
     delete (saved as Record<string, unknown>).exaggeration; // controllo rimosso: rilievo sempre in scala reale
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
+    if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
     if (s.terrain !== 'dsm') s.terrain = 'hd';
     return s;
@@ -218,7 +219,7 @@ rail.addToggles([
     onChange: (on) => {
       state.trails = on;
       save();
-      for (const id of trailLayerIds()) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      applyTrails();
     },
   },
   {
@@ -286,6 +287,14 @@ const zoneDownloader: ZoneDownloader = {
   run: (plan, signal, onProgress) => runDownload(plan, downloadEnv, signal, onProgress),
 };
 const offline = new OfflinePanel(zoneDownloader);
+sheet.addSection(
+  new SportPicker(state.sport, (sport) => {
+    state.sport = sport;
+    save();
+    // Con l'interruttore spento la scelta vale per quando si riaccende.
+    applyTrails();
+  }).root,
+);
 sheet.addSection(offline.root);
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
@@ -319,7 +328,17 @@ let s2QueryAt: [number, number] | null = null;
  * fino a +170 m finché non si ricarica).
  */
 function styleNow(): maplibregl.StyleSpecification {
-  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, sport: state.sport, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+}
+
+/** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
+const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm).map((l) => l.id))));
+
+/** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
+function applyTrails(): void {
+  for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
+  const before = LABEL_LAYER_IDS.find((id) => map.getLayer(id));
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)))) map.addLayer(l, before);
 }
 
 function rebuildStyle(): void {

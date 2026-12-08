@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
 import { LABELS_SOURCE_ID } from './labels';
+import { MTB_COLOR, mtbScale, widthIf, type Sport } from './osmTrails';
 
 /**
  * Strade, forestali, sentieri e impianti a fune dalle stesse tessere OpenFreeMap dei nomi (schema OpenMapTiles,
@@ -38,11 +39,12 @@ const width = (z12: number, z16: number): ExpressionSpecification => ['interpola
  * `exclude`: area coperta dal nostro archivio di sentieri (osmTrails.ts); lì sentieri, percorsi e numeri
  * OpenFreeMap non si disegnano. Strade e impianti restano da OpenFreeMap ovunque.
  */
-export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon): LayerSpecification[] {
+export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: Sport = 'hiking'): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const outside = (f: ExpressionSpecification): ExpressionSpecification => (exclude ? ['all', f, ['!', ['within', exclude]]] : f);
   const base = { source: LABELS_SOURCE_ID, layout: { visibility } } as const;
-  return [
+  const mtb = sport === 'mtb';
+  const layers: LayerSpecification[] = [
     {
       ...base,
       id: 'trail-route',
@@ -80,7 +82,10 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon): LayerS
       'source-layer': 'transportation',
       minzoom: 12,
       filter: outside(['all', classIn(['path']), notTunnel]),
-      paint: { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
+      // In mountain bike: colore della scala MTB (campo `mtb_scale`), grigio sottile se non indicata.
+      paint: mtb
+        ? { 'line-color': MTB_COLOR(mtbScale('mtb_scale')), 'line-opacity': 0.9, 'line-width': widthIf(['>=', mtbScale('mtb_scale'), 0], [1, 2.6], [0.5, 1.2]) }
+        : { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
     },
     {
       ...base,
@@ -136,4 +141,6 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon): LayerS
       paint: { 'text-color': '#b3261e', 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 },
     },
   ];
+  // Numeri e Alte Vie sono escursionistici: in mountain bike non si mostrano.
+  return mtb ? layers.filter((l) => l.id !== 'trail-route' && l.id !== 'trail-ref') : layers;
 }
