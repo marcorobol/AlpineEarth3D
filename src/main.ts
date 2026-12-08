@@ -48,7 +48,8 @@ maplibregl.addProtocol('pmtiles', new PmtilesProtocol().tile);
  * Sentieri OSM del Nord-Est dal Worker (R2); VITE_OSM_TRAILS_URL per provare un archivio locale in sviluppo.
  * Senza Worker restano i sentieri OpenFreeMap.
  */
-let osmTrailsUrl = import.meta.env.VITE_OSM_TRAILS_URL?.trim() || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
+const localTrails = import.meta.env.VITE_OSM_TRAILS_URL?.trim();
+let osmTrailsUrl = (localTrails && new URL(localTrails, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
 registerPatProtocol();
 registerWhiteMaskProtocol();
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
