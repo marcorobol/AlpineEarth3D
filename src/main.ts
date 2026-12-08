@@ -39,6 +39,10 @@ import { Notices, StatsPanel } from './ui/feedback';
 import { CreditsControl } from './ui/credits';
 import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
 import { fmt, h } from './ui/dom';
+import { StravaPanel } from './ui/stravaPanel';
+import { StravaClient } from './strava/api';
+import { StravaController } from './strava/controller';
+import { STRAVA_LAYER_IDS } from './strava/layers';
 
 const fmtRes = fmt.res;
 
@@ -65,9 +69,12 @@ interface AppState {
   sport: Sport;
   contours: boolean;
   stats: boolean;
+  /** Le mie attività Strava: tracce per sport e mappa di calore. */
+  stravaTracks: boolean;
+  stravaHeat: boolean;
 }
 const STORAGE_KEY = 'ae3d-state-v2';
-const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false };
+const defaults: AppState = { imagerySet: 'recenti', terrain: 'hd', hillshade: false, labels: true, trails: true, sport: 'hiking', contours: false, stats: false, stravaTracks: true, stravaHeat: false };
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -296,6 +303,35 @@ sheet.addSection(
     applyTrails();
   }).root,
 );
+// Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
+const stravaPanel = new StravaPanel(
+  { tracks: state.stravaTracks, heat: state.stravaHeat },
+  {
+    connect: () => strava.connect(),
+    refresh: () => void strava.sync(),
+    disconnect: () => void strava.disconnect(),
+    fit: () => strava.fit(),
+    setShow: (s) => {
+      state.stravaTracks = s.tracks;
+      state.stravaHeat = s.heat;
+      save();
+      strava.setShow(s);
+    },
+  },
+);
+sheet.addSection(stravaPanel.root);
+const strava = new StravaController({
+  map,
+  panel: stravaPanel,
+  client: new StravaClient({ workerUrl: WORKER_URL, store: localStorage }),
+  store: localStorage,
+  session: sessionStorage,
+  show: { tracks: state.stravaTracks, heat: state.stravaHeat },
+  // Sopra foto e sentieri, sotto i nomi.
+  beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
+});
+map.on('style.load', () => strava.applyToStyle());
+void strava.init();
 sheet.addSection(offline.root);
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
@@ -338,7 +374,8 @@ const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm)
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
-  const before = LABEL_LAYER_IDS.find((id) => map.getLayer(id));
+  // Sotto le attività Strava e i nomi.
+  const before = [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)))) map.addLayer(l, before);
 }
 

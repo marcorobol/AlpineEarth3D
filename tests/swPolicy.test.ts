@@ -29,6 +29,9 @@ describe('offline cache policy', () => {
       'https://catalogue.dataspace.copernicus.eu/stac/search',
       'https://static.cloudflareinsights.com/beacon.min.js',
       'https://geoportale.agea.gov.it/legal-notes',
+      // Strava: configurazione e token dal Worker, attività dall'API (solo nel localStorage, al più 7 giorni).
+      'https://alpine-earth-pat-proxy.alpine-earth.workers.dev/strava/config',
+      'https://www.strava.com/api/v3/athlete/activities?per_page=200&page=1',
     ])
       expect(rule(u), u).toBeNull();
   });

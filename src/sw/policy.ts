@@ -37,7 +37,8 @@ const HOSTS: { test: (u: URL) => boolean; rule?: Partial<TileRule> }[] = [
   // Nomi: tessere vettoriali, TileJSON e caratteri.
   { test: (u) => u.hostname === 'tiles.openfreemap.org' },
   // Cloudflare Worker (ortofoto Trentino, Sentinel-2 del giorno, archivi DSM) e proxy locale di `vite preview`.
-  { test: (u) => u.hostname.endsWith('.workers.dev') },
+  // Non /strava/: configurazione e token non si salvano mai (e le attività arrivano da www.strava.com, non in elenco).
+  { test: (u) => u.hostname.endsWith('.workers.dev') && !u.pathname.startsWith('/strava/') },
   { test: (u) => u.pathname.startsWith('/proxy/pat-wms/') },
 ];
 
