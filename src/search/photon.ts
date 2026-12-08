@@ -7,6 +7,9 @@ export interface SearchResult {
   detail: string;
   center: [number, number];
   zoom: number;
+  /** Vista scelta: solo per i luoghi del prototipo riaperti dalla cronologia. */
+  pitch?: number;
+  bearing?: number;
 }
 
 interface PhotonFeature {

@@ -27,6 +27,7 @@ import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { createHdDem } from './dem/setup';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { PlaceTitle } from './ui/placeTitle';
+import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail } from './ui/controlRail';
@@ -83,6 +84,14 @@ const state: AppState = (() => {
   }
 })();
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+/** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
+function browserStorage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 /** Alta qualità: solo per la sessione (riapre sempre a risparmio di dati), si accende dopo una conferma. */
 let highQuality = false;
 const confirmHighQuality = (): Promise<boolean> =>
@@ -154,10 +163,15 @@ map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), '
 const t0 = performance.now();
 let firstIdleMs: number | null = null;
 
-const title = new PlaceTitle({
-  onPick: (p) => flyToPlace(p),
-  search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
-});
+// Cronologia dei luoghi: solo nel browser; alla prima apertura sono i luoghi del prototipo.
+const placeHistory = new PlaceHistory(browserStorage(), PLACES.map(entryFromPlace));
+const title = new PlaceTitle(
+  {
+    onPick: (p) => flyToPlace(p),
+    search: (q, signal) => searchPlaces(q, map.getCenter().toArray() as [number, number], signal),
+  },
+  placeHistory,
+);
 title.set(placeLocality(START_PLACE));
 
 const rail = new ControlRail(
@@ -427,7 +441,7 @@ function flyToPlace(p: Place | SearchResult): void {
   const meta = 'detail' in p ? p.detail : placeLocality(p).meta;
   picked = { name: p.name, meta, lng: p.center[0], lat: p.center[1] };
   // I luoghi salvati hanno una vista scelta; i risultati di ricerca tengono l'orientamento attuale.
-  const view = 'bearing' in p ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
+  const view = p.bearing !== undefined && p.pitch !== undefined ? { pitch: p.pitch, bearing: p.bearing } : { pitch: Math.max(map.getPitch(), 55) };
   map.flyTo({ center: p.center, zoom: p.zoom, ...view, duration: 2600, essential: true });
 }
 

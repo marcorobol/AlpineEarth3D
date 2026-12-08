@@ -260,5 +260,10 @@ FATTO (risposte reali delle tessere): Mapterhorn 7 giorni, EOX 7 giorni, basemap
 | MapTiler, Protomaps API | IPOTESI: richiedono chiave API; esclusi per la regola "niente credenziali". |
 | Toponomastica provinciale (BZ trilingue, Dizionario toponomastico trentino) | Non ancora verificato: servizi e licenze da cercare. |
 
+## Luoghi del prototipo — Piccole Dolomiti (verificato 2026-12-08)
+- FATTO: Cima Carega, nodo OSM 304859594 (API OSM 0.6, riquadro attorno alla cima): 45.7239595 N, 11.1300888 E, `ele=2259`, `wikidata=Q3676726`.
+- FATTO: it.wikipedia "Cima Carega": 2259 m s.l.m., cima più alta del Gruppo della Carega e delle Piccole Dolomiti; it.wikipedia "Piccole Dolomiti": sottogruppi Tre Croci, Carega, Sengio Alto, Pasubio (quest'ultimo non sempre incluso), al confine tra le province di Vicenza, Trento e Verona.
+- Vista scelta (centro 11.1500, 45.7240, zoom 12,4, direzione −55°, inclinazione 62°): verificata a vista in Chromium, inquadra Carega, Sengio Alto, Baffelan e Due Sorelle. Overpass e Photon non raggiungibili dalla macchina di prova quel giorno (timeout).
+
 ## Non ancora verificato
 TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

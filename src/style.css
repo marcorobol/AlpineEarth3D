@@ -242,6 +242,43 @@ output,
   color: var(--notte-2);
 }
 
+/* Voce della cronologia: scelta a sinistra, "×" per rimuoverla a destra */
+.place-list li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.place-list li[aria-selected='true'] .pl-remove {
+  background: none;
+  box-shadow: none;
+}
+
+.place-list .pl-pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.place-list .pl-remove {
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  color: var(--notte-3);
+}
+
+.place-list .pl-remove:hover,
+.place-list .pl-remove:focus-visible {
+  color: var(--notte);
+}
+
+.pl-remove svg {
+  width: 16px;
+  height: 16px;
+}
+
 /* ------------------------------------------------ avvisi */
 .notices {
   display: flex;
