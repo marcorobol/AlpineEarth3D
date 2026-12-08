@@ -251,6 +251,8 @@ output,
 
 .notice {
   margin: 0;
+  cursor: pointer;
+  pointer-events: auto;
   padding: 8px 12px;
   border-radius: var(--r-s);
   border-left: 3px solid var(--larice);

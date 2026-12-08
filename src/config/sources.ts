@@ -608,9 +608,15 @@ export const PLACES: Place[] = [
   { id: 'sella', name: 'Gruppo del Sella', group: 'Dolomiti', summitM: 3152, center: [11.8063, 46.5085], zoom: 12.6, pitch: 62, bearing: -25 },
   { id: 'sassolungo', name: 'Sassolungo', group: 'Dolomiti', summitM: 3181, center: [11.7316, 46.5222], zoom: 13.6, pitch: 68, bearing: -40 },
   { id: 'pizboe', name: 'Piz Boè', group: 'Gruppo del Sella', summitM: 3152, center: [11.8285, 46.5085], zoom: 14.6, pitch: 60, bearing: 20 },
-  { id: 'selva', name: 'Selva di Val Gardena', group: 'Val Gardena (DTM 0,5 m)', center: [11.7620, 46.5555], zoom: 16.2, pitch: 65, bearing: 150 },
-  { id: 'canazei', name: 'Canazei', group: 'Val di Fassa', center: [11.7700, 46.4766], zoom: 15.5, pitch: 60, bearing: 10 },
   { id: 'marmolada', name: 'Marmolada', group: 'Dolomiti', summitM: 3343, center: [11.8508, 46.4342], zoom: 13, pitch: 62, bearing: 170 },
+  // Cima Tosa vista da Madonna di Campiglio (ovest).
+  { id: 'brenta', name: 'Dolomiti di Brenta', group: 'Dolomiti', summitM: 3173, center: [10.8750, 46.1600], zoom: 12.8, pitch: 62, bearing: 100 },
+  // Dal versante italiano (Courmayeur). Quota: misura 2023 (4805,6 m); varia di qualche metro con la neve.
+  { id: 'montebianco', name: 'Monte Bianco', group: 'Alpi occidentali', summitM: 4806, center: [6.8652, 45.8326], zoom: 12.6, pitch: 62, bearing: -40 },
+  // Corno Grande visto da Campo Imperatore (sud).
+  { id: 'gransasso', name: 'Gran Sasso', group: 'Appennino', summitM: 2912, center: [13.5655, 42.4693], zoom: 13, pitch: 62, bearing: 0 },
+  // Quota non indicata: cambia con le eruzioni.
+  { id: 'etna', name: 'Etna', group: 'Sicilia', center: [14.9950, 37.7510], zoom: 12.2, pitch: 60, bearing: 0 },
   { id: 'jiehkkevarri', name: 'Jiehkkevárri', group: 'Lyngen Alps (Norvegia, DTM 0,5 m)', summitM: 1834, center: [19.8775, 69.4775], zoom: 13, pitch: 62, bearing: -160 },
 ];
 

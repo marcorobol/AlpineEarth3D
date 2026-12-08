@@ -31,6 +31,8 @@
 - `cesium.html` sul server di sviluppo e `npm run build` nelle worktree git: il plugin dei file di Cesium cercava il pacchetto solo in `./node_modules` e serviva la pagina HTML al posto dei JSON di Cesium. Ora lo risolve come un import.
 
 ### Cambiato
+- Avvisi delle tessere non caricate: scompaiono da soli dopo 10 s o al tocco (un tocco li chiude tutti); poi la stessa fonte resta muta per 2 minuti, così con la rete instabile l'avviso non torna subito. Verificato in Chromium con le tessere AGEA bloccate.
+- Luoghi: tolti Canazei e Selva di Val Gardena; aggiunti Dolomiti di Brenta, Monte Bianco, Gran Sasso ed Etna (quota non indicata: cambia con le eruzioni).
 - Nomi di torrenti e canali dritti verso chi guarda (seguono ancora il corso d'acqua): posati sul suolo erano illeggibili guardando il versante di taglio.
 - Nomi delle cime nelle viste radenti: vince la cima più alta (prima il rank di OpenMapTiles, che vale solo dentro la propria cella) e il nome può stare sopra, sotto o di lato. Misurato da Piz Boè verso sud a 85° di inclinazione: 44 → 63 nomi, cime oltre 3000 m da 3 a 10 (ora compare la Marmolada). Oltre la distanza a cui MapLibre smette di disegnare il terreno (qui il nome più lontano è Cima d'Asta, circa 40 km dal centro della vista) non ci sono nomi. Abbassare il livello minimo del layer non aggiunge nomi (+2).
 - Pannello Livelli più corto: tolta la sezione di testo sul terreno (la fonte al centro è nella barra in basso, il pulsante con l'albero ha la sua descrizione).
