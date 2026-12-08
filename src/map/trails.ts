@@ -34,8 +34,13 @@ const notTunnel: ExpressionSpecification = ['!=', ['coalesce', ['get', 'brunnel'
 
 const width = (z12: number, z16: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 12, z12, 16, z16, 18, z16 * 2];
 
-export function trailLayers(visible: boolean): LayerSpecification[] {
+/**
+ * `exclude`: area coperta dal nostro archivio di sentieri (osmTrails.ts); lì sentieri, percorsi e numeri
+ * OpenFreeMap non si disegnano. Strade e impianti restano da OpenFreeMap ovunque.
+ */
+export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
+  const outside = (f: ExpressionSpecification): ExpressionSpecification => (exclude ? ['all', f, ['!', ['within', exclude]]] : f);
   const base = { source: LABELS_SOURCE_ID, layout: { visibility } } as const;
   return [
     {
@@ -44,7 +49,7 @@ export function trailLayers(visible: boolean): LayerSpecification[] {
       type: 'line',
       'source-layer': 'transportation_name',
       minzoom: 10,
-      filter: ['any', ...ROUTE_SLOTS.map((i) => inNetwork(i, LONG_DISTANCE))],
+      filter: outside(['any', ...ROUTE_SLOTS.map((i) => inNetwork(i, LONG_DISTANCE))]),
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#ff8a2a', 'line-opacity': 0.55, 'line-width': width(3, 8) },
     },
@@ -74,7 +79,7 @@ export function trailLayers(visible: boolean): LayerSpecification[] {
       type: 'line',
       'source-layer': 'transportation',
       minzoom: 12,
-      filter: ['all', classIn(['path']), notTunnel],
+      filter: outside(['all', classIn(['path']), notTunnel]),
       paint: { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
     },
     {
@@ -113,7 +118,7 @@ export function trailLayers(visible: boolean): LayerSpecification[] {
       type: 'symbol',
       'source-layer': 'transportation_name',
       minzoom: 12,
-      filter: ['any', ...ROUTE_SLOTS.map((i) => ['all', inNetwork(i, WALKING), ['has', `route_${i}_ref`]] as ExpressionSpecification)],
+      filter: outside(['any', ...ROUTE_SLOTS.map((i) => ['all', inNetwork(i, WALKING), ['has', `route_${i}_ref`]] as ExpressionSpecification)]),
       layout: {
         visibility,
         'text-field': WALK_REF,

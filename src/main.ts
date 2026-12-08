@@ -10,6 +10,9 @@ import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { TRAIL_LAYER_IDS } from './map/trails';
+import { OSM_TRAIL_LAYER_IDS, OSM_TRAILS_SOURCE_ID } from './map/osmTrails';
+import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
+import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
@@ -40,6 +43,13 @@ import { fmt, h } from './ui/dom';
 const fmtRes = fmt.res;
 
 maplibregl.setWorkerUrl(workerUrl);
+maplibregl.addProtocol('pmtiles', new PmtilesProtocol().tile);
+/**
+ * Sentieri OSM del Nord-Est dal Worker (R2); VITE_OSM_TRAILS_URL per provare un archivio locale in sviluppo.
+ * Senza Worker restano i sentieri OpenFreeMap.
+ */
+let osmTrailsUrl = import.meta.env.VITE_OSM_TRAILS_URL?.trim() || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
+const trailLayerIds = (): readonly string[] => (osmTrailsUrl ? [...TRAIL_LAYER_IDS, ...OSM_TRAIL_LAYER_IDS] : TRAIL_LAYER_IDS);
 registerPatProtocol();
 registerWhiteMaskProtocol();
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
@@ -208,7 +218,7 @@ rail.addToggles([
     onChange: (on) => {
       state.trails = on;
       save();
-      for (const id of TRAIL_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      for (const id of trailLayerIds()) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
   },
   {
@@ -309,7 +319,7 @@ let s2QueryAt: [number, number] | null = null;
  * fino a +170 m finché non si ricarica).
  */
 function styleNow(): maplibregl.StyleSpecification {
-  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
+  return buildStyle({ terrain: state.terrain, imagerySet: currentSet(), hillshade: hillshadeOn(), labels: state.labels, trails: state.trails, osmTrailsUrl, contours: { url: contoursUrl, visible: state.contours }, extraDemAttribution: demExtra(state.terrain), highQuality });
 }
 
 function rebuildStyle(): void {
@@ -440,6 +450,14 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
     notices.report('Terreno', 'Il terreno può risultare piatto in quest’area.');
   } else if (sourceId === CONTOURS_SOURCE_ID) {
     notices.report('Curve di livello', 'Non disponibili in quest’area al momento.');
+  } else if (sourceId === OSM_TRAILS_SOURCE_ID) {
+    // Ripiego esplicito: senza il nostro archivio tornano i sentieri OpenFreeMap anche nel Nord-Est.
+    if (osmTrailsUrl) {
+      console.warn('[sentieri OSM]', e.error?.message);
+      osmTrailsUrl = undefined;
+      rebuildStyle();
+      notices.report('Sentieri', 'Dettaglio dei sentieri non disponibile: si vedono quelli di base.');
+    }
   } else if (sourceId === LABELS_SOURCE_ID) {
     notices.report('Nomi (OpenFreeMap)', 'Le etichette non sono disponibili al momento.');
   } else if (sourceId && IMAGERY.some((s) => s.id === sourceId)) {

@@ -151,4 +151,23 @@ describe('roads and trails', () => {
       }
     }
   });
+
+  it('OSM trail archive: own source and layers; OpenFreeMap trails excluded inside the Nord-Est', async () => {
+    const { TRAIL_LAYER_IDS } = await import('../src/map/trails');
+    const { OSM_TRAIL_LAYER_IDS, OSM_TRAILS_SOURCE_ID } = await import('../src/map/osmTrails');
+    const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl: 'https://w.example/dem/osm-trails.pmtiles' });
+    expect(validateStyleMin(st)).toEqual([]);
+    expect(st.sources[OSM_TRAILS_SOURCE_ID]).toMatchObject({ type: 'vector', url: 'pmtiles://https://w.example/dem/osm-trails.pmtiles' });
+    const ids = st.layers.map((l) => l.id);
+    for (const id of OSM_TRAIL_LAYER_IDS) expect(ids.indexOf(id)).toBeLessThan(ids.indexOf(LABEL_LAYER_IDS[0]));
+    const filter = (id: string) => JSON.stringify((st.layers.find((l) => l.id === id) as { filter?: unknown }).filter);
+    for (const id of ['trail-path', 'trail-ref', 'trail-route']) expect(filter(id)).toContain('"within"');
+    // Strade e impianti restano OpenFreeMap ovunque.
+    for (const id of ['road-major', 'road-track', 'road-aerialway']) expect(filter(id)).not.toContain('"within"');
+    expect(TRAIL_LAYER_IDS.length).toBeGreaterThan(0);
+    // Senza archivio nessun filtro sul confine.
+    const plain = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, trails: true });
+    expect(plain.sources[OSM_TRAILS_SOURCE_ID]).toBeUndefined();
+    expect(JSON.stringify(plain.layers)).not.toContain('"within"');
+  });
 });

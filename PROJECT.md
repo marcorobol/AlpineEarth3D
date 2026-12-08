@@ -75,7 +75,7 @@ Fotografie reali di stagioni diverse, archivio temporale, Sentinel-2, valutazion
 - Eventuale neve simulata, chiaramente etichettata e distinta dalle immagini reali.
 
 ### Fase 4 – Strumenti per la montagna
-GPX, pendenza, esposizione, profili altimetrici, cime, sentieri e rifugi (OSM). Pendenze e immagini non vanno presentate come strumenti affidabili di previsione valanghe.
+GPX, pendenza, esposizione, profili altimetrici, cime, sentieri e rifugi (OSM). Sentieri: dal 2026-12-08 archivio proprio dall'estratto Geofabrik Nord-Est (numeri di tutti i percorsi, difficoltà CAI/SAC, ferrate), perché le tessere OpenFreeMap non hanno difficoltà né ferrate e portano pochi numeri; fuori dal Nord-Est restano quelle OpenFreeMap. Aggiornamento manuale. Da fare: modalità per sport (escursionismo, MTB, piste) con i percorsi già presenti nell'archivio. Pendenze e immagini non vanno presentate come strumenti affidabili di previsione valanghe.
 
 ### Fase 5 – Alpine Earth completo
 Intero arco alpino (swissALTI3D/SWISSIMAGE, BEV, IGN, Baviera, Slovenia, Veneto), archivio locale su SSD/NAS, modalità offline, ottimizzazione grafica. Valutare Unreal Engine solo qui.

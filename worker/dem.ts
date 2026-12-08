@@ -4,10 +4,14 @@
  * letture R2 consumano la quota gratuita dell'account.
  */
 import { TN_DSM_ARCHIVES } from '../src/config/demArchives';
+import { OSM_TRAILS_ARCHIVE } from '../src/config/osmTrails';
 import { corsHeaders, type Env as PatEnv } from './patProxy';
 
-/** Archivi pubblicabili (scripts/pack-pmtiles.ts): le zone DSM di src/config/demArchives.ts. */
-export const DEM_ARCHIVES: readonly string[] = TN_DSM_ARCHIVES;
+/**
+ * Archivi pubblicabili: le zone DSM di src/config/demArchives.ts (scripts/pack-pmtiles.ts) e le tessere
+ * vettoriali dei sentieri OSM (scripts/build-trail-tiles.ts, ODbL).
+ */
+export const DEM_ARCHIVES: readonly string[] = [...TN_DSM_ARCHIVES, OSM_TRAILS_ARCHIVE];
 
 /** Sottoinsieme dell'API R2 usato qui (evita la dipendenza da @cloudflare/workers-types). */
 export interface R2Like {

@@ -3,6 +3,7 @@ import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, ty
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
+import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID } from './osmTrails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -24,6 +25,8 @@ export interface StyleOptions {
   labels?: boolean;
   /** Strade, sentieri e impianti a fune (stesse tessere dei nomi). */
   trails?: boolean;
+  /** Archivio PMTiles dei sentieri OSM del Nord-Est (osmTrails.ts); senza, solo i sentieri OpenFreeMap. */
+  osmTrailsUrl?: string;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -129,7 +132,14 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   sources[COVERAGE_SOURCE_ID] = coverageSource();
   layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
-  layers.push(...trailLayers(o.trails ?? false), ...labelLayers(o.labels ?? false));
+  const trails = o.trails ?? false;
+  if (o.osmTrailsUrl) {
+    sources[OSM_TRAILS_SOURCE_ID] = osmTrailsSource(o.osmTrailsUrl);
+    layers.push(...trailLayers(trails, OSM_TRAILS_POLYGON), ...osmTrailLayers(trails));
+  } else {
+    layers.push(...trailLayers(trails));
+  }
+  layers.push(...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,
