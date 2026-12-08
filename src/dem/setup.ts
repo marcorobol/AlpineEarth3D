@@ -86,7 +86,6 @@ function archiveLayer(
     hasTile: blocks ? (z, x, y) => z >= 12 && blocks.has(`${x >> (z - 12)}/${y >> (z - 12)}`) : undefined,
     getTile: async (z, x, y) => {
       const r = await archive.getZxy(z, x, y);
-      if (r) { const u = new Uint8Array(r.data); const ok = u[0] === 0x89 && u[1] === 0x50; const last = [...u.slice(-12)].map((b) => b.toString(16).padStart(2, '0')).join(''); console.warn('DBGPNG', id, z, x, y, u.byteLength, ok, last.endsWith('ae426082')); }
       return r ? new Blob([r.data], { type: 'image/png' }) : null;
     },
     onError,
