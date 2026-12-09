@@ -92,7 +92,8 @@ export interface RailToggle {
 
 /**
  * Pulsante a più stati: ogni clic passa al successivo, in giro. Stato in `data-mode` (il CSS evidenzia la parte
- * dell'icona corrispondente) e `aria-pressed` vero se lo stato non è l'ultimo ("spento").
+ * dell'icona corrispondente) e `aria-pressed` vero se lo stato non è l'ultimo ("spento"). Per cambiarlo da fuori
+ * senza `onChange`: `setCycleMode(button, id)`.
  */
 export interface RailCycle {
   kind: 'cycle';
@@ -100,6 +101,13 @@ export interface RailCycle {
   modes: readonly { id: string; label: string }[];
   value: string;
   onChange(mode: string): void;
+}
+
+const CYCLE_SET = 'rail-cycle-set';
+
+/** Mostra lo stato `id` su un pulsante a più stati (cambiato da un altro controllo), senza chiamare `onChange`. */
+export function setCycleMode(button: HTMLButtonElement, id: string): void {
+  button.dispatchEvent(new CustomEvent(CYCLE_SET, { detail: id }));
 }
 
 function cycleButton(it: RailCycle): HTMLButtonElement {
@@ -114,6 +122,7 @@ function cycleButton(it: RailCycle): HTMLButtonElement {
     b.setAttribute('aria-pressed', String(i < it.modes.length - 1));
   };
   set(it.value);
+  b.addEventListener(CYCLE_SET, (e) => set((e as CustomEvent<string>).detail));
   b.addEventListener('click', () => {
     const i = Math.max(0, it.modes.findIndex((m) => m.id === b.dataset.mode));
     const next = it.modes[(i + 1) % it.modes.length].id;

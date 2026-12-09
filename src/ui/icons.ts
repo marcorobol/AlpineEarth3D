@@ -11,8 +11,6 @@ export const ICON = {
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   /** Edifici e alberi in rilievo. */
   tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
-  /** Strade e sentieri. */
-  trail: s('<path d="M5 21c2-4 6-5 6-9s-4-5-2-9"/><path d="M15 21c-1-3 1-5 3-7s1-5-1-7" stroke-dasharray="2 2.2"/>'),
   /** Scialpinismo: due sci paralleli con la punta rialzata e gli attacchi. */
   ski: s('<path d="M2.5 16.5 14.5 4.5c1-1 2.7-.8 2.9.6"/><path d="M7.5 21.5 19.5 9.5c1-1 2.7-.8 2.9.6"/><path d="M7.4 9.4l2.2 2.2M12.4 14.4l2.2 2.2" stroke-width="2.6"/>'),
   /**
@@ -27,10 +25,16 @@ export const ICON = {
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
   /** Curve di livello. */
   contours: s('<path d="M3 17c2.5-6 6-9 10-9 3.5 0 6.5 3 8 7"/><path d="M7.5 17c1.5-3.5 3.5-5 5.5-5s3.5 1.5 4.5 4"/><path d="M11.5 17c.5-1 1-1.5 1.8-1.5.6 0 1.2.5 1.6 1.5"/>'),
-  /** Ombreggiatura del rilievo. */
+  /**
+   * Terreno e foto: rilievo ombreggiato a sinistra, foto a destra (pulsante a tre stati; il CSS evidenzia
+   * `.g-relief`, `.g-photo` o entrambe secondo `data-mode`).
+   */
+  reliefPhoto:
+    '<svg viewBox="0 0 40 24" width="34" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<g class="g-relief"><path d="M1.5 19.5 8 8l4 6.5 2.5-3.5 4.5 8.5z"/><path d="M8 8l1.5 11.5" stroke-width="1.2"/></g>' +
+    '<g class="g-photo"><rect x="22" y="5" width="16" height="14.5" rx="2"/><circle cx="27" cy="10" r="1.6"/><path d="m22.5 18 5-5 3 3 2.5-2.5 4.5 4.5"/></g></svg>',
   /** Alta qualità (scarica più dati). */
   quality: s('<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L10 9z"/><path d="M19 3v3M17.5 4.5h3"/>'),
-  hillshade: s('<path d="M2.5 19.5 9 8l4 6.5 2.5-3.5 6 8.5z"/><path d="M9 8l1.5 11.5M15.5 11 16 19.5" stroke-width="1.2"/>'),
   /** Pendenze: piano inclinato con l'angolo alla base. */
   slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),

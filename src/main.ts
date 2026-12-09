@@ -37,7 +37,7 @@ import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { searchNominatim } from './search/nominatim';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
-import { ControlRail } from './ui/controlRail';
+import { ControlRail, setCycleMode } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
@@ -87,6 +87,8 @@ interface AppState {
   terrain: TerrainMode;
   hillshade: boolean;
   labels: boolean;
+  /** Ultima scelta di foto (non "Solo rilievo"), a cui torna il pulsante terreno/foto. */
+  photoSet: string;
   /** Strade e sentieri visibili, nello stile di `sport` (pulsante a tre stati: escursionismo, bici, spento). */
   trails: boolean;
   sport: Sport;
@@ -106,6 +108,7 @@ interface AppState {
 const STORAGE_KEY = 'ae3d-state-v2';
 const defaults: AppState = {
   imagerySet: 'recenti',
+  photoSet: 'recenti',
   terrain: 'hd',
   hillshade: false,
   labels: true,
@@ -127,6 +130,7 @@ const state: AppState = (() => {
     delete (saved as Record<string, unknown>).exaggeration; // controllo rimosso: rilievo sempre in scala reale
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
+    if (!IMAGERY_SETS.some((x) => x.id === s.photoSet) || s.photoSet === RELIEF_SET_ID) s.photoSet = s.imagerySet === RELIEF_SET_ID ? defaults.photoSet : s.imagerySet;
     // Fino al 2026-12-09 lo scialpinismo era una terza attività: ora è un interruttore a parte.
     if ((s.sport as string) === 'ski') s.ski = true;
     delete (s as Record<string, unknown>).routes;
@@ -139,6 +143,13 @@ const state: AppState = (() => {
     return { ...defaults };
   }
 })();
+/** Stati del pulsante terreno/foto (setShadeMode). */
+type ShadeMode = 'relief' | 'both' | 'photo';
+const SHADE_MODES: { id: ShadeMode; label: string }[] = [
+  { id: 'relief', label: 'Solo terreno ombreggiato, senza foto' },
+  { id: 'both', label: 'Terreno ombreggiato e foto' },
+  { id: 'photo', label: 'Solo foto, senza ombreggiatura' },
+];
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
 function browserStorage(): Storage | null {
@@ -264,7 +275,9 @@ const sheet = new LayersSheet(
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
+      if (id !== RELIEF_SET_ID) state.photoSet = id;
       save();
+      setCycleMode(shadeButton, shadeMode());
       applyImageryVisibility();
       if (id === S2_RECENT_ID) void refreshS2Dates(true);
       scheduleInfo();
@@ -281,7 +294,7 @@ const sheet = new LayersSheet(
   },
 );
 // Interruttori a portata di mano, nella colonna a destra.
-rail.addToggles([
+const railButtons = rail.addToggles([
   {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
@@ -340,14 +353,12 @@ rail.addToggles([
     },
   },
   {
-    label: 'Ombreggiatura del rilievo',
-    icon: ICON.hillshade,
-    on: state.hillshade,
-    onChange: (on) => {
-      state.hillshade = on;
-      save();
-      applyHillshade();
-    },
+    // Solo terreno ("Solo rilievo", senza foto) → terreno ombreggiato sopra le foto → solo foto.
+    kind: 'cycle',
+    icon: ICON.reliefPhoto,
+    modes: SHADE_MODES,
+    value: shadeMode(),
+    onChange: (mode) => setShadeMode(mode as ShadeMode),
   },
   {
     label: 'Pendenze (colori per inclinazione del terreno in uso)',
@@ -370,6 +381,8 @@ rail.addToggles([
     },
   },
 ]);
+/** Pulsante terreno/foto: si aggiorna anche quando si sceglie o si lascia "Solo rilievo" nel pannello Livelli. */
+const shadeButton = railButtons.find((b) => b.querySelector('.g-relief')) as HTMLButtonElement;
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
@@ -601,6 +614,25 @@ function demOverlayLevel(): void {
 
 /** Ombreggiatura: scelta dall'interruttore, sempre accesa con "Solo rilievo" (senza foto il terreno è grigio uniforme)
  * e con le pendenze (dà il rilievo ai colori, con le stesse tessere DEM). */
+function shadeMode(): ShadeMode {
+  return state.imagerySet === RELIEF_SET_ID ? 'relief' : state.hillshade ? 'both' : 'photo';
+}
+/** Pulsante terreno/foto: "Solo rilievo" o l'ultima scelta di foto (`photoSet`), con o senza ombreggiatura. */
+function setShadeMode(mode: ShadeMode): void {
+  if (mode !== 'relief') state.hillshade = mode === 'both';
+  const set = mode === 'relief' ? RELIEF_SET_ID : state.imagerySet === RELIEF_SET_ID ? state.photoSet : state.imagerySet;
+  save();
+  if (set !== state.imagerySet) {
+    state.imagerySet = set;
+    save();
+    sheet.setImagerySet(set);
+    applyImageryVisibility();
+    if (set === S2_RECENT_ID) void refreshS2Dates(true);
+    scheduleInfo();
+  }
+  applyHillshade();
+}
+
 function hillshadeOn(): boolean {
   return state.hillshade || state.slope || currentSet().id === RELIEF_SET_ID;
 }
