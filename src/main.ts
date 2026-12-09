@@ -13,9 +13,10 @@ import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
-import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
+import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
+import { registerCascadeProtocol } from './map/cascade';
 import { registerServiceWorker } from './offline/offline';
 import { OfflinePanel, type ZoneDownloader } from './ui/offlinePanel';
 import { planDownload, runDownload, type DownloadEnv } from './offline/download';
@@ -72,6 +73,7 @@ let osmTrailsUrl = (localTrails && new URL(localTrails, location.href).href) || 
 const skitoursUrl = new URL(`${import.meta.env.BASE_URL}${SKITOURS_FILE}`, location.href).href;
 registerPatProtocol();
 registerWhiteMaskProtocol();
+const cascadeTiles = registerCascadeProtocol((id) => IMAGERY.find((s) => s.id === id));
 // Curve di livello calcolate nel browser dalle tessere Mapterhorn (maplibre-contour, in un worker).
 const contoursUrl = setupContours(maplibregl as unknown as Parameters<typeof setupContours>[0]);
 
@@ -341,7 +343,7 @@ rail.addToggles([
 ]);
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
-const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined) };
+const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
 const zoneDownloader: ZoneDownloader = {
   zoomChoices() {
     const z = map.getZoom();
@@ -600,9 +602,15 @@ function applySlopePalette(): void {
 function applyImageryVisibility(): void {
   applyHillshade();
   const set = currentSet();
+  const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
   for (const s of IMAGERY) {
-    const on = set.layers.includes(s.id) && (s.id !== S2_RECENT_ID || s2Date !== null);
-    if (map.getLayer(imageryLayerId(s.id))) map.setLayoutProperty(imageryLayerId(s.id), 'visibility', on ? 'visible' : 'none');
+    const on = visible.includes(s.id);
+    if (!map.getLayer(imageryLayerId(s.id))) continue;
+    // A cascata: cambiano le fonti sopra, cambia l'URL e la mappa richiede le tessere (anche quelle prima saltate).
+    const source = map.getSource<maplibregl.RasterTileSource>(s.id);
+    const tiles = imageryTiles(s, visible);
+    if (on && source && source.tiles?.[0] !== tiles[0]) source.setTiles(tiles);
+    map.setLayoutProperty(imageryLayerId(s.id), 'visibility', on ? 'visible' : 'none');
   }
 }
 

@@ -6,7 +6,8 @@
  * Escluso il "Satellite del giorno": ogni tessera consuma la quota Copernicus gratuita.
  */
 import type { Map as MapLibreMap, SourceSpecification, StyleSpecification } from 'maplibre-gl';
-import { imageryById, MAPTERHORN, S2_RECENT_ID } from '../config/sources';
+import { imageryById, MAPTERHORN, S2_RECENT_ID, type ImagerySource } from '../config/sources';
+import { CASCADE_PROTOCOL, cascadeUrl, parseCascadeUrl, realTileUrl, type CascadeTiles } from '../map/cascade';
 import { CONTOURS_SOURCE_ID } from '../map/contours';
 import { LABELS_SOURCE_ID } from '../map/labels';
 import { HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID } from '../map/style';
@@ -24,6 +25,8 @@ export interface HdTiler {
 export interface DownloadEnv {
   /** DEM HD del protocollo (`hddem`, `hddsm`), se esiste. */
   hd(protocol: string): HdTiler | undefined;
+  /** Foto aeree a cascata (src/map/cascade.ts): le tessere coperte dalle fonti sopra non si scaricano. */
+  cascade?: CascadeTiles;
 }
 
 /** Richieste contemporanee in tutto. */
@@ -137,6 +140,7 @@ async function toDownloadSource(id: string, spec: SourceSpecification, env: Down
   }
   const t = tiles?.[0];
   if (!t) return null;
+  if (t.startsWith(`${CASCADE_PROTOCOL}://`)) return cascadeSource(base, t, env);
   const proto = /^([a-z-]+):\/\/(?=\{z\})/.exec(t)?.[1];
   if (proto && env.hd(proto)) return { ...base, kind: 'hd', template: proto, tileSize: base.tileSize };
   // Il service worker non salva le tessere Esri (contratto: cache solo entro le 24 h delle intestazioni HTTP).
@@ -146,8 +150,36 @@ async function toDownloadSource(id: string, spec: SourceSpecification, env: Down
   return null;
 }
 
+const sourceOf = (id: string): ImagerySource | undefined => {
+  try {
+    return imageryById(id);
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * Fonte a cascata. Le fonti sopra che non si salvano (Esri) offline non ci sarebbero: si tolgono dall'elenco,
+ * così sotto di loro si scarica Sentinel-2.
+ */
+function cascadeSource(base: Omit<PlannedSource, 'kind' | 'template'>, t: string, env: DownloadEnv): PlannedSource | null {
+  const req = parseCascadeUrl(expandTemplate(t, 0, 0, 0));
+  const s = req && sourceOf(req.id);
+  if (!req || !s || !env.cascade || NOT_CACHED.test(s.tiles[0])) return null;
+  const above = req.above.filter((id) => {
+    const a = sourceOf(id);
+    return a && !NOT_CACHED.test(a.tiles[0]);
+  });
+  return { ...base, kind: 'cascade', template: cascadeUrl(s.id, above) };
+}
+
 /** URL reale che il protocollo della mappa chiederà per questa tessera. */
 export function jobUrl(job: TileJob): string {
+  if (job.source.kind === 'cascade') {
+    const req = parseCascadeUrl(expandTemplate(job.source.template, job.z, job.x, job.y));
+    const s = req && sourceOf(req.id);
+    return s ? realTileUrl(s, job.z, job.x, job.y) : '';
+  }
   const u = expandTemplate(job.source.template, job.z, job.x, job.y);
   if (u.startsWith(WHITE_MASK)) return u.slice(WHITE_MASK.length);
   if (u.startsWith(PAT_MASK)) return resolvePatUrl(u.slice(PAT_MASK.length), location.origin, import.meta.env.VITE_PAT_WMS_PROXY).href;
@@ -197,7 +229,7 @@ export async function planDownload(map: MapLibreMap, box: LngLatBox, mapZoom: nu
   const avg = await measuredAvgBytes();
   const glyphs = glyphUrls(style);
   for (const s of sources) {
-    const host = s.kind === 'url' ? safeHost(jobUrl({ source: s, z: 10, x: 0, y: 0 })) : '';
+    const host = s.kind !== 'hd' ? safeHost(jobUrl({ source: s, z: 10, x: 0, y: 0 })) : '';
     s.avgBytes = avg.get(host) ?? fallbackBytes(s, style.sources[s.id]?.type === 'vector');
     const limit = HOST_LIMITS[host];
     if (limit) {
@@ -251,7 +283,9 @@ export async function runDownload(plan: DownloadPlan, env: DownloadEnv, signal: 
     nextAt.set(host, at + HOST_INTERVAL_MS);
     if (at > now) await new Promise((r) => setTimeout(r, at - now));
   };
-  const fetchUrl = async (url: string): Promise<void> => {
+  /** Richiesta con i limiti per server; la risposta torna già letta (per contarne il peso). */
+  const limitedFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
     const host = safeHost(url);
     const limit = HOST_LIMITS[host];
     const overLimit = () => Boolean(limit && (hostBytes.get(host) ?? 0) >= limit.maxBytes);
@@ -261,23 +295,31 @@ export async function runDownload(plan: DownloadPlan, env: DownloadEnv, signal: 
     await acquire(host);
     try {
       await wait(host);
-      if (signal.aborted) return;
+      if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
       if (overLimit()) throw new Error('limite del server');
-      const res = await fetch(url, { signal });
-      // 404 = "qui non c'è nulla": salvato anche quello, non è un errore.
-      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-      const size = (await res.blob()).size;
-      p.bytes += size;
-      if (limit) hostBytes.set(host, (hostBytes.get(host) ?? 0) + size);
+      const res = await fetch(url, { ...init, signal });
+      const blob = await res.blob();
+      p.bytes += blob.size;
+      if (limit) hostBytes.set(host, (hostBytes.get(host) ?? 0) + blob.size);
+      return new Response(blob, { status: res.status, statusText: res.statusText, headers: res.headers });
     } finally {
       release(host);
     }
+  };
+  const fetchUrl = async (url: string): Promise<void> => {
+    const res = await limitedFetch(url);
+    // 404 = "qui non c'è nulla": salvato anche quello, non è un errore.
+    if (!res.ok && res.status !== 404) throw new Error(String(res.status));
   };
   const one = async (job: TileJob): Promise<void> => {
     if (job.source.kind === 'hd') {
       await wait('hd');
       const data = await env.hd(job.source.template)?.tile(job.z, job.x, job.y);
       p.bytes += data?.byteLength ?? 0;
+    } else if (job.source.kind === 'cascade') {
+      // Le richieste (anche quelle alle fonti sopra) passano dai limiti per server e dal service worker.
+      const req = parseCascadeUrl(expandTemplate(job.source.template, job.z, job.x, job.y));
+      if (req && env.cascade) await env.cascade.resolve(req, { signal, fetchFn: limitedFetch });
     } else await fetchUrl(jobUrl(job));
   };
 

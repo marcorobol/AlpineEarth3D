@@ -1,5 +1,5 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
-import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, type ImagerySet, type ImagerySource } from '../config/sources';
+import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, S2_RECENT_ID, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
@@ -8,7 +8,7 @@ import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
-import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
+import { cascadeUrl } from './cascade';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
 
 export const TERRAIN_SOURCE_ID = 'dem-terrain';
@@ -82,10 +82,28 @@ export function demSource(mode: TerrainMode, extra: string[] = [], meshFactor = 
   };
 }
 
-function rasterSource(s: ImagerySource): SourceSpecification {
+/**
+ * Foto aeree a cascata (src/map/cascade.ts): ogni fonte sa quali fonti visibili le stanno sopra e non chiede le tessere
+ * che quelle coprono già. Escluso il "Sentinel-2 di un giorno", che cambia URL con la data e ha le sue nubi.
+ */
+export const isCascaded = (s: ImagerySource): boolean => s.id !== S2_RECENT_ID;
+
+/** Fonti visibili (in `visible`) disegnate sopra `id`, dalla più alta. */
+export function cascadeAbove(visible: readonly string[], id: string): string[] {
+  const order = drawOrder().filter((s) => isCascaded(s) && (s.id === id || visible.includes(s.id)));
+  const i = order.findIndex((s) => s.id === id);
+  return i < 0 ? [] : order.slice(i + 1).reverse().map((s) => s.id);
+}
+
+/** URL delle tessere della fonte con le fonti visibili sopra. */
+export function imageryTiles(s: ImagerySource, visible: readonly string[]): string[] {
+  return isCascaded(s) ? [cascadeUrl(s.id, visible.includes(s.id) ? cascadeAbove(visible, s.id) : [])] : s.tiles;
+}
+
+function rasterSource(s: ImagerySource, visible: readonly string[]): SourceSpecification {
   return {
     type: 'raster',
-    tiles: s.whiteNoData ? s.tiles.map((t) => `${WHITE_MASK_PROTOCOL}://${t}`) : s.tiles,
+    tiles: imageryTiles(s, visible),
     tileSize: s.tileSize,
     ...(s.minzoom ? { minzoom: s.minzoom } : {}),
     maxzoom: s.maxzoom,
@@ -93,6 +111,9 @@ function rasterSource(s: ImagerySource): SourceSpecification {
     attribution: s.attribution,
   };
 }
+
+/** Fonti dal basso verso l'alto, come sono disegnate. */
+export const drawOrder = (): ImagerySource[] => [...IMAGERY].sort((a, b) => drawRank(a) - drawRank(b));
 
 /**
  * Ordine di disegno: fallback in fondo; poi le fonti che alle basse risoluzioni mostrano
@@ -135,9 +156,8 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#c9ced3' } },
   ];
-  const ordered = [...IMAGERY].sort((a, b) => drawRank(a) - drawRank(b));
-  for (const s of ordered) {
-    sources[s.id] = rasterSource(s);
+  for (const s of drawOrder()) {
+    sources[s.id] = rasterSource(s, o.imagerySet.layers);
     layers.push({
       id: imageryLayerId(s.id),
       type: 'raster',

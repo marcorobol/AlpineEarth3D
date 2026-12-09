@@ -1,4 +1,4 @@
-import { fuseByPriority, sourceHistogram } from './grid';
+import { fuseInOrder, sourceHistogram } from './grid';
 import { sampleTile, type DemLayer } from './layers';
 import { decodeTerrarium, encodeTerrarium } from '../lib/terrarium';
 import { LruCache } from '../lib/async';
@@ -18,7 +18,7 @@ export interface TileInfo {
 
 /**
  * DEM "HD" fuso (indipendente dal renderer: usato da MapLibre e dal prototipo CesiumJS): per ogni pixel della tessera usa il primo strato valido nell'ordine
- * dato (es. BZ 0,5 m → BZ 2,5 m → Mapterhorn). Le tessere sono memorizzate per URL,
+ * dato (es. BZ 0,5 m → BZ 2,5 m → Mapterhorn). Gli strati si leggono in ordine e ci si ferma quando la tessera è piena. Le tessere sono memorizzate per URL,
  * quindi terreno e hillshade (due sorgenti MapLibre) non duplicano le richieste.
  */
 export class HdDem {
@@ -101,11 +101,11 @@ export class HdDem {
     const lat = Math.atan(Math.sinh((b.minY + b.maxY) / 2 / 6378137));
     const k = blockFactor(this.sim.stepM, ((b.maxX - b.minX) / n) * Math.cos(lat));
     const pad = simMargin(k);
-    if (!pad) return fuseByPriority(await Promise.all(this.layers.map((l) => sampleTile(l, z, x, y, n))), n * n);
+    if (!pad) return fuseInOrder(this.layers, (l) => sampleTile(l, z, x, y, n), n * n);
     const m = n + 2 * pad;
     const d = ((b.maxX - b.minX) / n) * pad;
     const box = { minX: b.minX - d, maxX: b.maxX + d, minY: b.minY - d, maxY: b.maxY + d };
-    const { elev, src } = fuseByPriority(await Promise.all(this.layers.map((l) => l.sampleBox(box, m, z))), m * m);
+    const { elev, src } = await fuseInOrder(this.layers, (l) => l.sampleBox(box, m, z), m * m);
     smooth(elev, m, k);
     const keep = new Uint8Array(n * n);
     for (let y = 0; y < n; y++) keep.set(src.subarray((y + pad) * m + pad, (y + pad) * m + pad + n), y * n);
@@ -122,8 +122,7 @@ export class HdDem {
     const b = tileBounds3857(z, x, y);
     const half = (b.maxX - b.minX) / (m - 1) / 2;
     const box = { minX: b.minX - half, maxX: b.maxX + half, minY: b.minY - half, maxY: b.maxY + half };
-    const layerData = await Promise.all(this.layers.map((l) => l.sampleBox(box, m, z)));
-    const { elev, src } = fuseByPriority(layerData, m * m);
+    const { elev, src } = await fuseInOrder(this.layers, (l) => l.sampleBox(box, m, z), m * m);
     let valid = 0;
     for (const v of elev) if (Number.isFinite(v)) valid++;
     this.stats.tiles++;

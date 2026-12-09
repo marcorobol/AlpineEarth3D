@@ -316,6 +316,20 @@ FATTO (risposte reali delle tessere): Mapterhorn 7 giorni, EOX 7 giorni, basemap
 | Heatmap globale di Strava | FATTO: non è un prodotto dell'API (nessuna documentazione su developers.strava.com; le tessere usano firme di sessione di utenti registrati, secondo la wiki OSM). Non usata. |
 | Privacy Strava | https://www.strava.com/legal/privacy |
 
+## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
+Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
+
+| Vista | Prima | Con la cascata |
+|---|---|---|
+| "Migliore per zona", Trento z14 | AGEA 2023 34, AGEA 2024 34, EOX 33 | AGEA 2023 36, AGEA 2024 1 (con il 2023 sopra) |
+| "Migliore per zona", Val Gardena z14 | Bolzano 36, EOX 35, AGEA 2023 35, AGEA 2024 35, basemap.at 35 | Bolzano 47 |
+| "Migliore per zona", Val Gardena z13,5 inclinata | AGEA 150, Bolzano 75, basemap.at 74, EOX 72 | Bolzano 77, basemap.at 1, AGEA 2024 1 |
+| "Trentino 2015", Trento z14 | proxy PAT 50, EOX 30 | proxy PAT 56 |
+| Terreno HD, Trento z14 (`tiles.mapterhorn.com`) | 17 | 1 |
+| Terreno HD, Val Gardena inclinata (`tiles.mapterhorn.com`) | 33 | 11 |
+
+Fatti sulle risposte usati dalla cascata: AGEA risponde JPEG dentro la copertura e PNG trasparente fuori (verificato 2026-12-06); il WMS PAT fuori provincia dà bianco opaco, reso trasparente dal filtro (tessera 12/2178/1448: 64.493 pixel bianchi su 65.536). Ordine degli anni AGEA: con il 2024 sopra, a Trento si chiedevano entrambi (31 + 31); con il 2023 sopra, Trento z14 AGEA 2023 36 e AGEA 2024 1, mentre a Verona z14 (Veneto, solo 2024) AGEA 2024 36 e AGEA 2023 35.
+
 ## Uso pubblico: condizioni dei servizi (verificato 2026-12-09)
 Letto sulle pagine ufficiali (citazioni brevi; testo in inglese o tedesco dove indicato). Sintesi e conseguenze in PROJECT.md, "Uso pubblico".
 

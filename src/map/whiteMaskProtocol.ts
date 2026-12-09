@@ -12,10 +12,14 @@ export const WHITE_MASK_PROTOCOL = 'whitemask';
  * Pixel RGBA con il bianco piatto di "nessun dato" già reso trasparente.
  * null se la tessera non esiste (404, anche senza CORS): è "fuori copertura". Errore per gli altri stati HTTP.
  */
-export async function fetchMaskedImage(url: string, signal?: AbortSignal): Promise<{ img: ImageData; cleared: number; blob: Blob } | null> {
+export async function fetchMaskedImage(
+  url: string,
+  signal?: AbortSignal,
+  fetchFn: typeof fetch = fetch,
+): Promise<{ img: ImageData; cleared: number; blob: Blob } | null> {
   let res: Response;
   try {
-    res = await fetch(url, { signal });
+    res = await fetchFn(url, { signal });
   } catch (err) {
     // basemap.at risponde 404 senza intestazioni CORS: il browser lo vede come errore di rete.
     // Lo trattiamo come "fuori copertura" (limite: un vero guasto di rete passa inosservato).
@@ -35,7 +39,7 @@ export async function fetchMaskedImage(url: string, signal?: AbortSignal): Promi
 
 let empty: Promise<ArrayBuffer> | null = null;
 /** Tessera 1×1 trasparente per le zone fuori copertura (MapLibre la stira sulla tessera). */
-function emptyTile(): Promise<ArrayBuffer> {
+export function emptyTile(): Promise<ArrayBuffer> {
   if (!empty) {
     const c = new OffscreenCanvas(1, 1);
     c.getContext('2d')!.clearRect(0, 0, 1, 1); // senza contesto convertToBlob fallisce

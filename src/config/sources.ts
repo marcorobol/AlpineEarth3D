@@ -413,8 +413,10 @@ export const IMAGERY: ImagerySource[] = [
   bz('bz-2006', 'Aerial-2006-RGB', 'Ortofoto Alto Adige 2006', 0.5, '2006, mesi non indicati', 'non-nota'),
   bz('bz-1999', 'Aerial-1999-RGB', 'Ortofoto Alto Adige 1999', 1, '1999, mesi non indicati', 'non-nota'),
   bz('bz-1982', 'Aerial-1982-1985-BW', 'Ortofoto Alto Adige 1982–85 (bianco e nero)', 1, '1982–1985', 'non-nota'),
-  agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
+  // Anni su regioni diverse: l'ordine non cambia l'immagine, ma con la cascata (src/map/cascade.ts) si chiede prima
+  // quello in cima. Il 2023 (Trentino-Alto Adige) sopra: lì il 2024 non si scarica più (misurato 2026-12-09, Trento).
   agea(2024, 'Veneto, Lombardia, Piemonte, Valle d’Aosta (e regioni non alpine)'),
+  agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
   ...ALPINE_NEIGHBOURS,
   ...(ESRI_API_KEY ? [esriWorld(ESRI_API_KEY)] : []),
   {

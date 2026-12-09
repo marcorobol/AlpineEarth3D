@@ -76,6 +76,37 @@ export function fuseByPriority(layers: (Float32Array | null)[], n: number): { el
   return { elev, src };
 }
 
+/**
+ * Come fuseByPriority, ma legge gli strati uno alla volta nell'ordine di priorità e si ferma quando ogni campione ha
+ * già una quota: dove lo strato migliore copre tutta la tessera gli altri non vengono scaricati. Costo: ai bordi delle
+ * coperture le letture sono in serie invece che in parallelo.
+ */
+export async function fuseInOrder<L>(
+  layers: readonly L[],
+  sample: (l: L) => Promise<Float32Array | null>,
+  n: number,
+): Promise<{ elev: Float32Array; src: Uint8Array; read: number }> {
+  const elev = new Float32Array(n).fill(NaN);
+  const src = new Uint8Array(n).fill(255);
+  let missing = n;
+  let read = 0;
+  for (let k = 0; k < layers.length && missing > 0; k++) {
+    const l = await sample(layers[k]);
+    read++;
+    if (!l) continue;
+    for (let i = 0; i < n; i++) {
+      if (src[i] !== 255) continue;
+      const v = l[i];
+      if (Number.isFinite(v)) {
+        elev[i] = v;
+        src[i] = k;
+        missing--;
+      }
+    }
+  }
+  return { elev, src, read };
+}
+
 /** Conteggio pixel per strato (per statistiche/infobar). */
 export function sourceHistogram(src: Uint8Array, layers: number): number[] {
   const h = new Array<number>(layers + 1).fill(0);

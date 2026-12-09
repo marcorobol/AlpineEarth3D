@@ -9,8 +9,8 @@ export type LngLatBox = [number, number, number, number];
 export interface DownloadSource {
   /** Id della sorgente nello stile (o nome della fonte aggiunta). */
   id: string;
-  kind: 'url' | 'hd';
-  /** Modello con {z}/{x}/{y} o {bbox-epsg-3857}; per `hd` il nome del protocollo. */
+  kind: 'url' | 'hd' | 'cascade';
+  /** Modello con {z}/{x}/{y} o {bbox-epsg-3857}; per `hd` il nome del protocollo; per `cascade` l'URL cascade://. */
   template: string;
   minzoom: number;
   maxzoom: number;
@@ -137,13 +137,21 @@ export function countTiles(src: DownloadSource, box: LngLatBox, mapZoom: number)
 export function* tileJobs(sources: DownloadSource[], box: LngLatBox, mapZoom: number): Generator<TileJob> {
   const top = Math.max(...sources.map((s) => zoomsFor(s, mapZoom)[1]), 0);
   for (let z = MIN_DOWNLOAD_ZOOM; z <= top; z++) {
+    const ranges: { source: DownloadSource; r: ReturnType<typeof tileRange> }[] = [];
     for (const source of sources) {
       const area = intersectBox(box, source.bounds);
       const [z0, z1] = zoomsFor(source, mapZoom);
-      if (!area || z < z0 || z > z1) continue;
-      const r = tileRange(area, z);
-      for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) yield { source, z, x, y };
+      if (area && z >= z0 && z <= z1) ranges.push({ source, r: tileRange(area, z) });
     }
+    if (!ranges.length) continue;
+    // Tessera per tessera, tutte le fonti di fila: le foto a cascata trovano in cache quelle delle fonti sopra.
+    const y0 = Math.min(...ranges.map((e) => e.r.y0));
+    const y1 = Math.max(...ranges.map((e) => e.r.y1));
+    const x0 = Math.min(...ranges.map((e) => e.r.x0));
+    const x1 = Math.max(...ranges.map((e) => e.r.x1));
+    for (let y = y0; y <= y1; y++)
+      for (let x = x0; x <= x1; x++)
+        for (const { source, r } of ranges) if (x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1) yield { source, z, x, y };
   }
 }
 

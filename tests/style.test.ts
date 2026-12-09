@@ -92,11 +92,8 @@ describe('buildStyle', () => {
     expect(at('s2cloudless-2024')).toBeLessThan(at('de-by-dop'));
     expect(at('de-by-dop')).toBeLessThan(at('ch-swissimage'));
     for (const id of ['agea-2023', 'agea-2024', 'at-basemap', 'fr-ign']) expect(at(id)).toBeGreaterThan(at('ch-swissimage'));
-    const tiles = (id: string) => (style('hd').sources[id] as { tiles: string[] }).tiles[0];
-    expect(tiles('ch-swissimage')).toMatch(/^whitemask:\/\/https:\/\/wmts\.geo\.admin\.ch\//);
-    expect(tiles('de-by-dop')).toMatch(/^whitemask:\/\/https:\/\//);
-    expect(tiles('at-basemap')).toMatch(/^whitemask:\/\//);
-    expect(tiles('fr-ign')).toMatch(/^whitemask:\/\//);
+    // Il bianco di "nessun dato" lo toglie la cascata (src/map/cascade.ts) per le fonti whiteNoData.
+    for (const id of ['ch-swissimage', 'de-by-dop', 'at-basemap', 'fr-ign']) expect(imageryById(id).whiteNoData).toBe(true);
     expect(style('hd').sources['fr-ign']).toMatchObject({ minzoom: 13 });
   });
 

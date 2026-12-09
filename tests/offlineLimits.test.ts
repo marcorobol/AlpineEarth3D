@@ -56,3 +56,31 @@ describe('download concurrency per host', () => {
     expect(res.failed).toBe(src.count - calls);
   });
 });
+
+describe('download with cascading imagery', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('does not request Sentinel-2 tiles where AGEA covers them', async () => {
+    const { CascadeTiles, cascadeUrl } = await import('../src/map/cascade');
+    const { imageryById } = await import('../src/config/sources');
+    const hosts: Record<string, number> = {};
+    // AGEA risponde JPEG (opaca) ovunque.
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const host = new URL(String(input)).host;
+      hosts[host] = (hosts[host] ?? 0) + 1;
+      return new Response(new Uint8Array([0xff, 0xd8, 0, 0]), { status: 200 });
+    });
+    const base = { minzoom: 0, maxzoom: 12, tileSize: 256, count: 0, avgBytes: 0 };
+    const s2: PlannedSource = { ...base, id: 's2cloudless-2024', label: 'S2', kind: 'cascade', template: cascadeUrl('s2cloudless-2024', ['agea-2023']) };
+    const agea: PlannedSource = { ...base, id: 'agea-2023', label: 'AGEA', kind: 'cascade', template: cascadeUrl('agea-2023', []), bounds: [6.6, 35.4, 18.6, 47.1] };
+    const box: LngLatBox = [11.0, 46.0, 11.2, 46.1];
+    for (const s of [s2, agea]) s.count = countTiles(s, box, 12);
+    const plan: DownloadPlan = { box, mapZoom: 12, sources: [s2, agea], glyphs: [], total: s2.count + agea.count, estimatedBytes: 0 };
+    const cascade = new CascadeTiles((id) => imageryById(id));
+    const res = await runDownload(plan, { hd: () => undefined, cascade }, new AbortController().signal, () => {});
+    expect(res.failed).toBe(0);
+    expect(hosts['geoportale.agea.gov.it']).toBe(agea.count);
+    expect(hosts['tiles.maps.eox.at']).toBeUndefined();
+    expect(cascade.skipped).toBe(s2.count);
+  });
+});
