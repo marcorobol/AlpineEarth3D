@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Schede itinerari Camptocamp e skitour.fr: il grado sciistico mostra il bollino dello stesso colore della mappa e apre la spiegazione della scala di difficoltà.
+
 - Pendenze sempre calcolate dal DTM, anche con edifici e alberi in rilievo; il download offline include il DTM necessario. Con il DSM visualizzato possono servire richieste aggiuntive. Il fallback Mapterhorn può includere modelli di superficie.
 
 ### Corretto

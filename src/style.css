@@ -1207,6 +1207,20 @@ output,
   vertical-align: -1px;
 }
 
+.ski-grade-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
+}
+
+.ski-grade-link {
+  color: inherit;
+  text-decoration: underline;
+}
+
 .strava-n {
   color: var(--notte-2);
   font-variant-numeric: tabular-nums;

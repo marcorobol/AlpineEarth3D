@@ -40,7 +40,13 @@ export const skitoursSource = (url: string): SourceSpecification => ({
 /** Classe Toponeige (1–5) dalla difficoltà "3.2"; 0 se assente. */
 export const skiClass: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'ski'], '0'], 0, 1], 0];
 /** Colori della difficoltà come le piste: 1 verde, 2 blu, 3 rosso, 4 nero, 5 viola; senza grigio chiaro. */
-export const SKI_COLOR: ExpressionSpecification = ['step', skiClass, '#c9ced4', 1, '#2e9e3e', 2, '#1f6fd1', 3, '#d8262c', 4, '#111111', 5, '#7a2a9e'];
+export const SKI_COLORS = ['#c9ced4', '#2e9e3e', '#1f6fd1', '#d8262c', '#111111', '#7a2a9e'] as const;
+export const SKI_COLOR: ExpressionSpecification = ['step', skiClass, SKI_COLORS[0], 1, SKI_COLORS[1], 2, SKI_COLORS[2], 3, SKI_COLORS[3], 4, SKI_COLORS[4], 5, SKI_COLORS[5]];
+/** Stessa classificazione dei punti sulla mappa, anche per la scheda. */
+export function skiGradeColor(grade: string): string {
+  const first = Number(grade.slice(0, 1));
+  return SKI_COLORS[Math.min(5, Math.max(0, Number.isFinite(first) ? first : 0))];
+}
 export function skitourLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const base = { source: SKITOURS_SOURCE_ID, layout: { visibility } } as const;

@@ -1,5 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
-import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
+import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
@@ -14,6 +14,18 @@ const fmtDate = (iso: string): string => {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 };
 const LICENSE_URL: Record<string, string> = { 'CC-BY-NC-ND-3.0': 'https://creativecommons.org/licenses/by-nc-nd/3.0/deed.it', 'CC-BY-SA-3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.it' };
+export const SKI_GRADE_URL = 'https://www.camptocamp.org/articles/107675/it/aiuto-guida-valutazione-delle-difficolta-in-sci-snowboard-ciaspole';
+
+/** Righe della scheda: bollino e grado sciistico rimandano alla spiegazione della scala. */
+export function gradeFact(row: string, ski?: string): HTMLElement {
+  if (!ski || !row.startsWith(`Sci ${ski}`)) return h('div', {}, [row]);
+  const dot = h('span', { class: 'ski-grade-dot', 'aria-hidden': 'true' });
+  dot.style.backgroundColor = skiGradeColor(ski);
+  return h('div', {}, [
+    h('a', { class: 'ski-grade-link', href: SKI_GRADE_URL, target: '_blank', rel: 'noopener', 'aria-label': `Sci ${ski}: spiegazione della scala di difficoltà` }, [dot, `Sci ${ski}`]),
+    row.slice(`Sci ${ski}`.length),
+  ]);
+}
 
 export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { i: number; color: string }> {
   return {
@@ -101,7 +113,7 @@ export class SkitourCard {
     const outings = h('div', { class: 'skitour-outings' }, []);
     const content = h('div', { class: 'strava-pop' }, [
       h('a', { class: 'route-card-title', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, [p.name ?? 'Itinerario']),
-      ...skitourFacts(p).map((row) => h('div', {}, [row])),
+      ...skitourFacts(p).map((row) => gradeFact(row, p.ski)),
       outings,
       h('div', { class: 'skitour-credit' }, [
         '© Camptocamp.org e ',
@@ -236,7 +248,7 @@ export class SkitourCard {
 export function skitourFrContent(p: SkitourFrProps): HTMLElement {
   return h('div', { class: 'strava-pop' }, [
     h('a', { class: 'route-card-title', href: skitourFrUrl(p.id), target: '_blank', rel: 'noopener' }, [p.name ?? 'Topo']),
-    ...skitourFrFacts(p).map((row) => h('div', {}, [row])),
+    ...skitourFrFacts(p).map((row) => gradeFact(row, p.ski)),
     h('div', { class: 'skitour-credit' }, [
       h('span', { class: 'strava-swatch', style: `background:${SKITOUR_FR_COLOR}` }),
       ` © ${p.author ? `${p.author} / ` : ''}`,

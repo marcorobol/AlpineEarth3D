@@ -1,5 +1,7 @@
 # Fonti verificate
 
+Scala di difficoltà sciistica: guida ufficiale Camptocamp, https://www.camptocamp.org/articles/107675/it/aiuto-guida-valutazione-delle-difficolta-in-sci-snowboard-ciaspole (verifica 2026-12-09: pagina raggiungibile; descrive le valutazioni per sci e snowboard). Il colore del bollino è una convenzione dell'app, non della fonte.
+
 Legenda: **FATTO** = verificato con richiesta reale o documento ufficiale nella data indicata; **IPOTESI** = dichiarato da terzi o non ancora controllato. Nessun dataset è stato scaricato in blocco; solo singole tessere/finestre di prova (KB–MB) e documenti di capabilities/licenza. Le tessere usate dall'app sono richieste a richiesta durante la navigazione.
 
 Punto di prova: Sella (46.5097 N, 11.7763 E); Canazei (46.4766 N, 11.7700 E); Arabba (46.497 N, 11.875 E, Veneto).
