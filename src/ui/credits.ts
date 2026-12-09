@@ -3,8 +3,9 @@ import { activeAttributions, shortCredits, splitCredit, type CreditSource, type 
 import { h } from './dom';
 
 /**
- * Attribuzioni al posto di quelle di MapLibre: una riga breve sempre visibile con i titolari delle
- * fonti presenti nella vista, e l'elenco completo (licenze e collegamenti) dietro "ⓘ Fonti".
+ * Attribuzioni al posto di quelle di MapLibre: il testo breve sempre visibile, a tutta larghezza, con i titolari
+ * delle fonti presenti nella vista; un clic (o Invio) sul testo apre l'elenco completo, dove licenze e collegamenti
+ * sono cliccabili. Nel testo breve non ci sono link: il clic serve ad aprire l'elenco.
  * Usa le classi del controllo di MapLibre, così posizione e stile restano quelli della striscia.
  */
 export class CreditsControl implements IControl {
@@ -12,7 +13,6 @@ export class CreditsControl implements IControl {
   private readonly root: HTMLElement;
   private readonly line: HTMLElement;
   private readonly full: HTMLElement;
-  private readonly more: HTMLButtonElement;
   private last = '';
 
   /**
@@ -23,14 +23,13 @@ export class CreditsControl implements IControl {
     private readonly extra: string[] = [],
     private readonly areas: { test: RegExp; bounds: LngLatBox }[] = [],
   ) {
-    this.line = h('span', { class: 'credits-short' });
-    this.more = h('button', { type: 'button', class: 'credits-more', 'aria-expanded': 'false', 'aria-controls': 'credits-full' }, ['ⓘ Fonti']);
-    this.more.addEventListener('click', () => this.setOpen(this.full.hidden !== false));
+    this.line = h('button', { type: 'button', class: 'credits-short', 'aria-expanded': 'false', 'aria-controls': 'credits-full', title: 'Elenco completo delle fonti e delle licenze' });
+    this.line.addEventListener('click', () => this.setOpen(this.full.hidden !== false));
     this.full = h('ul', { id: 'credits-full', class: 'credits-full', hidden: true });
-    this.root = h('div', { class: 'maplibregl-ctrl maplibregl-ctrl-attrib ae3d-credits' }, [
-      this.full,
-      h('div', { class: 'credits-line' }, [this.line, this.more]),
-    ]);
+    this.root = h('div', { class: 'maplibregl-ctrl maplibregl-ctrl-attrib ae3d-credits' }, [this.full, this.line]);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.full.hidden === false) this.setOpen(false);
+    });
   }
 
   onAdd(map: MapLibreMap): HTMLElement {
@@ -47,7 +46,7 @@ export class CreditsControl implements IControl {
 
   setOpen(open: boolean): void {
     this.full.hidden = !open;
-    this.more.setAttribute('aria-expanded', String(open));
+    this.line.setAttribute('aria-expanded', String(open));
   }
 
   /** Sorgenti usate da strati visibili (e dal terreno), le più in alto prima. */
@@ -83,13 +82,7 @@ export class CreditsControl implements IControl {
     if (key === this.last) return;
     this.last = key;
     const short = shortCredits(list);
-    this.line.replaceChildren(
-      '© ',
-      ...short.flatMap((c, i) => [
-        ...(i ? [' · '] : []),
-        c.href ? h('a', { href: c.href, target: '_blank', rel: 'noopener' }, [c.text]) : c.text,
-      ]),
-    );
+    this.line.textContent = `© ${short.map((c) => c.text).join(' · ')}`;
     const items = list.map((html) => {
       const li = h('li');
       // HTML delle attribuzioni: solo dal catalogo del sito e dai TileJSON dei servizi usati.
