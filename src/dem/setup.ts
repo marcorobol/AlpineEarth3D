@@ -59,6 +59,11 @@ function localLayer(src: LocalSource, meta: LocalDemMeta, onError: (id: string, 
  * per provare archivi nuovi in data/tiles prima di caricarli).
  */
 const LOCAL_ARCHIVES = import.meta.env.VITE_DEM_ARCHIVE_URL?.trim().replace(/\/+$/, '');
+/**
+ * Etichette degli archivi di tutto il Trentino: il dato di origine è il LiDAR PAT a 0,5 m, ma gli archivi sono a z16
+ * (~1,6 m per pixel a 46° N), quindi la barra informazioni non deve dire 0,5 m.
+ */
+const TN_REGION_LABEL = { dtm: 'DTM Trentino LiDAR ~1,6 m', dsm: 'DSM Trentino LiDAR ~1,6 m' } as const;
 const DEM_ARCHIVE_BASE = LOCAL_ARCHIVES || (WORKER_URL ? `${WORKER_URL}/dem` : null);
 
 /** Margine (gradi) attorno alla zona: i fogli da 500 m e le tessere sporgono oltre il riquadro scelto. */
@@ -107,7 +112,7 @@ function tnDsmLayers(localMetaDsm: LocalDemMeta | null, onError: (id: string, e:
   return [
     ...local,
     ...TN_DSM_ZONES.flatMap((zone) => zoneArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tnDsm05.label, onError))),
-    ...TN_DSM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, HD_DEM.tnDsm05.label, onError, 0)),
+    ...TN_DSM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, TN_REGION_LABEL.dsm, onError, 0)),
   ];
 }
 
@@ -119,7 +124,7 @@ function tnDtmLayers(localMetaDtm: LocalDemMeta | null, onError: (id: string, e:
   return [
     ...local,
     ...TN_DSM_ZONES.flatMap((zone) => dtmArchiveIds(zone).map((id) => archiveLayer(id, zone, HD_DEM.tn05.label, onError))),
-    ...TN_DTM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, HD_DEM.tn05.label, onError, 0)),
+    ...TN_DTM_REGION_ARCHIVES.map((a) => archiveLayer(a.id, a, TN_REGION_LABEL.dtm, onError, 0)),
   ];
 }
 

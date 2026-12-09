@@ -5,6 +5,7 @@ import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
 import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
+import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { WHITE_MASK_PROTOCOL } from './whiteMaskProtocol';
@@ -33,6 +34,8 @@ export interface StyleOptions {
   osmTrailsUrl?: string;
   /** Attività: quali sentieri e percorsi evidenziare (default escursionismo). */
   sport?: Sport;
+  /** Copia statica degli itinerari Camptocamp (skitours.ts): si carica solo in modalità Scialpinismo. */
+  skitoursUrl?: string;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -115,8 +118,10 @@ export function drawRank(s: ImagerySource): number {
  * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM del Nord-Est: tutti sotto i nomi.
  * Usato anche per cambiare attività senza ricostruire lo stile.
  */
-export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean): LayerSpecification[] {
-  return osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport);
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false): LayerSpecification[] {
+  const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport);
+  // Itinerari Camptocamp sopra i sentieri, solo in Scialpinismo e se la sorgente c'è.
+  return sport === 'ski' && skitours ? [...base, ...skitourLayers(visible)] : base;
 }
 
 export function buildStyle(o: StyleOptions): StyleSpecification {
@@ -176,7 +181,9 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
   if (o.osmTrailsUrl) sources[OSM_TRAILS_SOURCE_ID] = osmTrailsSource(o.osmTrailsUrl);
-  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl)), ...labelLayers(o.labels ?? false));
+  const skitours = o.sport === 'ski' && Boolean(o.skitoursUrl);
+  if (skitours && o.skitoursUrl) sources[SKITOURS_SOURCE_ID] = skitoursSource(o.skitoursUrl);
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

@@ -14,7 +14,7 @@ export type Sport = 'hiking' | 'mtb' | 'ski';
 export const SPORTS: { id: Sport; label: string; summary: string }[] = [
   { id: 'hiking', label: 'Escursionismo', summary: 'Numeri dei sentieri, difficoltà T1–T6, ferrate, Alte Vie' },
   { id: 'mtb', label: 'Mountain bike', summary: 'Difficoltà MTB S0–S5, itinerari MTB numerati' },
-  { id: 'ski', label: 'Scialpinismo', summary: 'Itinerari di scialpinismo OSM, piste da discesa e da fondo; meglio con le pendenze' },
+  { id: 'ski', label: 'Scialpinismo', summary: 'Itinerari Camptocamp e OSM, piste da discesa e da fondo; meglio con le pendenze' },
 ];
 
 /** Poligono del Nord-Est per l'espressione `within` (filtri degli strati OpenFreeMap). */

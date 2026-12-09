@@ -112,6 +112,8 @@ Gli archivi stanno sotto i 300 MiB e si caricano come sopra. Su una cartella di 
 python3 -m venv /tmp/osmvenv && /tmp/osmvenv/bin/pip install osmium
 /tmp/osmvenv/bin/python scripts/osm/extract_trails.py data/raw/osm/nord-est-latest.osm.pbf data/work/trails.geojsonl
 npm run tiles:trails -- data/work/trails.geojsonl data/tiles/osm-trails.pmtiles
+# Itinerari di scialpinismo Camptocamp (copia statica pubblicata con il sito, ~130 richieste con pausa)
+python3 -I scripts/c2c/fetch_skitours.py public/routes/c2c-skitours.geojson
 npx wrangler r2 object put alpine-earth-dem/osm-trails.pmtiles --file data/tiles/osm-trails.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
 ```
 In sviluppo si può provare un archivio locale (servito con richieste Range) con `VITE_OSM_TRAILS_URL=http://…/osm-trails.pmtiles npm run dev`.

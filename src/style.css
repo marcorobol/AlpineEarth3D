@@ -1275,6 +1275,20 @@ output,
   font-weight: 700;
 }
 
+/* Itinerari di scialpinismo Camptocamp */
+.skitour-link {
+  display: block;
+  margin-top: 4px;
+  color: #b3401a;
+  font-weight: 700;
+}
+
+.skitour-credit {
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.75;
+}
+
 /* Le mie attività importate da file */
 .strava-note {
   color: var(--notte-2);
