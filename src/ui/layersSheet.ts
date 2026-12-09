@@ -6,11 +6,14 @@ import { ICON } from './icons';
 export interface SheetState {
   imagerySet: string;
   stats: boolean;
+  quality: boolean;
 }
 
 export interface SheetCallbacks {
   onImagerySet(id: string): void;
   onStats(on: boolean): void;
+  /** Alta qualità: per accendere può chiedere conferma; false = annullato, l'interruttore torna spento. */
+  onQuality(on: boolean): Promise<boolean>;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
   /** Il pannello si è aperto (per aggiornare dati come lo spazio usato). */
@@ -45,9 +48,12 @@ export class LayersSheet {
     this.setList = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Fotografie' });
     this.s2Row = h('div', { class: 's2-row', hidden: true });
 
-    const switchRow = (label: string, checked: boolean, on: (v: boolean) => void): HTMLElement => {
+    const switchRow = (label: string, checked: boolean, on: (v: boolean) => void | Promise<boolean>): HTMLElement => {
       const input = h('input', { type: 'checkbox', role: 'switch', checked });
-      input.addEventListener('change', () => on(input.checked));
+      input.addEventListener('change', async () => {
+        const v = input.checked;
+        if ((await on(v)) === false) input.checked = !v;
+      });
       return h('label', { class: 'switch' }, [h('span', {}, [label]), input]);
     };
 
@@ -58,6 +64,8 @@ export class LayersSheet {
       ]),
       this.setList,
       this.s2Row,
+      // Prestazioni: qualità della mesh e delle tessere (più dati) e misure di frame e tessere.
+      switchRow('Migliora la qualità (scarica più dati)', state.quality, (v) => this.cb.onQuality(v)),
       switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
       (this.links = h('div', { class: 'sheet-links' })),
     ]);
@@ -143,9 +151,12 @@ export class LayersSheet {
     return !this.view || (setAvailableIn(s, this.view) && !this.absent.has(s.id));
   }
 
-  /** Set da elencare: disponibili qui, più quello attivo anche se qui non ha immagini. */
+  /**
+   * Set da elencare: disponibili qui, più quello attivo anche se qui non ha immagini. "Solo rilievo" no: si sceglie
+   * con il pulsante terreno/foto della colonna a destra.
+   */
   private listed(): ImagerySet[] {
-    return IMAGERY_SETS.filter((s) => s.id === this.state.imagerySet || this.here(s));
+    return IMAGERY_SETS.filter((s) => s.group !== 'rilievo' && (s.id === this.state.imagerySet || this.here(s)));
   }
 
   private renderSets(): void {

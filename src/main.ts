@@ -268,7 +268,7 @@ const myLocation = new MyLocation(
 
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
-  { imagerySet: state.imagerySet, stats: state.stats },
+  { imagerySet: state.imagerySet, stats: state.stats, quality: highQuality },
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
@@ -285,40 +285,21 @@ const sheet = new LayersSheet(
       stats.setVisible(on);
       updateStats();
     },
+    onQuality: async (on) => {
+      if (on && !(await confirmHighQuality())) return false;
+      highQuality = on;
+      rebuildStyle();
+      return true;
+    },
     onS2Date: (d) => applyS2Date(d),
     onOpen: () => void offline.refresh(),
     covers,
   },
 );
-// Interruttori a portata di mano, nella colonna a destra.
-const railButtons = rail.addToggles([
-  {
-    label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
-    icon: ICON.tree,
-    on: state.terrain === 'dsm',
-    onChange: (on) => {
-      const mode: TerrainMode = on ? 'dsm' : 'hd';
-      state.terrain = mode;
-      save();
-      // Stesse sorgenti, altro protocollo: MapLibre ricarica le tessere e mostra le vecchie finché le nuove
-      // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
-      // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
-      setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
-    },
-  },
-  {
-    // Strade, sentieri e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
-    kind: 'cycle',
-    icon: ICON.trailBike,
-    modes: [...SPORTS, { id: 'off', label: 'Strade e sentieri spenti' }],
-    value: state.trails ? state.sport : 'off',
-    onChange: (mode) => {
-      state.trails = mode !== 'off';
-      if (mode !== 'off') state.sport = mode as Sport;
-      save();
-      applyTrails();
-    },
-  },
+// Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
+// mappa: contributi delle community (scialpinismo), nomi, strade e sentieri. Secondo, il terreno: pendenze, curve di
+// livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel pannello Livelli.
+rail.addToggles([
   {
     label: 'Scialpinismo: itinerari Camptocamp, skitour.fr e OpenStreetMap, piste',
     icon: ICON.ski,
@@ -340,23 +321,20 @@ const railButtons = rail.addToggles([
     },
   },
   {
-    label: 'Curve di livello',
-    icon: ICON.contours,
-    on: state.contours,
-    onChange: (on) => {
-      state.contours = on;
+    // Strade, sentieri e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
+    kind: 'cycle',
+    icon: ICON.trailBike,
+    modes: [...SPORTS, { id: 'off', label: 'Strade e sentieri spenti' }],
+    value: state.trails ? state.sport : 'off',
+    onChange: (mode) => {
+      state.trails = mode !== 'off';
+      if (mode !== 'off') state.sport = mode as Sport;
       save();
-      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      applyTrails();
     },
   },
-  {
-    // Solo terreno ("Solo rilievo", senza foto) → terreno ombreggiato sopra le foto → solo foto.
-    kind: 'cycle',
-    icon: ICON.reliefPhoto,
-    modes: SHADE_MODES,
-    value: shadeMode(),
-    onChange: (mode) => setShadeMode(mode as ShadeMode),
-  },
+]);
+const railButtons = rail.addToggles([
   {
     label: 'Pendenze (colori per inclinazione del terreno in uso)',
     icon: ICON.slope,
@@ -368,17 +346,39 @@ const railButtons = rail.addToggles([
     },
   },
   {
-    label: 'Migliora la qualità (scarica più dati)',
-    icon: ICON.quality,
-    on: highQuality,
-    confirm: confirmHighQuality,
+    label: 'Curve di livello',
+    icon: ICON.contours,
+    on: state.contours,
     onChange: (on) => {
-      highQuality = on;
-      rebuildStyle();
+      state.contours = on;
+      save();
+      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
     },
   },
+  {
+    label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
+    icon: ICON.tree,
+    on: state.terrain === 'dsm',
+    onChange: (on) => {
+      const mode: TerrainMode = on ? 'dsm' : 'hd';
+      state.terrain = mode;
+      save();
+      // Stesse sorgenti, altro protocollo: MapLibre ricarica le tessere e mostra le vecchie finché le nuove
+      // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
+      // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
+      setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
+    },
+  },
+  {
+    // Solo terreno ("Solo rilievo", senza foto) → terreno ombreggiato sopra le foto → solo foto.
+    kind: 'cycle',
+    icon: ICON.reliefPhoto,
+    modes: SHADE_MODES,
+    value: shadeMode(),
+    onChange: (mode) => setShadeMode(mode as ShadeMode),
+  },
 ]);
-/** Pulsante terreno/foto: si aggiorna anche quando si sceglie o si lascia "Solo rilievo" nel pannello Livelli. */
+/** Pulsante terreno/foto: si aggiorna anche quando si sceglie una foto nel pannello Livelli. */
 const shadeButton = railButtons.find((b) => b.querySelector('.g-relief')) as HTMLButtonElement;
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.

@@ -31,8 +31,6 @@ export const ICON = {
     '<svg viewBox="0 0 40 24" width="34" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<g class="g-relief"><path d="M1.5 19.5 8 8l4 6.5 2.5-3.5 4.5 8.5z"/><path d="M8 8l1.5 11.5" stroke-width="1.2"/></g>' +
     '<g class="g-photo"><rect x="22" y="5" width="16" height="14.5" rx="2"/><circle cx="27" cy="10" r="1.6"/><path d="m22.5 18 5-5 3 3 2.5-2.5 4.5 4.5"/></g></svg>',
-  /** Alta qualità (scarica più dati). */
-  quality: s('<path d="M12 3.5 14 9l5.5 2-5.5 2-2 5.5-2-5.5-5.5-2L10 9z"/><path d="M19 3v3M17.5 4.5h3"/>'),
   /** Pendenze: piano inclinato con l'angolo alla base. */
   slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
