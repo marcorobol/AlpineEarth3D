@@ -572,6 +572,8 @@ export const IMAGERY_SETS: ImagerySet[] = [
     summary: 'In ogni zona la foto aerea più dettagliata; dove manca Esri, poi Sentinel-2',
   },
   { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
+  // Mancava dall'elenco (il 2023 c'era solo dentro "Migliore per zona"): aggiunto il 2026-12-09.
+  bzSet('bz-2023', 'Alto Adige 2023'),
   bzSet('bz-2020', 'Alto Adige 2020'),
   bzSet('bz-2015', 'Alto Adige 2015'),
   { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', ...ESRI, 'tn-2015'], group: 'archivio' },
