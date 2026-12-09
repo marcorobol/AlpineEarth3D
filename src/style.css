@@ -460,14 +460,10 @@ output,
   margin: 0;
 }
 
+/* Niente scorrimento proprio: scorre il menu (.sheet), non l'elenco dentro il menu. */
 .set-list {
   display: flex;
   flex-direction: column;
-  max-height: 248px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  margin-right: -6px;
-  padding-right: 6px;
 }
 
 .set-group {
