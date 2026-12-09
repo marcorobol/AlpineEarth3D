@@ -330,6 +330,12 @@ Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 
 
 Fatti sulle risposte usati dalla cascata: AGEA risponde JPEG dentro la copertura e PNG trasparente fuori (verificato 2026-12-06); il WMS PAT fuori provincia dà bianco opaco, reso trasparente dal filtro (tessera 12/2178/1448: 64.493 pixel bianchi su 65.536). Ordine degli anni AGEA: con il 2024 sopra, a Trento si chiedevano entrambi (31 + 31); con il 2023 sopra, Trento z14 AGEA 2023 36 e AGEA 2024 1, mentre a Verona z14 (Veneto, solo 2024) AGEA 2024 36 e AGEA 2023 35.
 
+## Risposte 404 delle fonti (misurato 2026-12-09)
+- AGEA `ImageServer/tile`: metadati `?f=json` con `maxScale` 2256,99 (= z18), `pixelSizeX` 0,2. z19 = 404 (HTML) e z18 = 200 in 9 punti su 9 per il 2023 e il 2024 (Trento, Bolzano, Udine, Venezia, Verona, Milano, Aosta, Torino, Belluno); fuori dalle regioni del suo anno z18 dà PNG trasparente (876 byte), ad Aosta e Torino il 2023 dà 404 anche a z18. FATTO.
+- IGN `ORTHOIMAGERY.ORTHOPHOTOS` a Zermatt (fuori dalla Francia, dentro il riquadro): z9–z12 JPEG 200, z13–z16 404. FATTO; conferma il commento del catalogo (satellitare fino a z12) e il `minzoom` 13.
+- Mapterhorn `tiles.mapterhorn.com`, livelli presenti per punto: Trento (ittrentino 5 m) e Sondrio (itlombardia 5 m) fino a z14; Bolzano (2,5 m), Aosta (2 m) e Belluno (tinitaly 10 m secondo il nostro elenco) fino a z15; Innsbruck fino a z16; Zermatt e Chamonix almeno fino a z17. FATTO. Il livello massimo non segue il passo dichiarato in `attribution.json` (Belluno), quindi non lo si può prevedere da lì: IPOTESI che dipenda da altre sorgenti presenti nella tessera.
+- Richieste 404 per vista (Chromium, 20 s, "Migliore per zona"), sito pubblicato prima della modifica → sviluppo con controllo a monte: Zermatt z15 IGN 39/39 → 3/5, AGEA 2023 39/39 → 3/3; Trento z16 nessuna → nessuna; Verona z16 Mapterhorn 6/9 → 6/9.
+
 ## Uso pubblico: condizioni dei servizi (verificato 2026-12-09)
 Letto sulle pagine ufficiali (citazioni brevi; testo in inglese o tedesco dove indicato). Sintesi e conseguenze in PROJECT.md, "Uso pubblico".
 

@@ -23,13 +23,36 @@ const CELLS = GRID * GRID;
 const FULL = new Uint8Array(CELLS).fill(1);
 const NONE = new Uint8Array(CELLS);
 
-/** Tessera scaricata: dati da dare alla mappa (null = nessun dato) e celle del tutto opache (1). */
+/** Tessera scaricata: dati da dare alla mappa (null = nessun dato), celle del tutto opache (1), nessun pixel visibile. */
 export interface TileRecord {
   data: ArrayBuffer | null;
   grid: Uint8Array;
+  empty: boolean;
 }
 
-export const EMPTY_RECORD: TileRecord = { data: null, grid: NONE };
+export const EMPTY_RECORD: TileRecord = { data: null, grid: NONE, empty: true };
+
+/**
+ * Controllo a monte: prima di chiedere una tessera si guarda l'antenata PROBE_LEVELS livelli sopra (256 tessere),
+ * ma non sotto il minzoom della fonte.
+ * Se è vuota (404 o tutta trasparente) la fonte lì non ha nulla e non si chiede altro. Misurato 2026-12-09 a Zermatt
+ * (dentro i riquadri di IGN Francia e AGEA, fuori dai due paesi): 39 risposte 404 su 39 per ciascuna delle due.
+ * Non per la PAT, il cui filtro del bianco alle panoramiche è approssimativo.
+ */
+export const PROBE_LEVELS = 4;
+const PROBE_MINZOOM = 6;
+
+/** True se nessun pixel è visibile (alfa 0 ovunque). */
+export function allTransparent(rgba: Uint8ClampedArray): boolean {
+  for (let i = 3; i < rgba.length; i += 4) if (rgba[i] !== 0) return false;
+  return true;
+}
+
+const fromImage = (data: ArrayBuffer, img: ImageData): TileRecord => ({
+  data,
+  grid: opacityGrid(img.data, img.width, img.height),
+  empty: allTransparent(img.data),
+});
 
 export function cascadeUrl(id: string, above: readonly string[]): string {
   return `${CASCADE_PROTOCOL}://${id}/{z}/{x}/{y}${above.length ? `?sopra=${above.join(',')}` : ''}`;
@@ -121,22 +144,21 @@ async function loadRecord(s: ImagerySource, z: number, x: number, y: number, sig
   if (tpl.startsWith(PAT_PREFIX)) {
     const r = await fetchPatImage(expandTemplate(tpl.slice(PAT_PREFIX.length), z, x, y), signal, fetchFn);
     const img = r.img ?? (await decode(r.blob));
-    return { data: r.cleared ? await pngFrom(img) : await r.blob.arrayBuffer(), grid: opacityGrid(img.data, img.width, img.height) };
+    return fromImage(r.cleared ? await pngFrom(img) : await r.blob.arrayBuffer(), img);
   }
   const url = expandTemplate(tpl, z, x, y);
   if (s.whiteNoData) {
     const r = await fetchMaskedImage(url, signal, fetchFn);
     if (!r) return EMPTY_RECORD;
-    return { data: r.cleared ? await pngFrom(r.img) : await r.blob.arrayBuffer(), grid: opacityGrid(r.img.data, r.img.width, r.img.height) };
+    return fromImage(r.cleared ? await pngFrom(r.img) : await r.blob.arrayBuffer(), r.img);
   }
   const res = await fetchFn(url, { signal });
   if (res.status === 404) return EMPTY_RECORD;
   if (!res.ok) throw new Error(`HTTP ${res.status}: ${s.id}`);
   const data = await res.arrayBuffer();
   // JPEG: nessuna trasparenza, opaca per intero senza decodificarla.
-  if (isJpeg(new Uint8Array(data, 0, Math.min(2, data.byteLength)))) return { data, grid: FULL };
-  const img = await decode(new Blob([data]));
-  return { data, grid: opacityGrid(img.data, img.width, img.height) };
+  if (isJpeg(new Uint8Array(data, 0, Math.min(2, data.byteLength)))) return { data, grid: FULL, empty: false };
+  return fromImage(data, await decode(new Blob([data])));
 }
 
 interface Entry {
@@ -146,6 +168,8 @@ interface Entry {
   waiting: number;
   pinned: boolean;
   done: boolean;
+  /** Valore, quando è arrivato. */
+  value?: TileRecord;
 }
 
 export interface CascadeOptions {
@@ -173,7 +197,9 @@ export class CascadeTiles {
     if (!e) {
       const ctrl = new AbortController();
       const entry: Entry = { ctrl, waiting: 0, pinned: false, done: false, p: Promise.resolve(EMPTY_RECORD) };
-      entry.p = loadRecord(s, z, x, y, ctrl.signal, o.fetchFn ?? fetch).finally(() => (entry.done = true));
+      entry.p = loadRecord(s, z, x, y, ctrl.signal, o.fetchFn ?? fetch).then(
+        (v) => ((entry.value = v), v),
+      ).finally(() => (entry.done = true));
       entry.p.catch(() => {
         if (this.cache.get(key) === entry) this.cache.delete(key);
       });
@@ -216,6 +242,25 @@ export class CascadeTiles {
   }
 
   /**
+   * True se si sa che la fonte non ha nulla nella tessera: un'antenata già in cache è vuota, oppure lo è quella
+   * PROBE_LEVELS livelli sopra (chiesta se manca). Una richiesta di controllo in errore conta come "non si sa".
+   */
+  async knownEmpty(s: ImagerySource, z: number, x: number, y: number, o: CascadeOptions = {}): Promise<boolean> {
+    if (s.tiles[0].startsWith(PAT_PREFIX)) return false;
+    for (let d = 1; d <= z; d++) if (this.cache.peek(`${s.id}/${z - d}/${x >> d}/${y >> d}`)?.value?.empty) return true;
+    // Mai sotto il minzoom della fonte: lì può mostrare altro (IGN fino a z12 ha un satellitare anche fuori dalla Francia).
+    const pz = Math.max(z - PROBE_LEVELS, s.minzoom ?? 0, PROBE_MINZOOM);
+    if (pz >= z) return false;
+    const d = z - pz;
+    try {
+      return (await this.record(s, pz, x >> d, y >> d, o)).empty;
+    } catch (err) {
+      if (o.signal?.aborted) throw err;
+      return false;
+    }
+  }
+
+  /**
    * True se le fonti sopra coprono per intero la tessera. Si guardano dalla più alta e ci si ferma appena
    * l'unione delle celle opache è completa; una fonte sopra in errore conta come "non copre".
    */
@@ -232,6 +277,7 @@ export class CascadeTiles {
       const d = Math.max(0, z - a.maxzoom);
       let rec: TileRecord;
       try {
+        if (await this.knownEmpty(a, z - d, x >> d, y >> d, o)) continue;
         rec = await this.record(a, z - d, x >> d, y >> d, o);
       } catch (err) {
         if (o.signal?.aborted) throw err;
@@ -252,7 +298,7 @@ export class CascadeTiles {
   async resolve(req: CascadeRequest, o: CascadeOptions = {}): Promise<ArrayBuffer | null> {
     const s = this.lookup(req.id);
     if (!s) throw new Error(`Fonte sconosciuta: ${req.id}`);
-    if (await this.coveredAbove(req, o)) {
+    if ((await this.coveredAbove(req, o)) || (await this.knownEmpty(s, req.z, req.x, req.y, o))) {
       this.skipped++;
       return null;
     }

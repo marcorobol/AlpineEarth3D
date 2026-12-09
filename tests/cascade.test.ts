@@ -67,10 +67,11 @@ describe('CascadeTiles', () => {
     const f = fakeFetch(new Set(['top', 'low']));
     const t = tiles([top, low]);
     expect(await t.resolve({ id: 'low', z: 14, x: 1, y: 2, above: ['top'] }, { fetchFn: f.fn })).toBeNull();
-    expect(f.calls).toEqual(['https://top.test/14/1/2']);
+    // Controllo dell'antenata 4 livelli sopra, poi la tessera.
+    expect(f.calls).toEqual(['https://top.test/10/0/0', 'https://top.test/14/1/2']);
     // La fonte sopra, chiesta poi dalla mappa, arriva dalla cache.
     expect(await t.resolve({ id: 'top', z: 14, x: 1, y: 2, above: [] }, { fetchFn: f.fn })).not.toBeNull();
-    expect(f.calls).toHaveLength(1);
+    expect(f.calls).toHaveLength(2);
     expect(t.skipped).toBe(1);
   });
 
@@ -78,7 +79,8 @@ describe('CascadeTiles', () => {
     const f = fakeFetch(new Set(['low']));
     const data = await tiles([top, low]).resolve({ id: 'low', z: 14, x: 1, y: 2, above: ['top'] }, { fetchFn: f.fn });
     expect(data?.byteLength).toBe(JPEG.length);
-    expect(f.calls).toEqual(['https://top.test/14/1/2', 'https://low.test/14/1/2']);
+    // L'antenata della fonte sopra è vuota: la sua tessera non si chiede.
+    expect(f.calls).toEqual(['https://top.test/10/0/0', 'https://low.test/10/0/0', 'https://low.test/14/1/2']);
   });
 
   it('ignores sources above outside their zoom range or bounds; reads the ancestor beyond maxzoom', async () => {
@@ -88,17 +90,46 @@ describe('CascadeTiles', () => {
     const coarse = src('coarse', { maxzoom: 13 });
     const t = tiles([esri, far, coarse, low]);
     expect(await t.resolve({ id: 'low', z: 11, x: 1, y: 2, above: ['esri', 'far'] }, { fetchFn: f.fn })).not.toBeNull();
-    expect(f.calls).toEqual(['https://low.test/11/1/2']);
+    expect(f.calls).toEqual(['https://low.test/7/0/0', 'https://low.test/11/1/2']);
     f.calls.length = 0;
     expect(await t.resolve({ id: 'low', z: 15, x: 5, y: 9, above: ['coarse'] }, { fetchFn: f.fn })).toBeNull();
-    expect(f.calls).toEqual(['https://coarse.test/13/1/2']);
+    expect(f.calls).toEqual(['https://coarse.test/9/0/0', 'https://coarse.test/13/1/2']);
   });
 
   it('stops at the first source above that covers the tile', async () => {
     const f = fakeFetch(new Set(['a', 'b']));
     const t = tiles([src('a'), src('b'), low]);
     expect(await t.resolve({ id: 'low', z: 14, x: 0, y: 0, above: ['a', 'b'] }, { fetchFn: f.fn })).toBeNull();
-    expect(f.calls).toEqual(['https://a.test/14/0/0']);
+    expect(f.calls).toEqual(['https://a.test/10/0/0', 'https://a.test/14/0/0']);
+  });
+
+  it('one empty ancestor (404) stops the requests for the whole area', async () => {
+    const f = fakeFetch(new Set(['low']));
+    const t = tiles([src('fr'), low]);
+    // Come IGN Francia a Zermatt: nel riquadro, fuori dal paese.
+    for (let x = 0; x < 16; x++) expect(await t.resolve({ id: 'fr', z: 15, x, y: 3, above: [] }, { fetchFn: f.fn })).toBeNull();
+    expect(f.calls).toEqual(['https://fr.test/11/0/0']);
+    // Sotto, la fonte successiva non chiede più la tessera di sopra.
+    f.calls.length = 0;
+    expect(await t.resolve({ id: 'low', z: 15, x: 2, y: 3, above: ['fr'] }, { fetchFn: f.fn })).not.toBeNull();
+    expect(f.calls).toEqual(['https://low.test/11/0/0', 'https://low.test/15/2/3']);
+  });
+
+  it('does not probe below the source minzoom', async () => {
+    const f = fakeFetch(new Set());
+    const ign = src('ign', { minzoom: 13 });
+    const t = tiles([ign]);
+    expect(await t.knownEmpty(ign, 15, 4, 4, { fetchFn: f.fn })).toBe(true);
+    expect(f.calls).toEqual(['https://ign.test/13/1/1']);
+    expect(await t.knownEmpty(ign, 13, 0, 0, { fetchFn: f.fn })).toBe(false);
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it('never probes PAT tiles (heuristic white mask)', async () => {
+    const f = fakeFetch(new Set());
+    const pat = src('tn', { tiles: ['patmask:///proxy/pat-wms/x?BBOX={bbox-epsg-3857}'] });
+    expect(await tiles([pat]).knownEmpty(pat, 15, 0, 0, { fetchFn: f.fn })).toBe(false);
+    expect(f.calls).toEqual([]);
   });
 
   it('a shared tile is aborted only when every waiter aborts', async () => {

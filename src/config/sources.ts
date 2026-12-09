@@ -244,7 +244,7 @@ function bz(
 
 /**
  * Ortofoto nazionali AGEA (servizio di tessere ArcGIS, EPSG:3857, 256 px). Verificato 2026-12-06:
- * CORS presente, JPEG dentro la copertura e PNG trasparente fuori, pixel dichiarato 0,2 m,
+ * CORS presente, JPEG dentro la copertura e PNG trasparente fuori, pixel dichiarato 0,2 m (tessere solo fino a z18, ~0,4 m),
  * licenza CC BY 4.0 (note legali del Geoportale AGEA). Ogni anno copre un gruppo di regioni;
  * mesi di volo non indicati nel catalogo. Fonte dell'idea: TopoAlpin; dati verificati su AGEA.
  */
@@ -255,9 +255,12 @@ function agea(year: number, regions: string): ImagerySource {
     provider: 'AGEA – Agenzia per le Erogazioni in Agricoltura',
     tiles: [`https://geoportale.agea.gov.it/image/rest/services/AgEA/Ortofoto_AgEA_${year}/ImageServer/tile/{z}/{y}/{x}`],
     tileSize: 256,
-    maxzoom: 19,
+    // La cache di tessere arriva a z18 (maxScale 2256,99 nei metadati; z19 = 404 in 9 punti su 9, 2026-12-09):
+    // oltre, MapLibre ingrandisce la z18. Il pixel dichiarato è 0,2 m, ma le tessere a z18 hanno ~0,41 m a 46° N.
+    maxzoom: 18,
     bounds: [6.6, 35.4, 18.6, 47.1],
-    resolutionM: 0.2,
+    // Pixel a terra delle tessere z18 a 46° N (calcolato), non i 0,2 m del dato originale, che il servizio non dà.
+    resolutionM: 0.4,
     date: `${year}, mesi non indicati`,
     season: 'non-nota',
     attribution: `<a href="https://geoportale.agea.gov.it/legal-notes" target="_blank" rel="noopener">AGEA – Ortofoto ${year}</a> (CC BY 4.0)`,

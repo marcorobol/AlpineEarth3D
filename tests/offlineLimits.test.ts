@@ -79,7 +79,9 @@ describe('download with cascading imagery', () => {
     const cascade = new CascadeTiles((id) => imageryById(id));
     const res = await runDownload(plan, { hd: () => undefined, cascade }, new AbortController().signal, () => {});
     expect(res.failed).toBe(0);
-    expect(hosts['geoportale.agea.gov.it']).toBe(agea.count);
+    // Più le poche richieste di controllo alle antenate (src/map/cascade.ts, PROBE_LEVELS).
+    expect(hosts['geoportale.agea.gov.it']).toBeGreaterThanOrEqual(agea.count);
+    expect(hosts['geoportale.agea.gov.it']).toBeLessThanOrEqual(agea.count + 4);
     expect(hosts['tiles.maps.eox.at']).toBeUndefined();
     expect(cascade.skipped).toBe(s2.count);
   });

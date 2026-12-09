@@ -3,6 +3,11 @@ export class LruCache<K, V> {
   private readonly map = new Map<K, V>();
   constructor(private readonly capacity: number) {}
 
+  /** Valore senza aggiornarne l'uso recente. */
+  peek(key: K): V | undefined {
+    return this.map.get(key);
+  }
+
   get(key: K): V | undefined {
     const v = this.map.get(key);
     if (v !== undefined) {

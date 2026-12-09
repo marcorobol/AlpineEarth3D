@@ -43,6 +43,8 @@ const workerProxy: Record<string, ProxyOptions> = workerDevTarget
 export default defineConfig({
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
+  // I test non leggono .env.local (chiavi e indirizzi locali): stessi risultati in locale e in CI.
+  envDir: process.env.VITEST ? 'tests/fixtures' : '.',
   plugins: [localDem(), cesiumAssets(), webAnalytics(), serviceWorker()],
   build: {
     target: 'es2022', // await di primo livello in main.ts
