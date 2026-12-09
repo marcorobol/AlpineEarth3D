@@ -53,6 +53,11 @@ export interface ImagerySource extends SourceBase {
    * (panoramiche satellitari) che coprirebbero le fonti sottostanti.
    */
   minzoom?: number;
+  /**
+   * Livelli da risalire quando una tessera risponde 404: si mostra l'antenata ingrandita (src/map/cascade.ts).
+   * Per i servizi il cui livello massimo cambia da zona a zona (Esri).
+   */
+  parentFallback?: number;
 }
 
 // ---------------------------------------------------------------- terreno
@@ -391,6 +396,8 @@ export function esriWorld(key: string): ImagerySource {
     // Sotto z12 Esri usa un mosaico a 15 m: Sentinel-2 (10 m) è migliore.
     minzoom: 12,
     maxzoom: 19,
+    // Il livello massimo cambia per zona (2026-12-09, Marocco −4,01° 31,10°: z18 sì, z19 404): si ingrandisce l'antenata.
+    parentFallback: 3,
     date: 'Variabile per zona (metadati Esri), anche immagini invernali',
     season: 'non-nota',
     attribution:

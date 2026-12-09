@@ -175,6 +175,25 @@ interface Entry {
 export interface CascadeOptions {
   signal?: AbortSignal;
   fetchFn?: typeof fetch;
+  /** Livelli ancora risalibili su 404 (interno: limita la catena delle antenate). */
+  fallbackLeft?: number;
+}
+
+/** Porzione (ox, oy) di 2^d × 2^d dell'antenata, ingrandita a tessera intera. */
+async function upscale(anc: TileRecord, d: number, ox: number, oy: number): Promise<TileRecord> {
+  const bmp = await createImageBitmap(new Blob([anc.data!]));
+  const k = 2 ** d;
+  const w = bmp.width / k;
+  const h = bmp.height / k;
+  const c = new OffscreenCanvas(bmp.width, bmp.height);
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bmp, ox * w, oy * h, w, h, 0, 0, c.width, c.height);
+  bmp.close();
+  const grid = descendantGrid(anc.grid, d, ox, oy);
+  const opaque = grid.every((v) => v === 1);
+  const blob = await c.convertToBlob(opaque ? { type: 'image/jpeg', quality: 0.92 } : { type: 'image/png' });
+  return { data: await blob.arrayBuffer(), grid, empty: false };
 }
 
 /** Tessere scaricate per fonte: le chiede la mappa per disegnarle e le legge la cascata per decidere. */
@@ -182,6 +201,11 @@ export class CascadeTiles {
   private readonly cache: LruCache<string, Entry>;
   /** Tessere non scaricate perché coperte (statistiche e prove). */
   skipped = 0;
+  /**
+   * Tessere (fonte/z/x/y) con un figlio in 404, per le fonti con `parentFallback`: i fratelli vanno subito
+   * all'antenata invece di chiedere a loro volta (la copertura di un livello di solito va per zone).
+   */
+  private readonly noChildren = new LruCache<string, true>(4096);
 
   constructor(
     private readonly lookup: (id: string) => ImagerySource | undefined,
@@ -197,7 +221,7 @@ export class CascadeTiles {
     if (!e) {
       const ctrl = new AbortController();
       const entry: Entry = { ctrl, waiting: 0, pinned: false, done: false, p: Promise.resolve(EMPTY_RECORD) };
-      entry.p = loadRecord(s, z, x, y, ctrl.signal, o.fetchFn ?? fetch).then(
+      entry.p = this.load(s, z, x, y, ctrl.signal, o.fetchFn ?? fetch, o.fallbackLeft ?? s.parentFallback ?? 0).then(
         (v) => ((entry.value = v), v),
       ).finally(() => (entry.done = true));
       entry.p.catch(() => {
@@ -239,6 +263,20 @@ export class CascadeTiles {
         },
       );
     });
+  }
+
+  /** Tessera della fonte; su 404, con `parentFallback`, l'antenata più vicina ingrandita. */
+  private async load(s: ImagerySource, z: number, x: number, y: number, signal: AbortSignal, fetchFn: typeof fetch, left: number): Promise<TileRecord> {
+    const parentKey = `${s.id}/${z - 1}/${x >> 1}/${y >> 1}`;
+    const canClimb = left > 0 && z - 1 >= (s.minzoom ?? 0);
+    if (!canClimb || !this.noChildren.peek(parentKey)) {
+      const rec = await loadRecord(s, z, x, y, signal, fetchFn);
+      // Solo il 404 (nessun dato) fa risalire; una tessera trasparente è una risposta vera.
+      if (rec.data !== null || !canClimb) return rec;
+      this.noChildren.set(parentKey, true);
+    }
+    const anc = await this.record(s, z - 1, x >> 1, y >> 1, { fetchFn, fallbackLeft: left - 1 });
+    return anc.data && !anc.empty ? upscale(anc, 1, x & 1, y & 1) : EMPTY_RECORD;
   }
 
   /**

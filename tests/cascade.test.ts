@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ImagerySource } from '../src/config/sources';
 import { CascadeTiles, cascadeUrl, descendantGrid, GRID, opacityGrid, parseCascadeUrl } from '../src/map/cascade';
 import { cascadeAbove } from '../src/map/style';
@@ -186,5 +186,62 @@ describe('fuseInOrder (DEM)', () => {
 describe('AGEA order', () => {
   it('draws 2023 (Trentino-Alto Adige) above 2024, so the 2024 tile is not requested there', () => {
     expect(cascadeAbove(['agea-2024', 'agea-2023'], 'agea-2024')).toEqual(['agea-2023']);
+  });
+});
+
+describe('parent fallback (Esri)', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  /** fetch finto: JPEG fino al livello `top`, 404 oltre. */
+  function levels(top: number) {
+    const calls: string[] = [];
+    const fn = (async (input: RequestInfo | URL) => {
+      const u = String(input);
+      calls.push(u);
+      const z = Number(/\.test\/(\d+)\//.exec(u)![1]);
+      return z <= top ? new Response(JPEG, { status: 200 }) : new Response(null, { status: 404 });
+    }) as typeof fetch;
+    return { fn, calls };
+  }
+
+  it('shows the nearest ancestor where the deepest level is missing, and siblings skip the 404', async () => {
+    const drawn: number[][] = [];
+    vi.stubGlobal('createImageBitmap', async () => ({ width: 256, height: 256, close() {} }));
+    vi.stubGlobal(
+      'OffscreenCanvas',
+      class {
+        width = 256;
+        height = 256;
+        getContext() {
+          return { imageSmoothingQuality: '', drawImage: (...a: unknown[]) => drawn.push((a.slice(1) as number[]).slice(0, 4)) };
+        }
+        async convertToBlob() {
+          return new Blob([JPEG]);
+        }
+      },
+    );
+    const esri = src('esri', { minzoom: 12, parentFallback: 3 });
+    const f = levels(18);
+    const t = tiles([esri]);
+    const data = await t.resolve({ id: 'esri', z: 19, x: 3, y: 2, above: [] }, { fetchFn: f.fn });
+    expect(data).not.toBeNull();
+    expect(f.calls).toEqual(['https://esri.test/15/0/0', 'https://esri.test/19/3/2', 'https://esri.test/18/1/1']);
+    expect(drawn[0]).toEqual([128, 0, 128, 128]); // quarto in alto a destra della z18
+    // Il fratello non chiede la sua z19: va subito alla z18 già in cache.
+    f.calls.length = 0;
+    expect(await t.resolve({ id: 'esri', z: 19, x: 2, y: 2, above: [] }, { fetchFn: f.fn })).not.toBeNull();
+    expect(f.calls).toEqual([]);
+    // Così la fonte sotto (Sentinel-2) resta coperta.
+    expect(await t.coveredAbove({ id: 's2', z: 19, x: 3, y: 3, above: ['esri'] }, { fetchFn: f.fn })).toBe(true);
+  });
+
+  it('climbs at most parentFallback levels, never below minzoom', async () => {
+    const esri = src('esri', { minzoom: 12, parentFallback: 2 });
+    const f = levels(10);
+    expect(await tiles([esri]).record(esri, 19, 0, 0, { fetchFn: f.fn })).toMatchObject({ data: null, empty: true });
+    expect(f.calls).toEqual(['https://esri.test/19/0/0', 'https://esri.test/18/0/0', 'https://esri.test/17/0/0']);
+    const g = levels(10);
+    await tiles([esri]).record(esri, 13, 0, 0, { fetchFn: g.fn });
+    expect(g.calls).toEqual(['https://esri.test/13/0/0', 'https://esri.test/12/0/0']);
   });
 });
