@@ -175,6 +175,9 @@ const demExtra = [...new Set([...dsmExtra, ...dtmExtra])];
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
+/** Titolo vuoto: luogo non ancora riconosciuto o sconosciuto (meglio niente che un nome sbagliato). */
+const NO_LOCALITY = { name: '', meta: '' };
+
 const map = new maplibregl.Map({
   container: 'map',
   style: styleNow(),
@@ -224,7 +227,9 @@ const title = new PlaceTitle(
   },
   placeHistory,
 );
-title.set(placeLocality(START_PLACE));
+// Il luogo di partenza solo se la vista è proprio quella; con un link a un'altra zona il titolo resta vuoto
+// finché non arrivano i nomi della vista (aggiornamento a fine caricamento).
+title.set(hasHash ? NO_LOCALITY : placeLocality(START_PLACE));
 
 const rail = new ControlRail(
   {
@@ -687,7 +692,7 @@ function namedPointsInView(): NamedPoint[] {
   return out;
 }
 
-// Titolo: località al centro della vista dai dati OSM; se mancano, il luogo salvato più vicino.
+// Titolo: località al centro della vista dai dati OSM; se mancano, il luogo salvato più vicino (entro 6 km), altrimenti niente.
 function currentLocality(lng: number, lat: number): { name: string; meta: string } {
   if (picked && distanceKm(lng, lat, picked.lng, picked.lat) < 0.5) return picked;
   picked = null;
@@ -699,7 +704,7 @@ function currentLocality(lng: number, lat: number): { name: string; meta: string
     const km = distanceKm(lng, lat, p.center[0], p.center[1]);
     if (km < bestKm) [best, bestKm] = [p, km];
   }
-  return best ? placeLocality(best) : { name: 'Dolomiti', meta: 'Trentino-Alto Adige' };
+  return best ? placeLocality(best) : NO_LOCALITY;
 }
 
 // ------------------------------------------------------------------ errori tessere
