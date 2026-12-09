@@ -97,15 +97,16 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
   ];
 }
 
-/** Righe della scheda di un itinerario (testo semplice, per il popup e per i test). */
+/**
+ * Righe della scheda di un itinerario, brevi (la scheda non deve coprire la mappa): quota massima, dislivello in
+ * salita (D+) e versanti; poi difficoltà di sci (Toponeige), Labande ed esposizione al pericolo (E1–E4).
+ */
 export function skitourFacts(p: SkitourProps): string[] {
   const rows: string[] = [];
-  const numbers = [p.emax ? `quota max ${p.emax} m` : '', p.dup ? `dislivello ${p.dup} m` : ''].filter(Boolean);
-  if (numbers.length) rows.push(numbers.join(' · '));
-  const grades = [p.ski ? `sci ${p.ski} (Toponeige)` : '', p.lab ? `${p.lab} (Labande)` : '', p.exp ?? ''].filter(Boolean);
-  if (grades.length) rows.push(`Difficoltà: ${grades.join(' · ')}`);
-  else rows.push('Difficoltà non indicata');
-  if (p.ori) rows.push(`Esposizione: ${p.ori.split(' ').join(', ')}`);
+  const first = [p.emax ? `Quota ${p.emax} m` : '', p.dup ? `D+ ${p.dup} m` : '', p.ori ? p.ori.split(' ').join(', ') : ''].filter(Boolean);
+  if (first.length) rows.push(first.join(' · '));
+  const grades = [p.ski ? `Sci ${p.ski}` : '', p.lab ?? '', p.exp ?? ''].filter(Boolean);
+  rows.push(grades.length ? grades.join(' · ') : 'Difficoltà non indicata');
   if (p.q === 'draft') rows.push('Scheda in bozza su Camptocamp');
   return rows;
 }

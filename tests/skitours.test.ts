@@ -29,9 +29,8 @@ describe('Camptocamp ski tours', () => {
 
   it('card rows', () => {
     expect(skitourFacts({ id: 1, emax: 3243, dup: 1060, ski: '3.2', lab: 'S3', exp: 'E2', ori: 'S W', q: 'draft' })).toEqual([
-      'quota max 3243 m · dislivello 1060 m',
-      'Difficoltà: sci 3.2 (Toponeige) · S3 (Labande) · E2',
-      'Esposizione: S, W',
+      'Quota 3243 m · D+ 1060 m · S, W',
+      'Sci 3.2 · S3 · E2',
       'Scheda in bozza su Camptocamp',
     ]);
     expect(skitourFacts({ id: 2 })).toEqual(['Difficoltà non indicata']);

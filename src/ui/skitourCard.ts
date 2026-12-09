@@ -46,12 +46,25 @@ export function selectedLayers(source: string, id: number, pointLayer?: string):
 }
 
 /**
+ * Spazio libero della mappa accanto alla scheda: a sinistra se la scheda è stretta rispetto alla mappa (schermi
+ * larghi), sotto se occupa quasi tutta la larghezza (telefono). Margini fissi per titolo, colonna a destra e fascia
+ * in basso. Pura, per i test.
+ */
+export function freePadding(map: { width: number; height: number }, card: { left: number; top: number; right: number; bottom: number }): { top: number; right: number; bottom: number; left: number } {
+  const pad = { top: 90, right: 72, bottom: 70, left: 24 };
+  if (card.right - card.left < map.width * 0.6) pad.left = Math.max(pad.left, card.right + 16);
+  else pad.bottom = Math.max(pad.bottom, map.height - card.top + 16);
+  return pad;
+}
+
+/**
  * Scheda degli itinerari di scialpinismo Camptocamp: clic su punto o traccia → dati dell'itinerario e, se c'è il
  * Worker, le ultime uscite con traccia GPS, disegnate finché la scheda resta aperta. Stessa scheda, senza uscite,
- * per i topo skitour.fr.
+ * per i topo skitour.fr. La scheda è un riquadro fisso (a sinistra, o in basso sul telefono), non un fumetto sul
+ * punto del clic: la mappa si sposta perché l'itinerario scelto resti visibile accanto.
  */
 export class SkitourCard {
-  private popup: maplibregl.Popup | null = null;
+  private card: HTMLElement | null = null;
   private request = 0;
 
   constructor(
@@ -59,6 +72,9 @@ export class SkitourCard {
     private readonly workerUrl: string | undefined,
   ) {
     map.on('click', (e) => this.open(e));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.card) this.close();
+    });
     for (const id of HIT_LAYERS) {
       map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
       map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
@@ -76,8 +92,9 @@ export class SkitourCard {
     if (!f) return;
     if (f.source === SKITOUR_FR_SOURCE_ID) {
       const fp = f.properties as SkitourFrProps;
-      this.show(e.lngLat, skitourFrContent(fp));
+      this.show(skitourFrContent(fp));
       this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
+      this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), e.lngLat);
       return;
     }
     const p = f.properties as SkitourProps;
@@ -85,31 +102,62 @@ export class SkitourCard {
     const content = h('div', { class: 'strava-pop' }, [
       h('strong', {}, [p.name ?? 'Itinerario']),
       ...skitourFacts(p).map((row) => h('div', {}, [row])),
-      h('div', { class: 'strava-pop-more' }, [p.track ? 'Traccia arancione: quella dell’itinerario, semplificata.' : 'Il punto è indicativo (non per forza partenza o cima): l’itinerario non ha una traccia.']),
+      ...(p.track ? [] : [h('div', { class: 'strava-pop-more' }, ['Senza traccia: il punto è indicativo.'])]),
       outings,
-      h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Descrizione su Camptocamp']),
       h('div', { class: 'skitour-credit' }, [
-        '© Camptocamp.org e ',
+        h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Camptocamp']),
+        ' · © Camptocamp.org e ',
         h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
         ', ',
         // Camptocamp chiede autore, link al documento, nome e link della licenza (articolo 106728, "Copy from Camptocamp").
         h('a', { href: LICENSE_URL['CC-BY-SA-3.0'], target: '_blank', rel: 'noopener' }, ['CC BY-SA 3.0']),
-        '. Verifica condizioni e bollettino valanghe.',
+        '. Verifica condizioni e bollettino.',
       ]),
     ]);
-    this.show(e.lngLat, content);
+    this.show(content);
     this.select(selectedLayers(SKITOURS_SOURCE_ID, Number(p.id), 'point'));
+    this.reveal(SKITOURS_SOURCE_ID, Number(p.id), e.lngLat);
     if (this.workerUrl) void this.loadOutings(p.id, outings);
   }
 
-  private show(at: maplibregl.LngLat, content: HTMLElement): void {
-    this.popup?.remove();
-    const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '300px', className: 'strava-popup' }).setLngLat(at).setDOMContent(content).addTo(this.map);
-    popup.on('close', () => {
-      if (this.popup === popup) this.clearTracks();
-    });
-    this.popup = popup;
+  private show(content: HTMLElement): void {
+    this.close();
+    const close = h('button', { class: 'route-card-close', type: 'button', 'aria-label': 'Chiudi la scheda' }, ['×']);
+    close.addEventListener('click', () => this.close());
+    this.card = h('aside', { class: 'route-card', 'aria-label': 'Itinerario scelto' }, [close, content]);
+    this.map.getContainer().appendChild(this.card);
+  }
+
+  close(): void {
+    this.card?.remove();
+    this.card = null;
     this.clearTracks();
+  }
+
+  /**
+   * Sposta la mappa (senza avvicinarla) se l'itinerario scelto cade sotto la scheda o fuori dalla vista: la traccia
+   * caricata nelle tessere a schermo, o il punto del clic. Direzione e inclinazione restano.
+   */
+  private reveal(source: string, id: number, at: maplibregl.LngLat): void {
+    if (!this.card) return;
+    const coords: [number, number][] = [[at.lng, at.lat]];
+    const same: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], id];
+    for (const f of this.map.querySourceFeatures(source, { sourceLayer: 'track', filter: same })) {
+      const g = f.geometry;
+      const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+      for (const l of lines) for (const c of l) coords.push([c[0], c[1]]);
+    }
+    const box = this.map.getContainer().getBoundingClientRect();
+    const r = this.card.getBoundingClientRect();
+    const pad = freePadding({ width: box.width, height: box.height }, { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top });
+    if (pad.left + pad.right > box.width - 80 || pad.top + pad.bottom > box.height - 80) return;
+    const inside = coords.every((c) => {
+      const q = this.map.project(c);
+      return q.x >= pad.left && q.x <= box.width - pad.right && q.y >= pad.top && q.y <= box.height - pad.bottom;
+    });
+    if (inside) return;
+    const bounds = coords.reduce((b, c) => b.extend(c), new maplibregl.LngLatBounds(coords[0], coords[0]));
+    this.map.fitBounds(bounds, { padding: pad, maxZoom: this.map.getZoom(), bearing: this.map.getBearing(), pitch: this.map.getPitch(), duration: 700 });
   }
 
   private async loadOutings(routeId: number, box: HTMLElement): Promise<void> {
@@ -131,8 +179,10 @@ export class SkitourCard {
       return;
     }
     this.showTracks(data.outings);
+    // Chiuso di default: le uscite sono già tratteggiate sulla mappa; aprendo, data, autore e licenza di ciascuna.
     box.replaceChildren(
-      h('div', { class: 'skitour-outings-title' }, [`Tracce GPS di ${data.outings.length} uscite recenti`]),
+      h('details', { class: 'skitour-outings-list' }, [
+      h('summary', { class: 'skitour-outings-title' }, [`${data.outings.length} uscite recenti con traccia GPS (tratteggiate)`]),
       ...data.outings.map((o, i) =>
         h('div', { class: 'skitour-outing' }, [
           h('span', { class: 'strava-swatch', style: `background:${OUTING_COLORS[i % OUTING_COLORS.length]}` }),
@@ -142,6 +192,7 @@ export class SkitourCard {
         ]),
       ),
       h('div', { class: 'skitour-outings-note' }, ['Tracce personali di quel giorno, non verificate (', all, ').']),
+      ]),
     );
   }
 
@@ -188,14 +239,14 @@ export function skitourFrContent(p: SkitourFrProps): HTMLElement {
   return h('div', { class: 'strava-pop' }, [
     h('strong', {}, [p.name ?? 'Topo']),
     ...skitourFrFacts(p).map((row) => h('div', {}, [row])),
-    h('div', { class: 'strava-pop-more' }, [h('span', { class: 'strava-swatch', style: `background:${SKITOUR_FR_COLOR}` }), ' Traccia del topo, semplificata.']),
-    h('a', { class: 'skitour-link', href: skitourFrUrl(p.id), target: '_blank', rel: 'noopener' }, ['Topo su skitour.fr']),
     h('div', { class: 'skitour-credit' }, [
-      `© ${p.author ? `${p.author} / ` : ''}`,
+      h('span', { class: 'strava-swatch', style: `background:${SKITOUR_FR_COLOR}` }),
+      h('a', { class: 'skitour-link', href: skitourFrUrl(p.id), target: '_blank', rel: 'noopener' }, ['skitour.fr']),
+      ` · © ${p.author ? `${p.author} / ` : ''}`,
       h('a', { href: 'https://skitour.fr', target: '_blank', rel: 'noopener' }, ['skitour.fr']),
       ', ',
       h('a', { href: LICENSE_CC_BY_SA_4, target: '_blank', rel: 'noopener' }, ['CC BY-SA 4.0']),
-      ' (traccia semplificata). Verifica condizioni e bollettino valanghe.',
+      ' (traccia semplificata). Verifica condizioni e bollettino.',
     ]),
   ]);
 }

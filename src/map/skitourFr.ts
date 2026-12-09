@@ -97,12 +97,12 @@ export function skitourFrLayers(visible: boolean): LayerSpecification[] {
 
 /** Righe della scheda di un topo skitour.fr (testo semplice). */
 export function skitourFrFacts(p: SkitourFrProps): string[] {
+  // Brevi come quelle di Camptocamp (skitourFacts): massiccio, D+ e versante; sci, E1–E4, difficoltà alpinistica.
   const rows: string[] = [];
-  const numbers = [p.dup && Number(p.dup) > 0 ? `dislivello ${p.dup} m` : '', p.ori ? `orientamento ${p.ori}` : ''].filter(Boolean);
-  if (numbers.length) rows.push(numbers.join(' · '));
-  const grades = [p.ski ? `sci ${p.ski} (Toponeige)` : '', p.expo ? `E${p.expo}` : '', p.diff ? `alpinistica ${p.diff}` : ''].filter(Boolean);
-  rows.push(grades.length ? `Difficoltà: ${grades.join(' · ')}` : 'Difficoltà non indicata');
-  if (p.massif) rows.push(`Massiccio: ${p.massif}`);
+  const first = [p.massif ?? '', p.dup && Number(p.dup) > 0 ? `D+ ${p.dup} m` : '', p.ori ?? ''].filter(Boolean);
+  if (first.length) rows.push(first.join(' · '));
+  const grades = [p.ski ? `Sci ${p.ski}` : '', p.expo ? `E${p.expo}` : '', p.diff ? `alp. ${p.diff}` : ''].filter(Boolean);
+  rows.push(grades.length ? grades.join(' · ') : 'Difficoltà non indicata');
   return rows;
 }
 

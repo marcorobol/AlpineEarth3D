@@ -6,7 +6,7 @@ import { skitourFrFacts, skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID,
 import { skitourLayers } from '../src/map/skitours';
 import { buildStyle, trailStack } from '../src/map/style';
 import { DEM_ARCHIVES } from '../worker/dem';
-import { selectedLayers, SELECTED_LAYER_IDS } from '../src/ui/skitourCard';
+import { freePadding, selectedLayers, SELECTED_LAYER_IDS } from '../src/ui/skitourCard';
 
 describe('skitour.fr topo tracks', () => {
   const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://w.example/dem/c2c-skitours.pmtiles', skitourFrUrl: 'https://w.example/dem/skitour-topos.pmtiles' };
@@ -61,11 +61,15 @@ describe('skitour.fr topo tracks', () => {
 
   it('card rows and link', () => {
     expect(skitourFrFacts({ id: 8867, dup: '925', ori: 'S', ski: '2.1', expo: '1', diff: 'R', massif: 'Dolomites' })).toEqual([
-      'dislivello 925 m · orientamento S',
-      'Difficoltà: sci 2.1 (Toponeige) · E1 · alpinistica R',
-      'Massiccio: Dolomites',
+      'Dolomites · D+ 925 m · S',
+      'Sci 2.1 · E1 · alp. R',
     ]);
     expect(skitourFrFacts({ id: 1, dup: '0' })).toEqual(['Difficoltà non indicata']);
     expect(skitourFrUrl(8867)).toBe('https://skitour.fr/topos/8867');
+  });
+
+  it('free map area next to the route card: left on wide screens, above it on phones', () => {
+    expect(freePadding({ width: 1400, height: 900 }, { left: 16, top: 400, right: 306, bottom: 780 })).toEqual({ top: 90, right: 72, bottom: 70, left: 322 });
+    expect(freePadding({ width: 390, height: 800 }, { left: 8, top: 540, right: 382, bottom: 760 })).toEqual({ top: 90, right: 72, bottom: 276, left: 24 });
   });
 });
