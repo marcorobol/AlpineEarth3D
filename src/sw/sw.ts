@@ -4,12 +4,12 @@
  * - Pagina e codice: salvati all'installazione dall'elenco `precache.json` della build. Le pagine
  *   si chiedono prima alla rete (4 s), poi alla cache: online si vede sempre l'ultima versione.
  * - Tessere (immagini, terreno, nomi): prima la cache, se fresca; altrimenti la rete, e senza rete
- *   la copia vecchia. Si salvano anche i 404 ("qui non c'è nulla"), così offline non sembrano guasti.
+ *   la copia vecchia. Le richieste con `cache: 'reload'` vanno sempre in rete (archivi sostituiti). Si salvano anche i 404 ("qui non c'è nulla"), così offline non sembrano guasti.
  * - Nessun dato lascia il browser: è solo una copia locale di ciò che la mappa ha già scaricato.
  *
  * Niente import/export a livello di modulo oltre a policy.ts: sw.js deve restare uno script singolo.
  */
-import { cacheKey, isFresh, SHELL_CACHE_PREFIX, TILE_CACHE, TILE_MAX_ENTRIES, tileRule, type TileRule } from './policy';
+import { cacheKey, isFresh, SHELL_CACHE_PREFIX, TILE_CACHE, TILE_MAX_ENTRIES, tileRule, wantsFresh, type TileRule } from './policy';
 
 interface ExtendableEventLike extends Event {
   waitUntil(p: Promise<unknown>): void;
@@ -132,7 +132,8 @@ async function tile(req: Request, rule: TileRule): Promise<Response> {
   const cache = await caches.open(TILE_CACHE);
   const key = cacheKey(req.url, req.headers.get('range'));
   const hit = await cache.match(key);
-  if (hit && isFresh(Number(hit.headers.get(STORED_AT)), rule.maxAgeMs)) return restore(hit);
+  // Con `cache: 'reload'` si va in rete anche con una copia fresca (che resta il ripiego senza rete).
+  if (hit && !wantsFresh(req.cache) && isFresh(Number(hit.headers.get(STORED_AT)), rule.maxAgeMs)) return restore(hit);
   try {
     const res = await fetch(req);
     // Solo risposte leggibili (CORS): le opache non si possono controllare né riusare con WebGL.

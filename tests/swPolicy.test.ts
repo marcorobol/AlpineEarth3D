@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { cacheKey, isFresh, S2_RECENT_MAX_AGE_MS, TILE_CACHE, TILE_MAX_AGE_MS, tileRule } from '../src/sw/policy';
+import { cacheKey, isFresh, S2_RECENT_MAX_AGE_MS, TILE_CACHE, TILE_MAX_AGE_MS, tileRule, wantsFresh } from '../src/sw/policy';
 import { TILE_CACHE_NAME } from '../src/offline/offline';
 
 const NOW = Date.parse('2026-12-07T12:00:00Z');
 const rule = (u: string) => tileRule(new URL(u), NOW);
 
 describe('offline cache policy', () => {
+  it('reload and no-cache bypass saved copies (replaced PMTiles archives), no-store does not', () => {
+    expect(wantsFresh('reload')).toBe(true);
+    expect(wantsFresh('no-cache')).toBe(true);
+    expect(wantsFresh('default')).toBe(false);
+    expect(wantsFresh('no-store')).toBe(false);
+  });
+
   it('saves map tiles of every source', () => {
     for (const u of [
       'https://tiles.mapterhorn.com/14/8726/5833.webp',

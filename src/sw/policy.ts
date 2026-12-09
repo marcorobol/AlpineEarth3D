@@ -42,6 +42,15 @@ const HOSTS: { test: (u: URL) => boolean; rule?: Partial<TileRule> }[] = [
   { test: (u) => u.pathname.startsWith('/proxy/pat-wms/') },
 ];
 
+/**
+ * La richiesta chiede di non usare copie salvate. Succede con gli archivi PMTiles sostituiti sul Worker (stesso nome,
+ * contenuto nuovo): la libreria `pmtiles` vede un ETag diverso fra intestazione e tessere e richiede con
+ * `cache: 'reload'`. Senza questa eccezione il service worker restituiva di nuovo l'intestazione vecchia, la
+ * lettura falliva sempre e i sentieri passavano a quelli di base (osservato il 2026-12-09 col nuovo archivio delle
+ * Alpi). 'no-store' no: `pmtiles` lo usa sempre con Chrome su Windows, e la cache offline non servirebbe più.
+ */
+export const wantsFresh = (mode: RequestCache): boolean => mode === 'reload' || mode === 'no-cache';
+
 /** Data di una tessera Sentinel-2 del Worker (`/s2/AAAA-MM-GG/...`), se lo è. */
 export function s2Date(u: URL): string | null {
   return /\/s2\/(\d{4}-\d{2}-\d{2})\//.exec(u.pathname)?.[1] ?? null;
