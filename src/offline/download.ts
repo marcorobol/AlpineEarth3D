@@ -14,7 +14,7 @@ import { COVERAGE_SOURCE_ID } from '../map/terrainCoverage';
 import { HD_PROTOCOL } from '../dem/hdProtocol';
 import { resolvePatUrl } from '../lib/patUrl';
 import { TILE_CACHE_NAME } from './offline';
-import { countTiles, expandTemplate, tileJobs, type DownloadSource, type LngLatBox, type TileJob } from './tiles';
+import { cappedMaxZoom, countTiles, expandTemplate, HOST_LIMITS, hostOf, tileJobs, type DownloadSource, type LngLatBox, type TileJob } from './tiles';
 
 /** Terreno HD calcolato nel browser: scaricarne una tessera scarica i dati da cui nasce. */
 export interface HdTiler {
@@ -47,6 +47,8 @@ export interface PlannedSource extends DownloadSource {
   count: number;
   /** Byte stimati per tessera. */
   avgBytes: number;
+  /** Livello massimo ridotto per stare nei limiti del server (HOST_LIMITS), se ridotto. */
+  limitedTo?: number;
 }
 
 export interface DownloadPlan {
@@ -193,13 +195,24 @@ export async function planDownload(map: MapLibreMap, box: LngLatBox, mapZoom: nu
   const style = map.getStyle();
   const sources = await sourcesFromStyle(style, env);
   const avg = await measuredAvgBytes();
+  const glyphs = glyphUrls(style);
   for (const s of sources) {
-    s.count = countTiles(s, box, mapZoom);
     const host = s.kind === 'url' ? safeHost(jobUrl({ source: s, z: 10, x: 0, y: 0 })) : '';
     s.avgBytes = avg.get(host) ?? fallbackBytes(s, style.sources[s.id]?.type === 'vector');
+    const limit = HOST_LIMITS[host];
+    if (limit) {
+      // Server con un limite per download (OpenFreeMap): meno dettaglio per quella fonte, non per le altre.
+      const reserved = glyphs.filter((g) => hostOf(g) === host).length;
+      const top = cappedMaxZoom(s, box, mapZoom, s.avgBytes, limit, reserved);
+      if (top === null) s.maxzoom = -1;
+      else if (top < Math.min(s.maxzoom, mapZoom + (s.tileSize <= 256 ? 1 : 0))) {
+        s.maxzoom = top;
+        s.limitedTo = top;
+      }
+    }
+    s.count = s.maxzoom < 0 ? 0 : countTiles(s, box, mapZoom);
   }
   const kept = sources.filter((s) => s.count > 0);
-  const glyphs = glyphUrls(style);
   const total = kept.reduce((n, s) => n + s.count, 0) + glyphs.length;
   return { box, mapZoom, sources: kept, glyphs, total, estimatedBytes: kept.reduce((b, s) => b + s.count * s.avgBytes, 0) };
 }
@@ -223,6 +236,15 @@ export interface DownloadProgress {
 export async function runDownload(plan: DownloadPlan, env: DownloadEnv, signal: AbortSignal, onProgress: (p: DownloadProgress) => void): Promise<DownloadProgress> {
   const p: DownloadProgress = { done: 0, total: plan.total, failed: 0, bytes: 0 };
   const nextAt = new Map<string, number>();
+  // Server con limiti per download (HOST_LIMITS): richieste contemporanee e peso reale.
+  const inFlight = new Map<string, number>();
+  const hostBytes = new Map<string, number>();
+  const acquire = async (host: string): Promise<void> => {
+    const max = HOST_LIMITS[host]?.maxParallel ?? Infinity;
+    while ((inFlight.get(host) ?? 0) >= max) await new Promise((r) => setTimeout(r, 20));
+    inFlight.set(host, (inFlight.get(host) ?? 0) + 1);
+  };
+  const release = (host: string): void => void inFlight.set(host, (inFlight.get(host) ?? 1) - 1);
   const wait = async (host: string): Promise<void> => {
     const now = performance.now();
     const at = Math.max(now, nextAt.get(host) ?? 0);
@@ -230,12 +252,26 @@ export async function runDownload(plan: DownloadPlan, env: DownloadEnv, signal: 
     if (at > now) await new Promise((r) => setTimeout(r, at - now));
   };
   const fetchUrl = async (url: string): Promise<void> => {
-    await wait(safeHost(url));
-    if (signal.aborted) return;
-    const res = await fetch(url, { signal });
-    // 404 = "qui non c'è nulla": salvato anche quello, non è un errore.
-    if (!res.ok && res.status !== 404) throw new Error(String(res.status));
-    p.bytes += (await res.blob()).size;
+    const host = safeHost(url);
+    const limit = HOST_LIMITS[host];
+    const overLimit = () => Boolean(limit && (hostBytes.get(host) ?? 0) >= limit.maxBytes);
+    // Oltre il peso ammesso dal server ci si ferma per quel server (la stima del piano può sbagliare);
+    // si ricontrolla dopo le attese, perché intanto altre richieste possono averlo superato.
+    if (overLimit()) throw new Error('limite del server');
+    await acquire(host);
+    try {
+      await wait(host);
+      if (signal.aborted) return;
+      if (overLimit()) throw new Error('limite del server');
+      const res = await fetch(url, { signal });
+      // 404 = "qui non c'è nulla": salvato anche quello, non è un errore.
+      if (!res.ok && res.status !== 404) throw new Error(String(res.status));
+      const size = (await res.blob()).size;
+      p.bytes += size;
+      if (limit) hostBytes.set(host, (hostBytes.get(host) ?? 0) + size);
+    } finally {
+      release(host);
+    }
   };
   const one = async (job: TileJob): Promise<void> => {
     if (job.source.kind === 'hd') {

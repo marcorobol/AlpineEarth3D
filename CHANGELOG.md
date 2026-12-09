@@ -5,6 +5,7 @@
 - Pendenze sempre calcolate dal DTM, anche con edifici e alberi in rilievo; il download offline include il DTM necessario. Con il DSM visualizzato possono servire richieste aggiuntive. Il fallback Mapterhorn può includere modelli di superficie.
 
 ### Modificato
+- "Scarica questa zona" rispetta le condizioni di OpenFreeMap (https://openfreemap.org/tos/): per i nomi al più 3.000 tessere e 50 MB per download e 4 richieste in parallelo. Nel piano il livello dei nomi si abbassa finché tessere e peso stimato (80% del limite, peso medio misurato o 50 KB) ci stanno, con la nota "fino a zN, limite del servizio"; durante il download ci si ferma se il peso reale supera i 50 MB. Prima: fino a 20.000 tessere e 6 richieste in parallelo. Verificato sulla build in locale: area di z11 sulle Dolomiti, nomi fino a z13 (284 tessere). Lo User-Agent unico chiesto da OpenFreeMap il browser non lo permette.
 - Barra informazioni: gli archivi di tutto il Trentino si chiamano "DTM/DSM Trentino LiDAR ~1,6 m" invece di "… 0,5 m": il dato di origine è a 0,5 m, ma l'archivio è a z16 (~1,6 m per pixel).
 - Archivi della zona Sella a 0,5 m (DSM e DTM, 4 file, 0,74 GB) cancellati da R2 dopo la pubblicazione (il Worker li dava già 404): bucket nei 10 GB gratuiti.
 - "Simulazione del terreno" solo nel server di sviluppo, con l'etichetta "developer mode": tolta dalla build di produzione (decisione dell'utente, 2026-12-08). Strumento per confrontare passi e arrotondamenti, non per l'uso normale.

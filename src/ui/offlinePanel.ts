@@ -96,7 +96,7 @@ export class OfflinePanel {
     this.dlText.textContent = 'Calcolo…';
     const plan = await this.downloader.plan(Number(this.zoomSel.value));
     this.plan = plan;
-    const parts = plan.sources.map((s) => `${s.label} ${num(s.count)}`).join(', ');
+    const parts = plan.sources.map((s) => `${s.label} ${num(s.count)}` + (s.limitedTo !== undefined ? ` (fino a z${s.limitedTo}, limite del servizio)` : '')).join(', ');
     const tooMany = plan.total > MAX_DOWNLOAD_TILES;
     this.dlText.textContent =
       `${num(plan.total)} tessere, circa ${fmtBytes(plan.estimatedBytes)} (stima). ${parts}.` +

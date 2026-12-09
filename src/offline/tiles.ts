@@ -31,6 +31,43 @@ export const MIN_DOWNLOAD_ZOOM = 8;
 /** Tetto per un singolo download (riguardo per i servizi pubblici e per lo spazio del browser). */
 export const MAX_DOWNLOAD_TILES = 20_000;
 
+/**
+ * Limiti per singolo download chiesti da alcuni server. OpenFreeMap (https://openfreemap.org/tos/, verificato
+ * 2026-12-09): download offline avviati dall'utente al più 3.000 tessere e 50 MB ciascuno, al più 4 richieste in
+ * parallelo. Il terzo requisito, uno User-Agent unico, il browser non permette di impostarlo.
+ */
+export interface HostLimit {
+  maxTiles: number;
+  maxBytes: number;
+  maxParallel: number;
+}
+export const HOST_LIMITS: Record<string, HostLimit> = {
+  'tiles.openfreemap.org': { maxTiles: 3000, maxBytes: 50_000_000, maxParallel: 4 },
+};
+/** Quota della stima di peso usata nel piano: margine perché il peso medio è stimato. */
+export const PLAN_BYTES_SHARE = 0.8;
+
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).host;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * Livello massimo con cui la fonte resta nel limite del suo server (tessere e peso stimato, tolte `reserved`
+ * richieste già previste verso lo stesso server, es. i caratteri). `null` se non ci sta nemmeno il livello più basso.
+ */
+export function cappedMaxZoom(src: DownloadSource, box: LngLatBox, mapZoom: number, avgBytes: number, limit: HostLimit, reserved = 0): number | null {
+  const [z0, z1] = zoomsFor(src, mapZoom);
+  for (let top = z1; top >= z0; top--) {
+    const n = countTiles({ ...src, maxzoom: top }, box, mapZoom);
+    if (n + reserved <= limit.maxTiles && n * avgBytes <= limit.maxBytes * PLAN_BYTES_SHARE) return top;
+  }
+  return null;
+}
+
 const clampLat = (lat: number) => Math.max(-85.05112878, Math.min(85.05112878, lat));
 
 export function lngLatToTile(lng: number, lat: number, z: number): [number, number] {
