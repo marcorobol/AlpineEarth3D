@@ -255,12 +255,9 @@ title.set(hasHash ? NO_LOCALITY : placeLocality(START_PLACE));
 
 const rail = new ControlRail(
   {
-    zoomBy: (d) => map.easeTo({ zoom: map.getZoom() + d, duration: 300 }),
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
-    setPitch: (deg) => map.jumpTo({ pitch: deg }),
     locate: () => myLocation.toggle(),
   },
-  { pitch: map.getPitch() },
 );
 
 const myLocation = new MyLocation(
@@ -864,7 +861,7 @@ function updateStats(): void {
   ]);
 }
 
-map.on('move', () => rail.update(map.getBearing(), map.getPitch()));
+map.on('move', () => rail.update(map.getBearing()));
 
 // La fascia inferiore resta sopra la striscia delle attribuzioni, qualunque sia la sua altezza.
 const attrib = document.querySelector<HTMLElement>('.maplibregl-ctrl-attrib');
@@ -893,7 +890,7 @@ map.once('idle', () => {
   firstIdleMs = performance.now() - t0;
   updateStats();
 });
-rail.update(map.getBearing(), map.getPitch());
+rail.update(map.getBearing());
 
 // Tasti: frecce = sposta (MapLibre), Q/E = ruota, W/S = inclina.
 window.addEventListener('keydown', (e) => {

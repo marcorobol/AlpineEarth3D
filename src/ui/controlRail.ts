@@ -2,22 +2,19 @@ import { h, svg } from './dom';
 import { ICON } from './icons';
 
 export interface RailCallbacks {
-  zoomBy(delta: number): void;
   resetNorth(): void;
-  setPitch(deg: number): void;
   locate(): void;
 }
 
-/** Colonna di controlli a destra: zoom, posizione, bussola, inclinazione. Si ruota con i gesti o con Q/E;
- * sotto la bussola gli interruttori dei livelli usati più spesso. Il rilievo è sempre in scala reale. */
+/** Colonna di controlli a destra: posizione e bussola, sotto gli interruttori dei livelli usati più spesso. Zoom,
+ * rotazione e inclinazione con i gesti (pizzico, due dita, rotella, tasto destro) o la tastiera (+/−, Q/E ruota,
+ * W/S inclina). Il rilievo è sempre in scala reale. */
 export class ControlRail {
   readonly root: HTMLElement;
   private readonly needle: HTMLElement;
-  private readonly pitch: HTMLInputElement;
-  private readonly pitchOut: HTMLElement;
   private readonly locateBtn: HTMLButtonElement;
 
-  constructor(cb: RailCallbacks, initial: { pitch: number }) {
+  constructor(cb: RailCallbacks) {
     const btn = (label: string, icon: string, onclick: () => void): HTMLButtonElement =>
       h('button', { type: 'button', class: 'rail-btn', title: label, 'aria-label': label, onclick }, [svg(icon)]);
 
@@ -25,29 +22,21 @@ export class ControlRail {
       svg(ICON.compass),
     ]);
 
-    this.pitch = h('input', { type: 'range', min: 0, max: 85, step: 1, value: initial.pitch, class: 'vslider', 'aria-label': 'Inclinazione' });
-    this.pitch.addEventListener('input', () => cb.setPitch(+this.pitch.value));
-    this.pitchOut = h('output', { class: 'rail-value' });
     this.locateBtn = btn('Mostra la mia posizione', ICON.locate, cb.locate);
     this.locateBtn.classList.add('locate-btn');
     this.locateBtn.setAttribute('aria-pressed', 'false');
 
     this.root = h('nav', { class: 'rail', 'aria-label': 'Navigazione' }, [
-      h('div', { class: 'rail-group' }, [btn('Avvicina', ICON.plus, () => cb.zoomBy(1)), btn('Allontana', ICON.minus, () => cb.zoomBy(-1))]),
       h('div', { class: 'rail-group' }, [this.locateBtn]),
       h('div', { class: 'rail-group' }, [this.needle]),
-      h('div', { class: 'rail-group slider-group', title: 'Inclinazione della vista' }, [
-        h('span', { class: 'rail-label' }, ['Incl.']),
-        this.pitch,
-        this.pitchOut,
-      ]),
     ]);
   }
 
   /**
-   * Interruttori a portata di mano (rilievo di edifici e alberi, nomi, curve di livello, ombreggiatura, qualità).
+   * Interruttori a portata di mano (rilievo di edifici e alberi, sentieri, scialpinismo, nomi, curve di livello,
+   * terreno e foto, pendenze, qualità): acceso/spento o a più stati (`RailCycle`), nell'ordine dato; restituisce
+   * i pulsanti.
    */
-  /** Pulsanti acceso/spento (o a più stati, `RailCycle`), nell'ordine dato; restituisce i pulsanti. */
   addToggles(items: (RailToggle | RailCycle)[]): HTMLButtonElement[] {
     const group = h('div', { class: 'rail-group' }, items.map((it) => {
       if (it.kind === 'cycle') return cycleButton(it);
@@ -61,7 +50,7 @@ export class ControlRail {
       });
       return b;
     }));
-    this.root.insertBefore(group, this.root.querySelector('.slider-group'));
+    this.root.append(group);
     return [...group.querySelectorAll('button')] as HTMLButtonElement[];
   }
 
@@ -74,10 +63,8 @@ export class ControlRail {
     this.locateBtn.setAttribute('aria-label', label);
   }
 
-  update(bearing: number, pitch: number): void {
+  update(bearing: number): void {
     (this.needle.firstElementChild as SVGElement).style.transform = `rotate(${-bearing}deg)`;
-    if (document.activeElement !== this.pitch) this.pitch.value = String(Math.round(pitch));
-    this.pitchOut.textContent = `${Math.round(pitch)}°`;
   }
 }
 

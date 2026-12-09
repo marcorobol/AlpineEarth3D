@@ -2,8 +2,6 @@ const s = (path: string): string =>
   `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 
 export const ICON = {
-  plus: s('<path d="M12 5v14M5 12h14"/>'),
-  minus: s('<path d="M5 12h14"/>'),
   layers: s('<path d="m12 3 9 5-9 5-9-5 9-5z"/><path d="m3 13 9 5 9-5"/>'),
   close: s('<path d="M6 6l12 12M18 6 6 18"/>'),
   chevron: s('<path d="m6 9 6 6 6-6"/>'),
