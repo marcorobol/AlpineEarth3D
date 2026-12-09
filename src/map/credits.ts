@@ -125,5 +125,13 @@ export function shortCredits(attributions: string[]): ShortCredit[] {
     if (hits.length) hits.forEach((r) => add(r.credit(full)));
     else add({ text: main.length > 40 ? `${main.slice(0, 39)}…` : main });
   }
+  // Sentinel-2 del giorno ed EOxCloudless insieme: un solo nome, senza ripetere "Copernicus Sentinel".
+  const s2 = out.findIndex((c) => c.text === 'Copernicus Sentinel-2');
+  const eox = out.find((c) => c.text.startsWith('EOxCloudless'));
+  if (s2 >= 0 && eox) {
+    const year = /(\d{4})\)$/.exec(eox.text)?.[1];
+    eox.text = `EOxCloudless by EOX${year ? ` (${year})` : ''} e Copernicus Sentinel-2`;
+    out.splice(s2, 1);
+  }
   return out;
 }

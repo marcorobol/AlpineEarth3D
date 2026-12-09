@@ -62,5 +62,12 @@ describe('composite terrain credit', () => {
     ]).map((x) => x.text);
     expect(c).toEqual(['Camptocamp.org', 'skitour.fr']);
   });
-});
 
+  it('dated Sentinel-2 and EOxCloudless together: one name', () => {
+    const c = shortCredits([
+      'Contains modified <a href="https://dataspace.copernicus.eu">Copernicus Data Space</a> Sentinel-2 data',
+      '<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
+    ]).map((x) => x.text);
+    expect(c).toEqual(['EOxCloudless by EOX (2024) e Copernicus Sentinel-2']);
+  });
+});

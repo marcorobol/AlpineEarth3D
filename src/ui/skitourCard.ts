@@ -100,12 +100,11 @@ export class SkitourCard {
     const p = f.properties as SkitourProps;
     const outings = h('div', { class: 'skitour-outings' }, []);
     const content = h('div', { class: 'strava-pop' }, [
-      h('strong', {}, [p.name ?? 'Itinerario']),
+      h('a', { class: 'route-card-title', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, [p.name ?? 'Itinerario']),
       ...skitourFacts(p).map((row) => h('div', {}, [row])),
       outings,
       h('div', { class: 'skitour-credit' }, [
-        h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Camptocamp']),
-        ' · © Camptocamp.org e ',
+        '© Camptocamp.org e ',
         h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
         ', ',
         // Camptocamp chiede autore, link al documento, nome e link della licenza (articolo 106728, "Copy from Camptocamp").
@@ -236,12 +235,11 @@ export class SkitourCard {
  */
 export function skitourFrContent(p: SkitourFrProps): HTMLElement {
   return h('div', { class: 'strava-pop' }, [
-    h('strong', {}, [p.name ?? 'Topo']),
+    h('a', { class: 'route-card-title', href: skitourFrUrl(p.id), target: '_blank', rel: 'noopener' }, [p.name ?? 'Topo']),
     ...skitourFrFacts(p).map((row) => h('div', {}, [row])),
     h('div', { class: 'skitour-credit' }, [
       h('span', { class: 'strava-swatch', style: `background:${SKITOUR_FR_COLOR}` }),
-      h('a', { class: 'skitour-link', href: skitourFrUrl(p.id), target: '_blank', rel: 'noopener' }, ['skitour.fr']),
-      ` · © ${p.author ? `${p.author} / ` : ''}`,
+      ` © ${p.author ? `${p.author} / ` : ''}`,
       h('a', { href: 'https://skitour.fr', target: '_blank', rel: 'noopener' }, ['skitour.fr']),
       ', ',
       h('a', { href: LICENSE_CC_BY_SA_4, target: '_blank', rel: 'noopener' }, ['CC BY-SA 4.0']),

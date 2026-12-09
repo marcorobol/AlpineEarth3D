@@ -427,7 +427,9 @@ output,
   bottom: calc(100% + 10px);
   left: 0;
   width: min(380px, calc(100vw - 32px));
-  max-height: min(70vh, 640px);
+  /* Lo spazio sopra il pulsante Livelli: schermo meno attribuzioni, pulsante e margini (112 px misurati). */
+  max-height: min(640px, calc(100vh - var(--attrib-h, 44px) - 112px));
+  max-height: min(640px, calc(100dvh - var(--attrib-h, 44px) - 112px));
   overflow: auto;
   padding: 14px 16px 16px;
   border-radius: var(--r-m);
@@ -1319,9 +1321,22 @@ output,
   font-size: 12.5px;
 }
 
-.route-card strong {
+.route-card .route-card-title {
   font-size: 13.5px;
+  font-weight: 700;
   line-height: 1.25;
+  color: var(--notte);
+  text-decoration: none;
+}
+
+.route-card .route-card-title::after {
+  content: ' ↗';
+  font-weight: 400;
+  color: var(--notte-2);
+}
+
+.route-card .route-card-title:hover {
+  text-decoration: underline;
 }
 
 .route-card-close {
