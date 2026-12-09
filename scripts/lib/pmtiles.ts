@@ -4,7 +4,7 @@ import { zxyToTileId } from 'pmtiles';
 /**
  * Scrittore minimo di archivi PMTiles v3 (https://github.com/protomaps/PMTiles/blob/main/spec/v3/spec.md):
  * un solo file con tutte le tessere, letto dal browser con richieste HTTP Range da uno storage statico.
- * Directory compresse gzip, tessere PNG non ricompresse, ordinate per TileID (archivio "clustered").
+ * Directory compresse gzip, tessere PNG non ricompresse (le MVT gzip, da chi chiama, con tileCompression: 2), ordinate per TileID (archivio "clustered").
  * Le tessere identiche (es. completamente vuote) sono scritte una volta sola.
  */
 export interface PmTile {
@@ -23,6 +23,8 @@ export interface PmArchiveOptions {
   metadata: Record<string, unknown>;
   /** 2 = PNG (default). */
   tileType?: number;
+  /** Compressione delle tessere già applicata da chi chiama: 1 nessuna (default, PNG), 2 gzip (MVT). */
+  tileCompression?: 1 | 2;
   /** Voci massime nella directory radice prima di passare alle directory foglia (test). */
   maxRootEntries?: number;
 }
@@ -144,7 +146,7 @@ export function buildPmtiles(tiles: PmTile[], o: PmArchiveOptions): Uint8Array {
   u64(88, seen.size); // contenuti distinti
   header.setUint8(96, 1); // clustered
   header.setUint8(97, 2); // directory: gzip
-  header.setUint8(98, 1); // tessere: nessuna compressione aggiuntiva
+  header.setUint8(98, o.tileCompression ?? 1); // tessere: 1 nessuna compressione aggiuntiva, 2 gzip
   header.setUint8(99, o.tileType ?? 2);
   header.setUint8(100, o.minZoom);
   header.setUint8(101, o.maxZoom);

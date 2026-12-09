@@ -2,7 +2,7 @@ import type { ExpressionSpecification, LayerSpecification, SourceSpecification, 
 import { OSM_TRAILS_REGION } from '../config/osmTrails';
 
 /**
- * Sentieri dal nostro archivio OpenStreetMap (Nord-Est): difficoltà CAI/SAC, ferrate, numeri di tutti i percorsi
+ * Sentieri dal nostro archivio OpenStreetMap (Alpi e Lyngen): difficoltà CAI/SAC, ferrate, numeri di tutti i percorsi
  * (SAT, AVS, CAI) e Alte Vie. Strato `trail` con i campi di scripts/osm/extract_trails.py:
  * hw (highway), sac 1–6, mtb 0–6, ferrata, hk / mtbr (numeri dei percorsi escursionistici / MTB), long (itinerario lungo).
  * Fuori dal confine dell'estratto restano gli strati OpenFreeMap di trails.ts.
@@ -19,8 +19,8 @@ export const SPORTS: { id: Sport; label: string }[] = [
   { id: 'mtb', label: 'Sentieri per la mountain bike (con forestali e impianti a fune)' },
 ];
 
-/** Poligono del Nord-Est per l'espressione `within` (filtri degli strati OpenFreeMap). */
-export const OSM_TRAILS_POLYGON: GeoJSON.Polygon = { type: 'Polygon', coordinates: [OSM_TRAILS_REGION] };
+/** Aree dell'archivio (Alpi, Lyngen) per l'espressione `within` (filtri degli strati OpenFreeMap). */
+export const OSM_TRAILS_POLYGON: GeoJSON.MultiPolygon = { type: 'MultiPolygon', coordinates: OSM_TRAILS_REGION.map((ring) => [ring]) };
 
 export const osmTrailsSource = (url: string): SourceSpecification => ({
   type: 'vector',

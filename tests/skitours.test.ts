@@ -1,35 +1,23 @@
-import { readFileSync } from 'node:fs';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
 import { IMAGERY_SETS } from '../src/config/sources';
-import { skitourFacts, skitourLayers, SKITOURS_FILE, SKITOURS_SOURCE_ID, skitourUrl, type SkitourProps } from '../src/map/skitours';
+import { C2C_SKITOURS_ARCHIVE } from '../src/config/skitourFr';
+import { skitourFacts, skitourLayers, skitoursSource, SKITOURS_SOURCE_ID, skitourUrl } from '../src/map/skitours';
 import { buildStyle } from '../src/map/style';
-
-const data = JSON.parse(readFileSync(`public/${SKITOURS_FILE}`, 'utf8')) as GeoJSON.FeatureCollection<GeoJSON.Geometry, SkitourProps>;
+import { DEM_ARCHIVES } from '../worker/dem';
 
 describe('Camptocamp ski tours', () => {
-  it('static copy: one point per route, tracks with the same properties, inside the box', () => {
-    const points = data.features.filter((f) => f.geometry.type === 'Point');
-    const tracks = data.features.filter((f) => f.geometry.type === 'MultiLineString');
-    expect(points.length).toBeGreaterThan(500);
-    expect(new Set(points.map((f) => f.properties.id)).size).toBe(points.length);
-    const ids = new Set(points.map((f) => f.properties.id));
-    for (const t of tracks) {
-      expect(ids.has(t.properties.id)).toBe(true);
-      expect(t.properties.track).toBe(1);
-    }
-    for (const f of points) {
-      const [lon, lat] = (f.geometry as GeoJSON.Point).coordinates;
-      expect(lon).toBeGreaterThan(10.3);
-      expect(lon).toBeLessThan(12.6);
-      expect(lat).toBeGreaterThan(45.5);
-      expect(lat).toBeLessThan(47.2);
-      expect(f.properties.name).toBeTruthy();
-    }
+  it('vector archive from the Worker, points and tracks on their own source layers', () => {
+    expect(DEM_ARCHIVES).toContain(C2C_SKITOURS_ARCHIVE);
+    expect(skitoursSource('https://w.example/dem/c2c-skitours.pmtiles')).toMatchObject({ type: 'vector', url: 'pmtiles://https://w.example/dem/c2c-skitours.pmtiles' });
+    const byId = Object.fromEntries(skitourLayers(true).map((l) => [l.id, l as { 'source-layer'?: string }]));
+    expect(byId['c2c-skitour-point']['source-layer']).toBe('point');
+    expect(byId['c2c-skitour-name']['source-layer']).toBe('point');
+    expect(byId['c2c-skitour-track']['source-layer']).toBe('track');
   });
 
   it('only with the ski toggle, valid style, source added', () => {
-    const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://x.example/data/c2c-skitours.geojson' };
+    const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://w.example/dem/c2c-skitours.pmtiles' };
     const ski = buildStyle({ ...o, ski: true });
     expect(validateStyleMin(ski)).toEqual([]);
     expect(ski.sources[SKITOURS_SOURCE_ID]).toBeDefined();

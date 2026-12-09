@@ -159,7 +159,7 @@ describe('roads and trails', () => {
     }
   });
 
-  it('OSM trail archive: own source and layers; OpenFreeMap trails excluded inside the Nord-Est', async () => {
+  it('OSM trail archive: own source and layers; OpenFreeMap trails excluded inside the archive areas', async () => {
     const { TRAIL_LAYER_IDS } = await import('../src/map/trails');
     const { osmTrailLayers, OSM_TRAILS_SOURCE_ID } = await import('../src/map/osmTrails');
     const OSM_TRAIL_LAYER_IDS = osmTrailLayers(true).map((l) => l.id);

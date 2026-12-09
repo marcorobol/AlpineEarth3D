@@ -8,6 +8,7 @@
  */
 import { createReadStream, statSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
+import { gzipSync } from 'node:zlib';
 import { GeoJSONVT } from '@maplibre/geojson-vt';
 import { fromGeojsonVt } from '@maplibre/vt-pbf';
 import { buildPmtiles, type PmTile } from './lib/pmtiles';
@@ -77,7 +78,7 @@ for (let z = MIN_ZOOM; z <= MAX_ZOOM; z++) {
       if (t && t.features.length) layers[name] = t;
     }
     if (!Object.keys(layers).length) continue;
-    tiles.push({ z, x, y, data: fromGeojsonVt(layers, { version: 2, extent: 4096 }) });
+    tiles.push({ z, x, y, data: gzipSync(fromGeojsonVt(layers, { version: 2, extent: 4096 })) });
     count++;
   }
   console.log(`z${z}: ${count} tessere`);
@@ -94,5 +95,5 @@ const metadata = {
   source: src.split('/').pop(),
   built: new Date().toISOString().slice(0, 10),
 };
-writeFileSync(out, buildPmtiles(tiles, { bounds, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, metadata, tileType: 1 }));
+writeFileSync(out, buildPmtiles(tiles, { bounds, minZoom: MIN_ZOOM, maxZoom: MAX_ZOOM, metadata, tileType: 1, tileCompression: 2 }));
 console.log(`${tiles.length} tessere → ${out} ${(statSync(out).size / 1048576).toFixed(1)} MiB`);

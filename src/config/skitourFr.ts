@@ -4,3 +4,10 @@
  * `/dem/<id>.pmtiles`. Dati collaborativi CC BY-SA 4.0 di skitour.fr e autori (https://skitour.fr/api/).
  */
 export const SKITOUR_FR_ARCHIVE = 'skitour-topos';
+
+/**
+ * Itinerari di scialpinismo di Camptocamp.org (Alpi e Lyngen): archivio PMTiles vettoriale generato da
+ * scripts/c2c/fetch_skitours.py + scripts/build-c2c-tiles.ts e servito dal Worker come gli altri.
+ * Testo e dati CC BY-SA 3.0, coordinate anche ODbL.
+ */
+export const C2C_SKITOURS_ARCHIVE = 'c2c-skitours';

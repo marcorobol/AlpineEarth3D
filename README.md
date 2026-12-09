@@ -107,16 +107,26 @@ npm run tiles:region:pack -- --dtm       # archivi tn-dtm-c16-NN.pmtiles, rigene
 
 Gli archivi stanno sotto i 300 MiB e si caricano come sopra. Su una cartella di PNG (senza `.webp`) il pacchetto fa archivi PNG `tn-dsm-z16-NN`, come la prima versione.
 
-**Sentieri OpenStreetMap del Nord-Est** (numeri dei percorsi, difficoltà, ferrate): scaricare `https://download.geofabrik.de/europe/italy/nord-est-latest.osm.pbf` in `data/raw/osm/`, poi
+**Sentieri OpenStreetMap delle Alpi e di Lyngen** (numeri dei percorsi, difficoltà, ferrate): scaricare `https://download.geofabrik.de/europe/alps-latest.osm.pbf` (2,3 GB) in `data/raw/osm/` e, per Lyngen, una richiesta Overpass (sentieri, forestali, piste e percorsi nel riquadro 19,3–20,9 E, 69,2–70,1 N, con i loro nodi) in `data/raw/osm/lyngen/lyngen.osm`; poi
 ```sh
 python3 -m venv /tmp/osmvenv && /tmp/osmvenv/bin/pip install osmium
-/tmp/osmvenv/bin/python scripts/osm/extract_trails.py data/raw/osm/nord-est-latest.osm.pbf data/work/trails.geojsonl
-npm run tiles:trails -- data/work/trails.geojsonl data/tiles/osm-trails.pmtiles
-# Itinerari di scialpinismo Camptocamp (copia statica pubblicata con il sito, ~130 richieste con pausa)
-python3 -I scripts/c2c/fetch_skitours.py public/routes/c2c-skitours.geojson
+/tmp/osmvenv/bin/python -I scripts/osm/extract_trails.py data/raw/osm/alps-latest.osm.pbf data/work/trails-alps.geojsonl
+/tmp/osmvenv/bin/python -I scripts/osm/extract_trails.py data/raw/osm/lyngen/lyngen.osm data/work/trails-lyngen.geojsonl
+# di Lyngen solo le linee con almeno un punto nel riquadro (la richiesta porta anche percorsi lunghi che escono)
+python3 -I scripts/osm/clip_bbox.py data/work/trails-lyngen.geojsonl data/work/trails-lyngen-box.geojsonl 19.3 69.2 20.9 70.1
+cat data/work/trails-alps.geojsonl data/work/trails-lyngen-box.geojsonl > data/work/trails-alps-lyngen.geojsonl
+npm run tiles:trails -- data/work/trails-alps-lyngen.geojsonl data/tiles/osm-trails.pmtiles   # ~2 min, ~3,3 GB di RAM
 npx wrangler r2 object put alpine-earth-dem/osm-trails.pmtiles --file data/tiles/osm-trails.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
 ```
 In sviluppo si può provare un archivio locale (servito con richieste Range) con `VITE_OSM_TRAILS_URL=http://…/osm-trails.pmtiles npm run dev`.
+
+**Itinerari di scialpinismo Camptocamp** (Alpi e Lyngen, ~15.800 itinerari; ~160 richieste per gli elenchi più una per ogni itinerario con traccia, ~3.500, con pausa: qualche ora; riprendibile, la cache resta in `data/raw/c2c`):
+```sh
+python3 -I scripts/c2c/fetch_skitours.py data/raw/c2c data/work/c2c-skitours.geojsonl   # --cache-only: niente richieste, solo la cache
+npm run tiles:c2c -- data/work/c2c-skitours.geojsonl data/tiles/c2c-skitours.pmtiles
+npx wrangler r2 object put alpine-earth-dem/c2c-skitours.pmtiles --file data/tiles/c2c-skitours.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
+```
+In sviluppo: `VITE_C2C_SKITOURS_URL=/local-dem/c2c-skitours.pmtiles`.
 
 **Tracce dei topo di skitour.fr** (tutti i massicci): serve una chiave dell'API (pagina del profilo su skitour.fr) in `.env.local` come `SKITOUR_API_KEY` (senza `VITE_`: non deve finire nel sito). Le fasi si riprendono da dove si erano fermate:
 ```sh
@@ -228,7 +238,7 @@ Codice sotto licenza MIT (vedi `LICENSE`). Ortofoto e dati altimetrici non fanno
 
 Dati derivati distribuiti con il sito, non coperti dalla licenza MIT:
 
-- `public/routes/c2c-skitours.geojson`, copia ridotta degli itinerari di scialpinismo di [Camptocamp.org](https://www.camptocamp.org) (autori: contributori di Camptocamp.org; per ogni itinerario `https://www.camptocamp.org/routes/<id>`). Testo e dati [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ([licenze di Camptocamp](https://www.camptocamp.org/articles/106728)); la copia resta sotto le stesse licenze. Modifiche: solo scialpinismo nel riquadro dello script, campi scelti, tracce semplificate a 15 m, coordinate in lon/lat. Si rifà con `scripts/c2c/fetch_skitours.py` (vedi sopra).
+- Archivio `c2c-skitours.pmtiles` (servito dal Worker su `/dem/c2c-skitours.pmtiles`), copia ridotta degli itinerari di scialpinismo di [Camptocamp.org](https://www.camptocamp.org) (autori: contributori di Camptocamp.org; per ogni itinerario `https://www.camptocamp.org/routes/<id>`). Testo e dati [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ([licenze di Camptocamp](https://www.camptocamp.org/articles/106728)); la copia resta sotto le stesse licenze. Modifiche: solo scialpinismo nei riquadri dello script (Alpi e Lyngen), campi scelti, tracce semplificate a 15 m, coordinate in lon/lat, in tessere vettoriali. Si rifà con `scripts/c2c/fetch_skitours.py` e `scripts/build-c2c-tiles.ts` (vedi sopra).
 - Archivio dei sentieri `osm-trails.pmtiles` (servito dal Worker su `/dem/osm-trails.pmtiles`): database derivato da [OpenStreetMap](https://www.openstreetmap.org/copyright), © contributori OpenStreetMap, sotto [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Come chiede l'ODbL (4.6) per l'uso pubblico di un database derivato, si mette a disposizione il metodo per rifarlo dall'estratto Geofabrik: `scripts/osm/extract_trails.py` e `scripts/build-trail-tiles.ts` (comandi sopra). Il Worker serve il file solo alle origini ammesse.
 - Archivio `skitour-topos.pmtiles` (servito dal Worker su `/dem/skitour-topos.pmtiles`): tracce dei topo di scialpinismo di [skitour.fr](https://skitour.fr) e dei loro autori (per ogni topo `https://skitour.fr/topos/<id>`, autore nella scheda), dati collaborativi [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([condizioni dell'API](https://skitour.fr/api/)); l'archivio è un adattamento sotto la stessa licenza. Modifiche: solo i topo con traccia GPX, tracce semplificate a ~5 m, coordinate a 5 decimali, tolti tempi, quote e dati dei sensori, campi scelti. Si rifà con `scripts/skitour/fetch_topos.py` e `scripts/build-skitour-tiles.ts` (comandi sopra). Uscite, testi e foto di skitour.fr (CC BY-NC-ND 4.0) non sono copiati.
 - Le tracce delle uscite Camptocamp (CC BY-NC-ND 3.0) non sono copiate: il Worker le passa così come sono quando si apre la scheda, con autore e licenza di ciascuna.

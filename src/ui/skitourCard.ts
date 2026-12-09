@@ -30,20 +30,18 @@ export const SELECTED_LAYER_IDS = ['route-selected-casing', 'route-selected', 'r
 export const SELECTED_COLOR = '#ffd21f';
 
 /**
- * Strati che evidenziano l'itinerario `id` della sorgente: traccia spessa gialla su bordo scuro; per la copia
- * Camptocamp anche un anello attorno al punto.
+ * Strati che evidenziano l'itinerario `id` dell'archivio `source`: traccia spessa gialla su bordo scuro (strato
+ * `track`) e, se c'è `pointLayer` (Camptocamp: tutti gli itinerari hanno un punto, non tutti la traccia), un anello
+ * attorno al punto.
  */
-export function selectedLayers(source: string, sourceLayer: string | undefined, id: number): maplibregl.LayerSpecification[] {
-  const same: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], id];
-  const line: maplibregl.ExpressionSpecification = ['all', same, ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]]];
-  const point: maplibregl.ExpressionSpecification = ['all', same, ['==', ['geometry-type'], 'Point']];
-  const src = sourceLayer ? { source, 'source-layer': sourceLayer } : { source };
+export function selectedLayers(source: string, id: number, pointLayer?: string): maplibregl.LayerSpecification[] {
+  const filter: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], id];
+  const track = { source, 'source-layer': 'track', filter };
   const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
   return [
-    { ...src, id: SELECTED_LAYER_IDS[0], type: 'line', filter: line, layout: lineLayout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } },
-    { ...src, id: SELECTED_LAYER_IDS[1], type: 'line', filter: line, layout: lineLayout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } },
-    // Il punto della copia Camptocamp (tutti gli itinerari ne hanno uno, non tutti la traccia).
-    ...(sourceLayer ? [] : [{ ...src, id: SELECTED_LAYER_IDS[2], type: 'circle', filter: point, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': 11, 'circle-stroke-color': SELECTED_COLOR, 'circle-stroke-width': 3.5 } } as maplibregl.LayerSpecification]),
+    { ...track, id: SELECTED_LAYER_IDS[0], type: 'line', layout: lineLayout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } },
+    { ...track, id: SELECTED_LAYER_IDS[1], type: 'line', layout: lineLayout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } },
+    ...(pointLayer ? [{ source, 'source-layer': pointLayer, filter, id: SELECTED_LAYER_IDS[2], type: 'circle', paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': 11, 'circle-stroke-color': SELECTED_COLOR, 'circle-stroke-width': 3.5 } } as maplibregl.LayerSpecification] : []),
   ] as maplibregl.LayerSpecification[];
 }
 
@@ -79,7 +77,7 @@ export class SkitourCard {
     if (f.source === SKITOUR_FR_SOURCE_ID) {
       const fp = f.properties as SkitourFrProps;
       this.show(e.lngLat, skitourFrContent(fp));
-      this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, 'track', Number(fp.id)));
+      this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
       return;
     }
     const p = f.properties as SkitourProps;
@@ -100,7 +98,7 @@ export class SkitourCard {
       ]),
     ]);
     this.show(e.lngLat, content);
-    this.select(selectedLayers(SKITOURS_SOURCE_ID, undefined, Number(p.id)));
+    this.select(selectedLayers(SKITOURS_SOURCE_ID, Number(p.id), 'point'));
     if (this.workerUrl) void this.loadOutings(p.id, outings);
   }
 

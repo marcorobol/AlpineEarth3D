@@ -42,9 +42,9 @@ import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
-import { SKITOURS_FILE, SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
+import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
-import { SKITOUR_FR_ARCHIVE } from './config/skitourFr';
+import { C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
 import { SkitourCard } from './ui/skitourCard';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
@@ -68,13 +68,14 @@ maplibregl.setWorkerUrl(workerUrl);
 const netBytes = trackNetBytes();
 maplibregl.addProtocol('pmtiles', new PmtilesProtocol().tile);
 /**
- * Sentieri OSM del Nord-Est dal Worker (R2); VITE_OSM_TRAILS_URL per provare un archivio locale in sviluppo.
+ * Sentieri OSM delle Alpi e di Lyngen dal Worker (R2); VITE_OSM_TRAILS_URL per provare un archivio locale in sviluppo.
  * Senza Worker restano i sentieri OpenFreeMap.
  */
 const localTrails = import.meta.env.VITE_OSM_TRAILS_URL?.trim();
 let osmTrailsUrl = (localTrails && new URL(localTrails, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
-/** Itinerari di scialpinismo Camptocamp: copia statica pubblicata con il sito (public/data). */
-const skitoursUrl = new URL(`${import.meta.env.BASE_URL}${SKITOURS_FILE}`, location.href).href;
+/** Itinerari di scialpinismo Camptocamp dal Worker (R2); VITE_C2C_SKITOURS_URL per un archivio locale in sviluppo. */
+const localSkitours = import.meta.env.VITE_C2C_SKITOURS_URL?.trim();
+let skitoursUrl = (localSkitours && new URL(localSkitours, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${C2C_SKITOURS_ARCHIVE}.pmtiles` : undefined);
 /** Tracce dei topo skitour.fr dal Worker (R2); VITE_SKITOUR_FR_URL per provare un archivio locale in sviluppo. */
 const localSkitourFr = import.meta.env.VITE_SKITOUR_FR_URL?.trim();
 let skitourFrUrl = (localSkitourFr && new URL(localSkitourFr, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${SKITOUR_FR_ARCHIVE}.pmtiles` : undefined);
@@ -574,11 +575,12 @@ function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
   // Sotto le attività (importate e Strava) e i nomi.
   const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
-  // La copia Camptocamp si scarica solo la prima volta che si accende lo scialpinismo.
-  if (state.ski && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
+  // Gli archivi degli itinerari si aprono solo la prima volta che si accende lo scialpinismo.
+  if (state.ski && skitoursUrl && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
   if (state.ski && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
+  const skitours = Boolean(skitoursUrl && map.getSource(SKITOURS_SOURCE_ID));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
@@ -785,12 +787,20 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
   } else if (sourceId === SLOPE_SOURCE_ID) {
     notices.report('Pendenze', 'Non disponibili in quest’area al momento.');
   } else if (sourceId === OSM_TRAILS_SOURCE_ID) {
-    // Ripiego esplicito: senza il nostro archivio tornano i sentieri OpenFreeMap anche nel Nord-Est.
+    // Ripiego esplicito: senza il nostro archivio tornano i sentieri OpenFreeMap anche sulle Alpi.
     if (osmTrailsUrl) {
       console.warn('[sentieri OSM]', e.error?.message);
       osmTrailsUrl = undefined;
       rebuildStyle();
       notices.report('Sentieri', 'Dettaglio dei sentieri non disponibile: si vedono quelli di base.');
+    }
+  } else if (sourceId === SKITOURS_SOURCE_ID) {
+    // Ripiego esplicito: senza l'archivio restano i topo skitour.fr e le piste/itinerari OSM.
+    if (skitoursUrl) {
+      console.warn('[Camptocamp]', e.error?.message);
+      skitoursUrl = undefined;
+      rebuildStyle();
+      notices.report('Itinerari Camptocamp', 'Itinerari non disponibili al momento.');
     }
   } else if (sourceId === SKITOUR_FR_SOURCE_ID) {
     // Ripiego esplicito: senza l'archivio restano gli itinerari Camptocamp e OSM.

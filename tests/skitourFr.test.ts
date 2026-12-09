@@ -9,7 +9,7 @@ import { DEM_ARCHIVES } from '../worker/dem';
 import { selectedLayers, SELECTED_LAYER_IDS } from '../src/ui/skitourCard';
 
 describe('skitour.fr topo tracks', () => {
-  const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://x.example/c2c.geojson', skitourFrUrl: 'https://w.example/dem/skitour-topos.pmtiles' };
+  const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://w.example/dem/c2c-skitours.pmtiles', skitourFrUrl: 'https://w.example/dem/skitour-topos.pmtiles' };
 
   it('only with the ski toggle and the archive, valid style, under the Camptocamp layers', () => {
     const ski = buildStyle({ ...o, ski: true });
@@ -48,8 +48,8 @@ describe('skitour.fr topo tracks', () => {
 
   it('selected itinerary: valid layers on both sources', () => {
     const ski = buildStyle({ ...o, ski: true });
-    const fr = selectedLayers(SKITOUR_FR_SOURCE_ID, 'track', 8867);
-    const c2c = selectedLayers('c2c-skitours', undefined, 12);
+    const fr = selectedLayers(SKITOUR_FR_SOURCE_ID, 8867);
+    const c2c = selectedLayers('c2c-skitours', 12, 'point');
     expect(fr.map((l) => l.id)).toEqual(SELECTED_LAYER_IDS.slice(0, 2));
     expect(c2c.map((l) => l.id)).toEqual([...SELECTED_LAYER_IDS]);
     for (const extra of [fr, c2c]) expect(validateStyleMin({ ...ski, layers: [...ski.layers, ...extra] })).toEqual([]);

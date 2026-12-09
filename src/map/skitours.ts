@@ -1,14 +1,13 @@
 import type { ExpressionSpecification, LayerSpecification, SourceSpecification } from 'maplibre-gl';
 
 /**
- * Itinerari di scialpinismo di Camptocamp.org: copia statica (scripts/c2c/fetch_skitours.py) in
- * public/routes/c2c-skitours.geojson. Contenuto collaborativo: testo CC BY-SA 3.0, coordinate CC BY-SA 3.0 e ODbL
+ * Itinerari di scialpinismo di Camptocamp.org sulle Alpi e a Lyngen: archivio PMTiles (src/config/skitourFr.ts,
+ * C2C_SKITOURS_ARCHIVE) con gli strati `point` e `track`, dal Worker. Contenuto collaborativo: testo CC BY-SA 3.0, coordinate CC BY-SA 3.0 e ODbL
  * (pagina ufficiale delle licenze, SOURCES.md). Un punto per itinerario (punto scelto dagli autori, non per forza la
  * partenza né la cima) e, per circa un sesto, la traccia semplificata a ~10 m. Si caricano solo in modalità
  * Scialpinismo.
  */
 export const SKITOURS_SOURCE_ID = 'c2c-skitours';
-export const SKITOURS_FILE = 'routes/c2c-skitours.geojson';
 export const SKITOUR_HIT_LAYERS = ['c2c-skitour-point', 'c2c-skitour-track'] as const;
 
 export interface SkitourProps {
@@ -32,8 +31,8 @@ export interface SkitourProps {
 }
 
 export const skitoursSource = (url: string): SourceSpecification => ({
-  type: 'geojson',
-  data: url,
+  type: 'vector',
+  url: `pmtiles://${url}`,
   attribution:
     '<a href="https://www.camptocamp.org" target="_blank" rel="noopener">Camptocamp.org</a> e autori, itinerari di scialpinismo (<a href="https://www.camptocamp.org/articles/106728/it" target="_blank" rel="noopener">CC BY-SA 3.0, ODbL</a>)',
 });
@@ -42,8 +41,6 @@ export const skitoursSource = (url: string): SourceSpecification => ({
 export const skiClass: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'ski'], '0'], 0, 1], 0];
 /** Colori della difficoltà come le piste: 1 verde, 2 blu, 3 rosso, 4 nero, 5 viola; senza grigio chiaro. */
 export const SKI_COLOR: ExpressionSpecification = ['step', skiClass, '#c9ced4', 1, '#2e9e3e', 2, '#1f6fd1', 3, '#d8262c', 4, '#111111', 5, '#7a2a9e'];
-const isLine: ExpressionSpecification = ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]];
-
 export function skitourLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const base = { source: SKITOURS_SOURCE_ID, layout: { visibility } } as const;
@@ -52,8 +49,8 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       ...base,
       id: 'c2c-skitour-track-casing',
       type: 'line',
+      'source-layer': 'track',
       minzoom: 10,
-      filter: isLine,
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#ffffff', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 2.5, 15, 5.5] },
     },
@@ -61,8 +58,8 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       ...base,
       id: 'c2c-skitour-track',
       type: 'line',
+      'source-layer': 'track',
       minzoom: 10,
-      filter: isLine,
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#e0571b', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 15, 3] },
     },
@@ -70,8 +67,8 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       ...base,
       id: 'c2c-skitour-point',
       type: 'circle',
+      'source-layer': 'point',
       minzoom: 8,
-      filter: ['==', ['geometry-type'], 'Point'],
       paint: {
         'circle-color': SKI_COLOR,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 13, 6.5],
@@ -83,8 +80,8 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       ...base,
       id: 'c2c-skitour-name',
       type: 'symbol',
+      'source-layer': 'point',
       minzoom: 11.5,
-      filter: ['==', ['geometry-type'], 'Point'],
       layout: {
         visibility,
         'text-field': ['get', 'name'],

@@ -31,7 +31,7 @@ export interface StyleOptions {
   labels?: boolean;
   /** Strade, sentieri e impianti a fune (stesse tessere dei nomi). */
   trails?: boolean;
-  /** Archivio PMTiles dei sentieri OSM del Nord-Est (osmTrails.ts); senza, solo i sentieri OpenFreeMap. */
+  /** Archivio PMTiles dei sentieri OSM delle Alpi e di Lyngen (osmTrails.ts); senza, solo i sentieri OpenFreeMap. */
   osmTrailsUrl?: string;
   /** Mappa dei sentieri: escursionismo o mountain bike (default escursionismo). */
   sport?: Sport;
@@ -143,7 +143,7 @@ export function drawRank(s: ImagerySource): number {
  * ne rende visibili alcuni, così cambiare anno/stagione non ricarica lo stile.
  */
 /**
- * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM del Nord-Est, nello stile dell'attività
+ * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM delle Alpi e di Lyngen, nello stile dell'attività
  * (visibili se `visible`); sopra, con l'interruttore dello scialpinismo (`ski`), piste e itinerari OSM, topo
  * skitour.fr e in cima Camptocamp, ognuno se la sua sorgente c'è. Tutti sotto i nomi. Usato anche per cambiare
  * mappa senza ricostruire lo stile.

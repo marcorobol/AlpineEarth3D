@@ -5,7 +5,7 @@
  */
 import { TN_DSM_ARCHIVES } from '../src/config/demArchives';
 import { OSM_TRAILS_ARCHIVE } from '../src/config/osmTrails';
-import { SKITOUR_FR_ARCHIVE } from '../src/config/skitourFr';
+import { C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from '../src/config/skitourFr';
 import { corsHeaders, type Env as PatEnv } from './patProxy';
 
 /**
@@ -13,7 +13,7 @@ import { corsHeaders, type Env as PatEnv } from './patProxy';
  * vettoriali dei sentieri OSM (scripts/build-trail-tiles.ts, ODbL) e delle tracce dei topo skitour.fr
  * (scripts/build-skitour-tiles.ts, CC BY-SA 4.0).
  */
-export const DEM_ARCHIVES: readonly string[] = [...TN_DSM_ARCHIVES, OSM_TRAILS_ARCHIVE, SKITOUR_FR_ARCHIVE];
+export const DEM_ARCHIVES: readonly string[] = [...TN_DSM_ARCHIVES, OSM_TRAILS_ARCHIVE, SKITOUR_FR_ARCHIVE, C2C_SKITOURS_ARCHIVE];
 
 /** Sottoinsieme dell'API R2 usato qui (evita la dipendenza da @cloudflare/workers-types). */
 export interface R2Like {

@@ -43,7 +43,7 @@ export const ROAD_LAYER_IDS = ['road-minor', 'road-major-casing', 'road-major'] 
  * OpenFreeMap non si disegnano. Strade e impianti restano da OpenFreeMap ovunque. `visible`: sentieri, forestali e
  * impianti a fune; `roads`: strade (ROAD_LAYER_IDS).
  */
-export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: Sport = 'hiking', roads = visible): LayerSpecification[] {
+export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSON.MultiPolygon, sport: Sport = 'hiking', roads = visible): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const roadVisibility = roads ? 'visible' : 'none';
   const outside = (f: ExpressionSpecification): ExpressionSpecification => (exclude ? ['all', f, ['!', ['within', exclude]]] : f);
