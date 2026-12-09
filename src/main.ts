@@ -48,6 +48,7 @@ import { SKITOUR_FR_ARCHIVE } from './config/skitourFr';
 import { SkitourCard } from './ui/skitourCard';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
+import { fmtMB, trackNetBytes } from './lib/netBytes';
 import { CreditsControl } from './ui/credits';
 import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
 import { fmt, h } from './ui/dom';
@@ -63,6 +64,8 @@ import { isImportable } from './activities/importer';
 const fmtRes = fmt.res;
 
 maplibregl.setWorkerUrl(workerUrl);
+/** Dati scaricati (pannello delle misure): prima della mappa, per contare anche le prime richieste. */
+const netBytes = trackNetBytes();
 maplibregl.addProtocol('pmtiles', new PmtilesProtocol().tile);
 /**
  * Sentieri OSM del Nord-Est dal Worker (R2); VITE_OSM_TRAILS_URL per provare un archivio locale in sviluppo.
@@ -867,11 +870,17 @@ setInterval(() => {
   updateStats();
 }, 1000);
 
+function netSummary(): string {
+  const n = netBytes();
+  return `${fmtMB(n.bytes)} in ${n.requests} richieste${n.offline ? ` (${n.offline} dalla memoria offline)` : ''}`;
+}
+
 function updateStats(): void {
   stats.set([
     ['Frame al secondo', `${fps}${fps === 0 ? ' (vista ferma)' : ''}`],
     ['Primo caricamento', firstIdleMs === null ? 'in corso' : `${(firstIdleMs / 1000).toFixed(1)} s`],
     ['Zoom', map.getZoom().toFixed(2)],
+    ['Dati scaricati', netSummary()],
     ['Tessere DEM HD create', `${activeHd().builtTiles()}`],
     ['Tempo medio per tessera HD', `${activeHd().averageBuildMs().toFixed(0)} ms`],
   ]);
