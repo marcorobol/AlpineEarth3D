@@ -60,7 +60,10 @@ export class SkitourCard {
       h('div', { class: 'skitour-credit' }, [
         '© Camptocamp.org e ',
         h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
-        ', CC BY-SA. Verifica condizioni e bollettino valanghe.',
+        ', ',
+        // Camptocamp chiede autore, link al documento, nome e link della licenza (articolo 106728, "Copy from Camptocamp").
+        h('a', { href: LICENSE_URL['CC-BY-SA-3.0'], target: '_blank', rel: 'noopener' }, ['CC BY-SA 3.0']),
+        '. Verifica condizioni e bollettino valanghe.',
       ]),
     ]);
     this.popup?.remove();
