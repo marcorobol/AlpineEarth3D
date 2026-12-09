@@ -193,16 +193,24 @@ describe('roads and trails', () => {
   });
 
   it('ski touring: skitour layers from the piste layer, valid with and without archive', async () => {
-    const { osmTrailLayers } = await import('../src/map/osmTrails');
+    const { osmSkiRouteLayers, osmTrailLayers } = await import('../src/map/osmTrails');
     const { featureFilter } = await import('@maplibre/maplibre-gl-style-spec');
     for (const osmTrailsUrl of ['https://w.example/dem/osm-trails.pmtiles', undefined]) {
       const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl, sport: 'ski' });
       expect(validateStyleMin(st)).toEqual([]);
       const ids = st.layers.map((l) => l.id);
-      expect(ids).not.toContain('osm-trail-ref');
+      // Sentieri come in escursionismo (con l'archivio), itinerari con un interruttore a parte.
+      expect(ids.includes('osm-trail-ref')).toBe(Boolean(osmTrailsUrl));
       expect(ids.includes('osm-skitour')).toBe(Boolean(osmTrailsUrl));
+      const off = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, routes: false, osmTrailsUrl, sport: 'ski' });
+      const vis = (id: string) => (off.layers.find((l) => l.id === id)?.layout as { visibility?: string } | undefined)?.visibility;
+      expect(vis('trail-path')).toBe('visible');
+      if (osmTrailsUrl) {
+        expect(vis('osm-skitour')).toBe('none');
+        expect(vis('osm-trail')).toBe('visible');
+      }
     }
-    const tour = osmTrailLayers(true, 'ski').find((l) => l.id === 'osm-skitour');
+    const tour = osmSkiRouteLayers(true).find((l) => l.id === 'osm-skitour');
     const downhill = osmTrailLayers(true, 'ski').find((l) => l.id === 'osm-piste-downhill');
     expect(tour && 'source-layer' in tour && tour['source-layer']).toBe('piste');
     const match = (l: typeof tour, type: string) => featureFilter((l as unknown as { filter: never }).filter, 'layers[0].filter').filter({ zoom: 13 } as never, { type: 2, properties: { type } } as never);

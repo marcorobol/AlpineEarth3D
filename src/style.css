@@ -329,6 +329,10 @@ output,
   background: none;
 }
 
+.rail-btn[hidden] {
+  display: none;
+}
+
 .rail-btn:hover,
 .icon-btn:hover {
   background: rgba(29, 42, 54, 0.08);

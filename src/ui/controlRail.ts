@@ -47,7 +47,8 @@ export class ControlRail {
   /**
    * Interruttori a portata di mano (rilievo di edifici e alberi, nomi, curve di livello, ombreggiatura, qualità).
    */
-  addToggles(items: { label: string; icon: string; on: boolean; onChange(on: boolean): void; confirm?: () => Promise<boolean> }[]): void {
+  /** Pulsanti acceso/spento, nell'ordine dato; restituisce i pulsanti (per nasconderli o aggiornarli). */
+  addToggles(items: { label: string; icon: string; on: boolean; onChange(on: boolean): void; confirm?: () => Promise<boolean> }[]): HTMLButtonElement[] {
     const group = h('div', { class: 'rail-group' }, items.map((it) => {
       const b = h('button', { type: 'button', class: 'rail-btn toggle-btn', title: it.label, 'aria-label': it.label, 'aria-pressed': String(it.on) }, [svg(it.icon)]);
       b.addEventListener('click', async () => {
@@ -60,6 +61,7 @@ export class ControlRail {
       return b;
     }));
     this.root.insertBefore(group, this.root.querySelector('.slider-group'));
+    return [...group.querySelectorAll('button')] as HTMLButtonElement[];
   }
 
   /** Stato del pulsante posizione: spento, in attesa del dispositivo, attivo. */

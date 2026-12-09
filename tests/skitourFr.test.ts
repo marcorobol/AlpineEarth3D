@@ -6,6 +6,7 @@ import { skitourFrFacts, skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID,
 import { skitourLayers } from '../src/map/skitours';
 import { buildStyle, trailStack } from '../src/map/style';
 import { DEM_ARCHIVES } from '../worker/dem';
+import { selectedLayers, SELECTED_LAYER_IDS } from '../src/ui/skitourCard';
 
 describe('skitour.fr topo tracks', () => {
   const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://x.example/c2c.geojson', skitourFrUrl: 'https://w.example/dem/skitour-topos.pmtiles' };
@@ -32,6 +33,23 @@ describe('skitour.fr topo tracks', () => {
     expect(a).toContain('CC BY-SA 4.0');
     expect(a).toContain('creativecommons.org/licenses/by-sa/4.0');
     expect(a).toContain('semplificate');
+  });
+
+  it('routes toggle: itineraries hidden, trails kept', () => {
+    const st = buildStyle({ ...o, sport: 'ski', routes: false });
+    const vis = (id: string) => (st.layers.find((l) => l.id === id)?.layout as { visibility?: string }).visibility;
+    expect(vis('skitour-fr-track')).toBe('none');
+    expect(vis('c2c-skitour-point')).toBe('none');
+    expect(vis('trail-path')).toBe('visible');
+  });
+
+  it('selected itinerary: valid layers on both sources', () => {
+    const ski = buildStyle({ ...o, sport: 'ski' });
+    const fr = selectedLayers(SKITOUR_FR_SOURCE_ID, 'track', 8867);
+    const c2c = selectedLayers('c2c-skitours', undefined, 12);
+    expect(fr.map((l) => l.id)).toEqual(SELECTED_LAYER_IDS.slice(0, 2));
+    expect(c2c.map((l) => l.id)).toEqual([...SELECTED_LAYER_IDS]);
+    for (const extra of [fr, c2c]) expect(validateStyleMin({ ...ski, layers: [...ski.layers, ...extra] })).toEqual([]);
   });
 
   it('archive served by the Worker', () => {

@@ -7,7 +7,7 @@ import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID } from './skitourFr';
-import { osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
+import { osmSkiRouteLayers, osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { cascadeUrl } from './cascade';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -39,6 +39,8 @@ export interface StyleOptions {
   skitoursUrl?: string;
   /** Archivio delle tracce dei topo skitour.fr (skitourFr.ts): solo in modalità Scialpinismo. */
   skitourFrUrl?: string;
+  /** Itinerari di scialpinismo (OSM, skitour.fr, Camptocamp) visibili; senza valore come `trails`. */
+  routes?: boolean;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -142,11 +144,12 @@ export function drawRank(s: ImagerySource): number {
  * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM del Nord-Est: tutti sotto i nomi.
  * Usato anche per cambiare attività senza ricostruire lo stile.
  */
-export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false): LayerSpecification[] {
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, routes = visible): LayerSpecification[] {
   const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport);
   if (sport !== 'ski') return base;
-  // Topo skitour.fr e, sopra, itinerari Camptocamp sopra i sentieri, solo in Scialpinismo e se la sorgente c'è.
-  return [...base, ...(skitourFr ? skitourFrLayers(visible) : []), ...(skitours ? skitourLayers(visible) : [])];
+  // Itinerari sopra i sentieri, solo in Scialpinismo, con un interruttore a parte (`routes`): OSM, poi topo
+  // skitour.fr e in cima Camptocamp, ognuno se la sua sorgente c'è.
+  return [...base, ...(osmTrails ? osmSkiRouteLayers(routes) : []), ...(skitourFr ? skitourFrLayers(routes) : []), ...(skitours ? skitourLayers(routes) : [])];
 }
 
 export function buildStyle(o: StyleOptions): StyleSpecification {
@@ -209,7 +212,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   if (skitours && o.skitoursUrl) sources[SKITOURS_SOURCE_ID] = skitoursSource(o.skitoursUrl);
   const skitourFr = o.sport === 'ski' && Boolean(o.skitourFrUrl);
   if (skitourFr && o.skitourFrUrl) sources[SKITOUR_FR_SOURCE_ID] = skitourFrSource(o.skitourFrUrl);
-  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr), ...labelLayers(o.labels ?? false));
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.routes ?? o.trails ?? false), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

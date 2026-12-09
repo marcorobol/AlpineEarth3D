@@ -152,24 +152,17 @@ const PISTE_COLOR: ExpressionSpecification = [
 ];
 
 /**
- * Scialpinismo dallo strato `piste` dell'archivio (piste:type di OSM). In evidenza gli itinerari `skitour`, rossi
- * tratteggiati su alone bianco con il nome; piste da discesa (per colore di difficoltà) e da fondo attenuate, per
- * orientarsi e per evitarle in salita; sentieri estivi grigi sottili. Le relazioni route=ski non si usano: nel
+ * Scialpinismo dallo strato `piste` dell'archivio (piste:type di OSM): sentieri come in escursionismo (dal
+ * 2026-12-09: gli itinerari hanno un interruttore a parte, prima i sentieri erano grigi attenuati e quasi invisibili
+ * sulle foto), piste da discesa (per colore di difficoltà) e da fondo attenuate, per orientarsi e per evitarle in
+ * salita. Gli itinerari `skitour` sono in osmSkiRouteLayers. Le relazioni route=ski non si usano: nel
  * Trentino-Alto Adige sono quasi tutte anelli da fondo (misurato 2026-12-09, vedi SOURCES.md).
  */
 function skiLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const piste = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'piste', layout: { visibility } } as const;
-  const trail = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'trail', layout: { visibility } } as const;
   return [
-    {
-      ...trail,
-      id: 'osm-ski-summer',
-      type: 'line',
-      minzoom: 12,
-      filter: ['in', ['get', 'hw'], ['literal', FOOT]],
-      paint: { 'line-color': '#5d6670', 'line-opacity': 0.45, 'line-width': width(0.5, 1.2) },
-    },
+    ...hikingLayers(visible),
     {
       ...piste,
       id: 'osm-piste-nordic',
@@ -187,6 +180,14 @@ function skiLayers(visible: boolean): LayerSpecification[] {
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': PISTE_COLOR, 'line-opacity': 0.45, 'line-width': width(1, 3) },
     },
+  ];
+}
+
+/** Itinerari OSM `skitour`, rossi tratteggiati su alone bianco con il nome (interruttore "Itinerari"). */
+export function osmSkiRouteLayers(visible: boolean): LayerSpecification[] {
+  const visibility = visible ? 'visible' : 'none';
+  const piste = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'piste', layout: { visibility } } as const;
+  return [
     {
       ...piste,
       id: 'osm-skitour-casing',

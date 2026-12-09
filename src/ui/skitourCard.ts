@@ -1,5 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
-import { SKITOUR_HIT_LAYERS, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
+import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
@@ -23,6 +23,29 @@ export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollec
 }
 
 const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS];
+/** Itinerario della scheda aperta, in grassetto sopra gli altri. */
+export const SELECTED_LAYER_IDS = ['route-selected-casing', 'route-selected', 'route-selected-point'] as const;
+
+/** Colore dell'itinerario scelto: giallo su bordo scuro, diverso da tutte le tracce (arancione, petrolio, rosso). */
+export const SELECTED_COLOR = '#ffd21f';
+
+/**
+ * Strati che evidenziano l'itinerario `id` della sorgente: traccia spessa gialla su bordo scuro; per la copia
+ * Camptocamp anche un anello attorno al punto.
+ */
+export function selectedLayers(source: string, sourceLayer: string | undefined, id: number): maplibregl.LayerSpecification[] {
+  const same: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], id];
+  const line: maplibregl.ExpressionSpecification = ['all', same, ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]]];
+  const point: maplibregl.ExpressionSpecification = ['all', same, ['==', ['geometry-type'], 'Point']];
+  const src = sourceLayer ? { source, 'source-layer': sourceLayer } : { source };
+  const lineLayout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+  return [
+    { ...src, id: SELECTED_LAYER_IDS[0], type: 'line', filter: line, layout: lineLayout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } },
+    { ...src, id: SELECTED_LAYER_IDS[1], type: 'line', filter: line, layout: lineLayout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } },
+    // Il punto della copia Camptocamp (tutti gli itinerari ne hanno uno, non tutti la traccia).
+    ...(sourceLayer ? [] : [{ ...src, id: SELECTED_LAYER_IDS[2], type: 'circle', filter: point, paint: { 'circle-color': 'rgba(0,0,0,0)', 'circle-radius': 11, 'circle-stroke-color': SELECTED_COLOR, 'circle-stroke-width': 3.5 } } as maplibregl.LayerSpecification]),
+  ] as maplibregl.LayerSpecification[];
+}
 
 /**
  * Scheda degli itinerari di scialpinismo Camptocamp: clic su punto o traccia → dati dell'itinerario e, se c'è il
@@ -54,7 +77,9 @@ export class SkitourCard {
     const f = this.map.queryRenderedFeatures(box, { layers })[0];
     if (!f) return;
     if (f.source === SKITOUR_FR_SOURCE_ID) {
-      this.show(e.lngLat, skitourFrContent(f.properties as SkitourFrProps));
+      const fp = f.properties as SkitourFrProps;
+      this.show(e.lngLat, skitourFrContent(fp));
+      this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, 'track', Number(fp.id)));
       return;
     }
     const p = f.properties as SkitourProps;
@@ -75,6 +100,7 @@ export class SkitourCard {
       ]),
     ]);
     this.show(e.lngLat, content);
+    this.select(selectedLayers(SKITOURS_SOURCE_ID, undefined, Number(p.id)));
     if (this.workerUrl) void this.loadOutings(p.id, outings);
   }
 
@@ -143,8 +169,14 @@ export class SkitourCard {
     });
   }
 
+  /** Disegna l'itinerario scelto sopra gli altri strati, finché la scheda resta aperta. */
+  private select(layers: maplibregl.LayerSpecification[]): void {
+    for (const l of layers) this.map.addLayer(l);
+  }
+
   private clearTracks(): void {
     this.request++;
+    for (const id of SELECTED_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of OUTINGS_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(OUTINGS_SOURCE_ID)) this.map.removeSource(OUTINGS_SOURCE_ID);
   }

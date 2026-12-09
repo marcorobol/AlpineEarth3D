@@ -89,6 +89,8 @@ interface AppState {
   hillshade: boolean;
   labels: boolean;
   trails: boolean;
+  /** Itinerari di scialpinismo (interruttore a parte, visibile solo in Scialpinismo). */
+  routes: boolean;
   sport: Sport;
   contours: boolean;
   stats: boolean;
@@ -108,6 +110,7 @@ const defaults: AppState = {
   hillshade: false,
   labels: true,
   trails: true,
+  routes: true,
   sport: 'hiking',
   contours: false,
   stats: false,
@@ -275,7 +278,7 @@ const sheet = new LayersSheet(
   },
 );
 // Interruttori a portata di mano, nella colonna a destra.
-rail.addToggles([
+const railToggles = rail.addToggles([
   {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
@@ -296,6 +299,16 @@ rail.addToggles([
     on: state.trails,
     onChange: (on) => {
       state.trails = on;
+      save();
+      applyTrails();
+    },
+  },
+  {
+    label: 'Itinerari di scialpinismo (Camptocamp, skitour.fr, OpenStreetMap)',
+    icon: ICON.route,
+    on: state.routes,
+    onChange: (on) => {
+      state.routes = on;
       save();
       applyTrails();
     },
@@ -351,6 +364,10 @@ rail.addToggles([
     },
   },
 ]);
+/** Il pulsante degli itinerari serve solo in Scialpinismo. */
+const routesButton = railToggles[2];
+const showRoutesButton = (): void => void (routesButton.hidden = state.sport !== 'ski');
+showRoutesButton();
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
@@ -379,6 +396,7 @@ sheet.addSection(
   new SportPicker(state.sport, (sport) => {
     state.sport = sport;
     save();
+    showRoutesButton();
     // Con l'interruttore spento la scelta vale per quando si riaccende.
     applyTrails();
   }).root,
@@ -514,6 +532,7 @@ function styleNow(): maplibregl.StyleSpecification {
     hillshade: hillshadeOn(),
     labels: state.labels,
     trails: state.trails,
+    routes: state.routes,
     osmTrailsUrl,
     sport: state.sport,
     skitoursUrl,
@@ -537,7 +556,7 @@ function applyTrails(): void {
   if (state.sport === 'ski' && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
   if (state.sport === 'ski' && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr)) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.routes)) map.addLayer(l, before);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
