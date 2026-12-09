@@ -98,6 +98,9 @@ const RULES: { test: RegExp; credit: (full: string) => ShortCredit }[] = [
   { test: /OpenFreeMap/, credit: () => ({ text: 'OpenFreeMap' }) },
   { test: /OpenMapTiles/, credit: () => ({ text: 'OpenMapTiles' }) },
   { test: /OpenStreetMap/, credit: () => OSM },
+  // Itinerari e uscite: solo il sito nella riga breve; autori e licenze nell'elenco completo.
+  { test: /Camptocamp/, credit: () => ({ text: 'Camptocamp.org', href: 'https://www.camptocamp.org' }) },
+  { test: /skitour\.fr/, credit: () => ({ text: 'skitour.fr', href: 'https://skitour.fr' }) },
 ];
 
 export const stripTags = (html: string): string =>

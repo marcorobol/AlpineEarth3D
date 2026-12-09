@@ -53,4 +53,14 @@ describe('composite terrain credit', () => {
     expect(at([7.7, 45.98, 7.8, 46.05])).toEqual(['Mapterhorn']);
     expect(at([11.78, 46.47, 11.84, 46.5])).toEqual(['Prov. Bolzano', 'PAT Trento', 'Mapterhorn']);
   });
+
+  it('ski touring sources: only the site name in the short line', () => {
+    const c = shortCredits([
+      '<a href="https://www.camptocamp.org">Camptocamp.org</a> e autori, itinerari di scialpinismo (<a href="x">CC BY-SA 3.0, ODbL</a>)',
+      'Uscite: <a href="https://www.camptocamp.org">Camptocamp.org</a> e autori (CC BY-NC-ND)',
+      '<a href="https://skitour.fr">skitour.fr</a> e autori, topo di scialpinismo (<a href="x">CC BY-SA 4.0</a>, tracce semplificate)',
+    ]).map((x) => x.text);
+    expect(c).toEqual(['Camptocamp.org', 'skitour.fr']);
+  });
 });
+
