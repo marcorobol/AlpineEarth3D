@@ -102,7 +102,6 @@ export class SkitourCard {
     const content = h('div', { class: 'strava-pop' }, [
       h('strong', {}, [p.name ?? 'Itinerario']),
       ...skitourFacts(p).map((row) => h('div', {}, [row])),
-      ...(p.track ? [] : [h('div', { class: 'strava-pop-more' }, ['Senza traccia: il punto è indicativo.'])]),
       outings,
       h('div', { class: 'skitour-credit' }, [
         h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Camptocamp']),
