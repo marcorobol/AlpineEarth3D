@@ -111,7 +111,7 @@ export class SkitourCard {
         ', ',
         // Camptocamp chiede autore, link al documento, nome e link della licenza (articolo 106728, "Copy from Camptocamp").
         h('a', { href: LICENSE_URL['CC-BY-SA-3.0'], target: '_blank', rel: 'noopener' }, ['CC BY-SA 3.0']),
-        '. Verifica condizioni e bollettino.',
+        '.',
       ]),
     ]);
     this.show(content);
@@ -246,7 +246,7 @@ export function skitourFrContent(p: SkitourFrProps): HTMLElement {
       h('a', { href: 'https://skitour.fr', target: '_blank', rel: 'noopener' }, ['skitour.fr']),
       ', ',
       h('a', { href: LICENSE_CC_BY_SA_4, target: '_blank', rel: 'noopener' }, ['CC BY-SA 4.0']),
-      ' (traccia semplificata). Verifica condizioni e bollettino.',
+      ' (traccia semplificata).',
     ]),
   ]);
 }
