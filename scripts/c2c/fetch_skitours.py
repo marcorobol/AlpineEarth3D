@@ -76,6 +76,14 @@ def props(r):
     return {k: v for k, v in p.items() if v is not None and v != ''}
 
 
+LICENSE = {
+    "license": "Testo e dati CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Questa copia ridotta resta sotto le stesse licenze.",
+    "authors": "Contributori di Camptocamp.org: autori e cronologia di ogni itinerario su https://www.camptocamp.org/routes/<id> (proprietà id).",
+    "licenseInfo": "https://www.camptocamp.org/articles/106728",
+    "changes": "Solo scialpinismo nel riquadro bbox3857; campi scelti; tracce semplificate a 15 m (Douglas-Peucker); coordinate in lon/lat. Script: scripts/c2c/fetch_skitours.py",
+}
+
+
 def main():
     out = sys.argv[1]
     routes, off = [], 0
@@ -116,6 +124,8 @@ def main():
     fc = {
         'type': 'FeatureCollection',
         'source': 'Camptocamp.org, itinerari collaborativi (testo CC BY-SA 3.0, coordinate CC BY-SA 3.0 e ODbL)',
+        # Licenze: la copia si ridistribuisce con il sito, quindi va con autori e licenze (CC BY-SA 3.0, ODbL).
+        **LICENSE,
         'fetched': time.strftime('%Y-%m-%d'),
         'bbox3857': BBOX,
         'features': features,

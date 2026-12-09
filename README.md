@@ -213,3 +213,9 @@ Dal pannello Livelli si attivano le misure: frame al secondo, primo caricamento,
 ## Licenza
 
 Codice sotto licenza MIT (vedi `LICENSE`). Ortofoto e dati altimetrici non fanno parte del codice: restano sotto le licenze delle rispettive fonti, elencate in `SOURCES.md` (EOxCloudless solo per uso non commerciale).
+
+Dati derivati distribuiti con il sito, non coperti dalla licenza MIT:
+
+- `public/routes/c2c-skitours.geojson`, copia ridotta degli itinerari di scialpinismo di [Camptocamp.org](https://www.camptocamp.org) (autori: contributori di Camptocamp.org; per ogni itinerario `https://www.camptocamp.org/routes/<id>`). Testo e dati [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ([licenze di Camptocamp](https://www.camptocamp.org/articles/106728)); la copia resta sotto le stesse licenze. Modifiche: solo scialpinismo nel riquadro dello script, campi scelti, tracce semplificate a 15 m, coordinate in lon/lat. Si rifà con `scripts/c2c/fetch_skitours.py` (vedi sopra).
+- Archivio dei sentieri `osm-trails.pmtiles` (servito dal Worker su `/dem/osm-trails.pmtiles`): database derivato da [OpenStreetMap](https://www.openstreetmap.org/copyright), © contributori OpenStreetMap, sotto [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Come chiede l'ODbL (4.6) per l'uso pubblico di un database derivato, si mette a disposizione il metodo per rifarlo dall'estratto Geofabrik: `scripts/osm/extract_trails.py` e `scripts/build-trail-tiles.ts` (comandi sopra). Il Worker serve il file solo alle origini ammesse.
+- Le tracce delle uscite Camptocamp (CC BY-NC-ND 3.0) non sono copiate: il Worker le passa così come sono quando si apre la scheda, con autore e licenza di ciascuna.

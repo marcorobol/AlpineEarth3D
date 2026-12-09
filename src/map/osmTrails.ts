@@ -23,7 +23,8 @@ export const OSM_TRAILS_POLYGON: GeoJSON.Polygon = { type: 'Polygon', coordinate
 export const osmTrailsSource = (url: string): SourceSpecification => ({
   type: 'vector',
   url: `pmtiles://${url}`,
-  attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (sentieri)',
+  // ODbL: l'archivio è un database derivato, sotto la stessa licenza (README, "Licenza").
+  attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© contributori OpenStreetMap</a> (sentieri, ODbL)',
 });
 
 const FOOT = ['path', 'footway', 'steps', 'bridleway', 'via_ferrata', 'other'];

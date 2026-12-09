@@ -35,7 +35,7 @@ export const skitoursSource = (url: string): SourceSpecification => ({
   type: 'geojson',
   data: url,
   attribution:
-    '<a href="https://www.camptocamp.org" target="_blank" rel="noopener">Camptocamp.org</a> e autori, itinerari di scialpinismo (<a href="https://www.camptocamp.org/articles/106728/it" target="_blank" rel="noopener">CC BY-SA, ODbL</a>)',
+    '<a href="https://www.camptocamp.org" target="_blank" rel="noopener">Camptocamp.org</a> e autori, itinerari di scialpinismo (<a href="https://www.camptocamp.org/articles/106728/it" target="_blank" rel="noopener">CC BY-SA 3.0, ODbL</a>)',
 });
 
 /** Classe Toponeige (1–5) dalla difficoltà "3.2"; 0 se assente. */
