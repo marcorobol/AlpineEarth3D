@@ -42,7 +42,6 @@ import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
-import { SportPicker } from './ui/sportPicker';
 import { SKITOURS_FILE, SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
 import { SKITOUR_FR_ARCHIVE } from './config/skitourFr';
@@ -88,10 +87,11 @@ interface AppState {
   terrain: TerrainMode;
   hillshade: boolean;
   labels: boolean;
+  /** Strade e sentieri visibili, nello stile di `sport` (pulsante a tre stati: escursionismo, bici, spento). */
   trails: boolean;
-  /** Itinerari di scialpinismo (interruttore a parte, visibile solo in Scialpinismo). */
-  routes: boolean;
   sport: Sport;
+  /** Scialpinismo: piste e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa (interruttore a parte). */
+  ski: boolean;
   contours: boolean;
   stats: boolean;
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
@@ -110,8 +110,8 @@ const defaults: AppState = {
   hillshade: false,
   labels: true,
   trails: true,
-  routes: true,
   sport: 'hiking',
+  ski: false,
   contours: false,
   stats: false,
   slope: false,
@@ -127,6 +127,9 @@ const state: AppState = (() => {
     delete (saved as Record<string, unknown>).exaggeration; // controllo rimosso: rilievo sempre in scala reale
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
+    // Fino al 2026-12-09 lo scialpinismo era una terza attività: ora è un interruttore a parte.
+    if ((s.sport as string) === 'ski') s.ski = true;
+    delete (s as Record<string, unknown>).routes;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
     // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
@@ -278,7 +281,7 @@ const sheet = new LayersSheet(
   },
 );
 // Interruttori a portata di mano, nella colonna a destra.
-const railToggles = rail.addToggles([
+rail.addToggles([
   {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
@@ -294,21 +297,24 @@ const railToggles = rail.addToggles([
     },
   },
   {
-    label: 'Strade, sentieri e impianti a fune',
-    icon: ICON.trail,
-    on: state.trails,
-    onChange: (on) => {
-      state.trails = on;
+    // Strade, sentieri e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
+    kind: 'cycle',
+    icon: ICON.trailBike,
+    modes: [...SPORTS, { id: 'off', label: 'Strade e sentieri spenti' }],
+    value: state.trails ? state.sport : 'off',
+    onChange: (mode) => {
+      state.trails = mode !== 'off';
+      if (mode !== 'off') state.sport = mode as Sport;
       save();
       applyTrails();
     },
   },
   {
-    label: 'Itinerari di scialpinismo (Camptocamp, skitour.fr, OpenStreetMap)',
-    icon: ICON.route,
-    on: state.routes,
+    label: 'Scialpinismo: itinerari Camptocamp, skitour.fr e OpenStreetMap, piste',
+    icon: ICON.ski,
+    on: state.ski,
     onChange: (on) => {
-      state.routes = on;
+      state.ski = on;
       save();
       applyTrails();
     },
@@ -364,10 +370,6 @@ const railToggles = rail.addToggles([
     },
   },
 ]);
-/** Il pulsante degli itinerari serve solo in Scialpinismo. */
-const routesButton = railToggles[2];
-const showRoutesButton = (): void => void (routesButton.hidden = state.sport !== 'ski');
-showRoutesButton();
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
@@ -392,15 +394,6 @@ const zoneDownloader: ZoneDownloader = {
   run: (plan, signal, onProgress) => runDownload(plan, downloadEnv, signal, onProgress),
 };
 const offline = new OfflinePanel(zoneDownloader);
-sheet.addSection(
-  new SportPicker(state.sport, (sport) => {
-    state.sport = sport;
-    save();
-    showRoutesButton();
-    // Con l'interruttore spento la scelta vale per quando si riaccende.
-    applyTrails();
-  }).root,
-);
 // Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
 const stravaPanel = new StravaPanel(
   { tracks: state.stravaTracks, heat: state.stravaHeat },
@@ -532,7 +525,7 @@ function styleNow(): maplibregl.StyleSpecification {
     hillshade: hillshadeOn(),
     labels: state.labels,
     trails: state.trails,
-    routes: state.routes,
+    ski: state.ski,
     osmTrailsUrl,
     sport: state.sport,
     skitoursUrl,
@@ -545,18 +538,18 @@ function styleNow(): maplibregl.StyleSpecification {
 }
 
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
-const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true).map((l) => l.id))));
+const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true, true).map((l) => l.id))));
 
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
   // Sotto le attività (importate e Strava) e i nomi.
   const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
-  // La copia Camptocamp si scarica solo la prima volta che si sceglie Scialpinismo.
-  if (state.sport === 'ski' && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
-  if (state.sport === 'ski' && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
+  // La copia Camptocamp si scarica solo la prima volta che si accende lo scialpinismo.
+  if (state.ski && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
+  if (state.ski && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.routes)) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.ski)) map.addLayer(l, before);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */

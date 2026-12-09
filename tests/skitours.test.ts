@@ -28,13 +28,13 @@ describe('Camptocamp ski tours', () => {
     }
   });
 
-  it('only in ski mode, valid style, source added', () => {
+  it('only with the ski toggle, valid style, source added', () => {
     const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://x.example/data/c2c-skitours.geojson' };
-    const ski = buildStyle({ ...o, sport: 'ski' });
+    const ski = buildStyle({ ...o, ski: true });
     expect(validateStyleMin(ski)).toEqual([]);
     expect(ski.sources[SKITOURS_SOURCE_ID]).toBeDefined();
     for (const l of skitourLayers(true)) expect(ski.layers.map((x) => x.id)).toContain(l.id);
-    const hiking = buildStyle({ ...o, sport: 'hiking' });
+    const hiking = buildStyle({ ...o, ski: false });
     expect(hiking.sources[SKITOURS_SOURCE_ID]).toBeUndefined();
     expect(hiking.layers.some((l) => l.id.startsWith('c2c-'))).toBe(false);
   });

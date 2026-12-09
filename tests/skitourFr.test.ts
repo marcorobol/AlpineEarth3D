@@ -11,20 +11,20 @@ import { selectedLayers, SELECTED_LAYER_IDS } from '../src/ui/skitourCard';
 describe('skitour.fr topo tracks', () => {
   const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, skitoursUrl: 'https://x.example/c2c.geojson', skitourFrUrl: 'https://w.example/dem/skitour-topos.pmtiles' };
 
-  it('only in ski mode with the archive, valid style, under the Camptocamp layers', () => {
-    const ski = buildStyle({ ...o, sport: 'ski' });
+  it('only with the ski toggle and the archive, valid style, under the Camptocamp layers', () => {
+    const ski = buildStyle({ ...o, ski: true });
     expect(validateStyleMin(ski)).toEqual([]);
     expect(ski.sources[SKITOUR_FR_SOURCE_ID]).toEqual(skitourFrSource(o.skitourFrUrl));
     const ids = ski.layers.map((l) => l.id);
     for (const l of skitourFrLayers(true)) expect(ids).toContain(l.id);
     expect(ids.indexOf('skitour-fr-name')).toBeLessThan(ids.indexOf(skitourLayers(true)[0].id));
-    const hiking = buildStyle({ ...o, sport: 'hiking' });
+    const hiking = buildStyle({ ...o, ski: false });
     expect(hiking.sources[SKITOUR_FR_SOURCE_ID]).toBeUndefined();
     expect(hiking.layers.some((l) => l.id.startsWith('skitour-fr'))).toBe(false);
-    const noArchive = buildStyle({ ...o, sport: 'ski', skitourFrUrl: undefined });
+    const noArchive = buildStyle({ ...o, ski: true, skitourFrUrl: undefined });
     expect(noArchive.sources[SKITOUR_FR_SOURCE_ID]).toBeUndefined();
     expect(noArchive.layers.some((l) => l.id.startsWith('skitour-fr'))).toBe(false);
-    expect(trailStack(true, 'ski', false, false, true).some((l) => l.id === 'skitour-fr-track')).toBe(true);
+    expect(trailStack(true, 'hiking', false, false, true, true).some((l) => l.id === 'skitour-fr-track')).toBe(true);
   });
 
   it('attribution names source, licence and the change', () => {
@@ -35,16 +35,19 @@ describe('skitour.fr topo tracks', () => {
     expect(a).toContain('semplificate');
   });
 
-  it('routes toggle: itineraries hidden, trails kept', () => {
-    const st = buildStyle({ ...o, sport: 'ski', routes: false });
-    const vis = (id: string) => (st.layers.find((l) => l.id === id)?.layout as { visibility?: string }).visibility;
-    expect(vis('skitour-fr-track')).toBe('none');
-    expect(vis('c2c-skitour-point')).toBe('none');
-    expect(vis('trail-path')).toBe('visible');
+  it('ski toggle independent of the trail map: itineraries over mtb trails or over no trails', () => {
+    const vis = (st: ReturnType<typeof buildStyle>, id: string) => (st.layers.find((l) => l.id === id)?.layout as { visibility?: string } | undefined)?.visibility;
+    const off = buildStyle({ ...o, trails: false, ski: true });
+    expect(vis(off, 'trail-path')).toBe('none');
+    expect(vis(off, 'skitour-fr-track')).toBe('visible');
+    expect(vis(off, 'c2c-skitour-point')).toBe('visible');
+    const mtb = buildStyle({ ...o, sport: 'mtb', ski: true });
+    expect(validateStyleMin(mtb)).toEqual([]);
+    expect(vis(mtb, 'skitour-fr-track')).toBe('visible');
   });
 
   it('selected itinerary: valid layers on both sources', () => {
-    const ski = buildStyle({ ...o, sport: 'ski' });
+    const ski = buildStyle({ ...o, ski: true });
     const fr = selectedLayers(SKITOUR_FR_SOURCE_ID, 'track', 8867);
     const c2c = selectedLayers('c2c-skitours', undefined, 12);
     expect(fr.map((l) => l.id)).toEqual(SELECTED_LAYER_IDS.slice(0, 2));

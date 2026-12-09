@@ -9,12 +9,14 @@ import { OSM_TRAILS_REGION } from '../config/osmTrails';
  */
 export const OSM_TRAILS_SOURCE_ID = 'osm-trails';
 
-/** Attività scelta nel pannello Livelli: cambia quali sentieri e percorsi si evidenziano e come. */
-export type Sport = 'hiking' | 'mtb' | 'ski';
-export const SPORTS: { id: Sport; label: string; summary: string }[] = [
-  { id: 'hiking', label: 'Escursionismo', summary: 'Numeri dei sentieri, difficoltà T1–T6, ferrate, Alte Vie' },
-  { id: 'mtb', label: 'Mountain bike', summary: 'Difficoltà MTB S0–S5, itinerari MTB numerati' },
-  { id: 'ski', label: 'Scialpinismo', summary: 'Itinerari Camptocamp e OSM, piste da discesa e da fondo; meglio con le pendenze' },
+/**
+ * Mappa di strade e sentieri (pulsante a tre stati nella colonna a destra: escursionismo, bici, spento): cambia
+ * quali sentieri e percorsi si evidenziano e come. Lo scialpinismo è un interruttore a parte (style.ts).
+ */
+export type Sport = 'hiking' | 'mtb';
+export const SPORTS: { id: Sport; label: string }[] = [
+  { id: 'hiking', label: 'Strade e sentieri per l’escursionismo' },
+  { id: 'mtb', label: 'Strade e sentieri per la mountain bike' },
 ];
 
 /** Poligono del Nord-Est per l'espressione `within` (filtri degli strati OpenFreeMap). */
@@ -65,7 +67,7 @@ export const mtbScale = (field: string): ExpressionSpecification => ['to-number'
 export const MTB_COLOR = (scale: ExpressionSpecification): ExpressionSpecification => ['step', scale, '#9aa3ab', 0, '#2e9e3e', 1, '#1f6fd1', 2, '#d8262c', 3, '#111111', 4, '#5b1a7a'];
 
 export function osmTrailLayers(visible: boolean, sport: Sport = 'hiking'): LayerSpecification[] {
-  return sport === 'mtb' ? mtbLayers(visible) : sport === 'ski' ? skiLayers(visible) : hikingLayers(visible);
+  return sport === 'mtb' ? mtbLayers(visible) : hikingLayers(visible);
 }
 
 /** Numero del percorso lungo il tracciato, su alone bianco come i segnavia; più percorsi: "601 · 627". */
@@ -152,17 +154,15 @@ const PISTE_COLOR: ExpressionSpecification = [
 ];
 
 /**
- * Scialpinismo dallo strato `piste` dell'archivio (piste:type di OSM): sentieri come in escursionismo (dal
- * 2026-12-09: gli itinerari hanno un interruttore a parte, prima i sentieri erano grigi attenuati e quasi invisibili
- * sulle foto), piste da discesa (per colore di difficoltà) e da fondo attenuate, per orientarsi e per evitarle in
- * salita. Gli itinerari `skitour` sono in osmSkiRouteLayers. Le relazioni route=ski non si usano: nel
+ * Piste dallo strato `piste` dell'archivio (piste:type di OSM), con l'interruttore dello scialpinismo e sopra
+ * qualunque mappa dei sentieri: da discesa (per colore di difficoltà) e da fondo attenuate, per orientarsi e per
+ * evitarle in salita. Gli itinerari `skitour` sono in osmSkiRouteLayers. Le relazioni route=ski non si usano: nel
  * Trentino-Alto Adige sono quasi tutte anelli da fondo (misurato 2026-12-09, vedi SOURCES.md).
  */
-function skiLayers(visible: boolean): LayerSpecification[] {
+export function osmPisteLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const piste = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'piste', layout: { visibility } } as const;
   return [
-    ...hikingLayers(visible),
     {
       ...piste,
       id: 'osm-piste-nordic',

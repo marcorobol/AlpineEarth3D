@@ -13,8 +13,16 @@ export const ICON = {
   tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
   /** Strade e sentieri. */
   trail: s('<path d="M5 21c2-4 6-5 6-9s-4-5-2-9"/><path d="M15 21c-1-3 1-5 3-7s1-5-1-7" stroke-dasharray="2 2.2"/>'),
-  /** Itinerari: traccia da un punto a una bandierina in cima. */
-  route: s('<circle cx="5.5" cy="19" r="2"/><path d="M7.5 18.5c4-1 3-5 6.5-6.5s3.5-3 3.5-5.5"/><path d="M17.5 7V2.5l4 1.8-4 1.8"/>'),
+  /** Scialpinismo: due sci paralleli con la punta rialzata e gli attacchi. */
+  ski: s('<path d="M2.5 16.5 14.5 4.5c1-1 2.7-.8 2.9.6"/><path d="M7.5 21.5 19.5 9.5c1-1 2.7-.8 2.9.6"/><path d="M7.4 9.4l2.2 2.2M12.4 14.4l2.2 2.2" stroke-width="2.6"/>'),
+  /**
+   * Strade e sentieri: sentiero a sinistra, bici a destra (pulsante a tre stati; il CSS evidenzia `.g-hiking` o
+   * `.g-mtb` secondo `data-mode`).
+   */
+  trailBike:
+    '<svg viewBox="0 0 40 24" width="34" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<g class="g-hiking"><path d="M4 21c2-4 6-5 6-9s-4-5-2-9"/><path d="M14 21c-1-3 1-5 3-7s1-5-1-7" stroke-dasharray="2 2.2"/></g>' +
+    '<g class="g-mtb"><circle cx="24.5" cy="16" r="4"/><circle cx="35" cy="16" r="4"/><path d="M24.5 16 28 9.5h5.5L35 16M28 9.5l2.5 6.5 3-6.5M26.5 7.5h3"/></g></svg>',
   /** Nomi di cime e paesi. */
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
   /** Curve di livello. */

@@ -5,7 +5,7 @@ import { SKI_COLOR } from './skitours';
  * Tracce dei topo di scialpinismo di skitour.fr (src/config/skitourFr.ts): archivio PMTiles con gli strati `track`
  * (linee semplificate a ~5 m, da z9) e `start` (primo punto della traccia). Dati collaborativi CC BY-SA 4.0 di
  * skitour.fr e autori; le condizioni dell'API chiedono il link alla risorsa e l'autore (scheda in skitourCard.ts).
- * Solo in modalità Scialpinismo, come la copia Camptocamp.
+ * Solo con l'interruttore dello scialpinismo, come la copia Camptocamp.
  */
 export const SKITOUR_FR_SOURCE_ID = 'skitour-fr';
 export const SKITOUR_FR_HIT_LAYERS = ['skitour-fr-start', 'skitour-fr-track'] as const;

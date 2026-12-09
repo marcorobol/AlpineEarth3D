@@ -851,6 +851,20 @@ output,
   background: rgba(224, 108, 125, 0.12);
 }
 
+/* Strade e sentieri: escursionismo → bici → spento; la parte dell'icona non scelta resta grigia e tenue. */
+.cycle-btn .g-hiking,
+.cycle-btn .g-mtb {
+  transition: opacity 0.15s;
+}
+.cycle-btn[data-mode='hiking'] .g-mtb,
+.cycle-btn[data-mode='mtb'] .g-hiking {
+  color: var(--notte-2);
+  opacity: 0.35;
+}
+.cycle-btn[data-mode='off'] g {
+  opacity: 0.55;
+}
+
 /* ------------------------------------------------ la mia posizione */
 .locate-btn[data-state='on'] {
   color: #2f7fe0;

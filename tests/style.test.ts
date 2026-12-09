@@ -193,25 +193,21 @@ describe('roads and trails', () => {
   });
 
   it('ski touring: skitour layers from the piste layer, valid with and without archive', async () => {
-    const { osmSkiRouteLayers, osmTrailLayers } = await import('../src/map/osmTrails');
+    const { osmPisteLayers, osmSkiRouteLayers } = await import('../src/map/osmTrails');
     const { featureFilter } = await import('@maplibre/maplibre-gl-style-spec');
     for (const osmTrailsUrl of ['https://w.example/dem/osm-trails.pmtiles', undefined]) {
-      const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl, sport: 'ski' });
+      const st = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl, ski: true });
       expect(validateStyleMin(st)).toEqual([]);
       const ids = st.layers.map((l) => l.id);
-      // Sentieri come in escursionismo (con l'archivio), itinerari con un interruttore a parte.
+      // Scialpinismo sopra la mappa dei sentieri scelta (qui escursionismo), piste e itinerari solo con l'archivio.
       expect(ids.includes('osm-trail-ref')).toBe(Boolean(osmTrailsUrl));
       expect(ids.includes('osm-skitour')).toBe(Boolean(osmTrailsUrl));
-      const off = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, routes: false, osmTrailsUrl, sport: 'ski' });
-      const vis = (id: string) => (off.layers.find((l) => l.id === id)?.layout as { visibility?: string } | undefined)?.visibility;
-      expect(vis('trail-path')).toBe('visible');
-      if (osmTrailsUrl) {
-        expect(vis('osm-skitour')).toBe('none');
-        expect(vis('osm-trail')).toBe('visible');
-      }
+      expect(ids.includes('osm-piste-downhill')).toBe(Boolean(osmTrailsUrl));
+      const off = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl });
+      expect(off.layers.some((l) => l.id.startsWith('osm-skitour') || l.id.startsWith('osm-piste'))).toBe(false);
     }
     const tour = osmSkiRouteLayers(true).find((l) => l.id === 'osm-skitour');
-    const downhill = osmTrailLayers(true, 'ski').find((l) => l.id === 'osm-piste-downhill');
+    const downhill = osmPisteLayers(true).find((l) => l.id === 'osm-piste-downhill');
     expect(tour && 'source-layer' in tour && tour['source-layer']).toBe('piste');
     const match = (l: typeof tour, type: string) => featureFilter((l as unknown as { filter: never }).filter, 'layers[0].filter').filter({ zoom: 13 } as never, { type: 2, properties: { type } } as never);
     expect(match(tour, 'skitour')).toBe(true);
