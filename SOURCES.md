@@ -357,5 +357,26 @@ Letto sulle pagine ufficiali (citazioni brevi; testo in inglese o tedesco dove i
 | Trento e Bolzano | FATTO (https://dati.trentino.it/dataset/lidar-rilievo-2006-2007-2008-link-al-servizio-di-download): LiDAR PAT CC BY 4.0. FATTO (https://data.civis.bz.it/dataset/ortofoto-2023, …/ortofoto-2020): campo licenza "CCZero" ma testo "Creative Commons BY 4.0": si attribuisce comunque. Condizioni dei servizi WMS/WMTS/WCS (proxy, cache, limiti) non trovate: siti solo JavaScript. Contatti sulle schede: serv.geologico (TN), cartografia (BZ). |
 | OpenStreetMap / Geofabrik | FATTO (https://www.geofabrik.de/data/download.html, https://www.openstreetmap.org/copyright): ODbL 1.0, attribuzione e "make clear that the data is available under the Open Database License"; i database derivati restano ODbL. IPOTESI: l'archivio `osm-trails.pmtiles` è un database derivato, quindi va offerto con ODbL. |
 
+## Uscite dei partner Camptocamp (verificato 2026-12-09)
+Camptocamp raccoglie le uscite di siti partner e le espone su `GET https://api.camptocamp.org/partner-outings` (documentazione: https://github.com/c2corg/v6_api/blob/master/docs/partner-outings.md, codice AGPL).
+
+- FATTO (documentazione): raccolta ogni 15 minuti, dati tenuti senza scadenza; i testi si salvano ma non si servono; l'API dà titolo, data, autore, regione, posizione, link e credito del sito; GPX solo per gulliver e skitour, con licenza dichiarata CC BY-NC-ND. Le note di produzione chiedono di avere prima l'accordo dei partner ("switch a source off in production while its agreement is missing"); per gulliver "allow reuse only with prior permission: ask before enabling it"; per skitourenportal e on-ice "ask the site before enabling it".
+- FATTO (API, 2026-12-09): fonti attive tranne on-ice (`failing`); 12 uscite in un riquadro di prova (gulliver 7, gipfelbuch 3, on-ice 1, c2c 1).
+- Condizioni dei partner, dalle loro pagine:
+  - skitour.fr (https://skitour.fr/api/): topo CC BY-SA 4.0, uscite, testi e foto CC BY-NC-ND 4.0; API aperta anche a uso commerciale, una chiave per applicazione, 1000 richieste ogni 24 h e 60 al minuto; ogni pagina con i dati deve linkare la risorsa (o l'indice per dati compilati) e citare l'autore; foto fuori contesto solo con il permesso dell'autore.
+  - gulliver.it (/contributi-e-proprieta/): "Il materiale presente sul sito potrà essere utilizzato solo previa autorizzazione". Nessuna licenza CC trovata: la CC BY-NC-ND della documentazione c2c non è confermata da gulliver.
+  - gipfelbuch.ch (/rechtliches): contenuti protetti, nessun riuso senza consenso esplicito di Bergportal.
+  - bivouak.net (CGU): CC BY-NC-SA di default, ma lo stesso capitolo cita anche CC BY-NC-ND (incoerente).
+  - skitourenportal.eu (/informationen): foto dei fotografi, riuso solo per i servizi valanghe; nessuna condizione per i resoconti.
+  - on-ice.it: forum chiuso; privacy e FAQ parlano solo di cookie e phpBB, nessuna licenza dei contenuti.
+- IPOTESI: che c2c abbia gli accordi con i partner attivi non risulta da fonti pubbliche; anche se ci fossero, valgono per c2c, non per chi rilancia i dati. Conseguenza: `/partner-outings` non si usa; di skitour.fr si usa direttamente l'API (sotto).
+
+## skitour.fr — API e tracce dei topo (verificato 2026-12-09)
+- FATTO (https://skitour.fr/api/): chiave nell'intestazione `cle`, dalla pagina del profilo (creata dall'utente, in `.env.local` come `SKITOUR_API_KEY`, mai nel bundle). Endpoint `massifs`, `sommets`, `departs`, `refuges`, `topos` (parametri m, ll, s, d, r), `topo/{id}`, `sorties`, `sortie/{id}`, `conditions`. robots.txt vieta solo `/membres/`.
+- MISURATO: `topos?m=<id>` restituisce tutti i topo del massiccio in una risposta (307 per Bornes - Aravis; `p=2` ripete la lista), il limite di 100 vale solo senza parametri. `topos?ll=` restituisce pochissimo (0 vicino a Trento, 1 vicino al Sella); `sorties?ll=…&g=1` ha risposto 500. Risposte lente: 195 elenchi in ~15 min.
+- MISURATO: 210 massicci (Francia, Svizzera, Italia, Spagna, Norvegia, Balcani…), 8082 topo unici, 922 con traccia GPX (`gpx` ≠ '0' nell'elenco). Nell'elenco `gpx` è un id (sembra l'autore della traccia); nel dettaglio è il percorso `/topos/gpx/<id topo>.gpx`, che si scarica dal sito senza chiave (fuori dalla quota dell'API).
+- MISURATO: un GPX di prova (topo 8867, Medalges) pesa 2,36 MB per 8516 punti: registrazione grezza di un orologio con tempi e dati dei sensori.
+- IPOTESI: le tracce GPX dei topo sono parte del topo-guida collaborativo, quindi CC BY-SA 4.0 come il resto del topo; la pagina dell'API non nomina i GPX.
+
 ## Non ancora verificato
 TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).

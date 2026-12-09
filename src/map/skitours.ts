@@ -39,9 +39,9 @@ export const skitoursSource = (url: string): SourceSpecification => ({
 });
 
 /** Classe Toponeige (1–5) dalla difficoltà "3.2"; 0 se assente. */
-const skiClass: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'ski'], '0'], 0, 1], 0];
+export const skiClass: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'ski'], '0'], 0, 1], 0];
 /** Colori della difficoltà come le piste: 1 verde, 2 blu, 3 rosso, 4 nero, 5 viola; senza grigio chiaro. */
-const SKI_COLOR: ExpressionSpecification = ['step', skiClass, '#c9ced4', 1, '#2e9e3e', 2, '#1f6fd1', 3, '#d8262c', 4, '#111111', 5, '#7a2a9e'];
+export const SKI_COLOR: ExpressionSpecification = ['step', skiClass, '#c9ced4', 1, '#2e9e3e', 2, '#1f6fd1', 3, '#d8262c', 4, '#111111', 5, '#7a2a9e'];
 const isLine: ExpressionSpecification = ['in', ['geometry-type'], ['literal', ['LineString', 'MultiLineString']]];
 
 export function skitourLayers(visible: boolean): LayerSpecification[] {

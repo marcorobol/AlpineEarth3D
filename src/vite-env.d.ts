@@ -5,6 +5,8 @@ interface ImportMetaEnv {
   readonly VITE_PAT_WMS_PROXY?: string;
   /** Archivio dei sentieri OSM alternativo (sviluppo), es. /@fs/…/osm-trails.pmtiles. */
   readonly VITE_OSM_TRAILS_URL?: string;
+  /** Archivio delle tracce skitour.fr alternativo (sviluppo), es. /local-dem/skitour-topos.pmtiles. */
+  readonly VITE_SKITOUR_FR_URL?: string;
   /** Base degli archivi DEM PMTiles invece del Worker (sviluppo), es. /local-dem. */
   readonly VITE_DEM_ARCHIVE_URL?: string;
   /** 'off' nelle build statiche: le tessere locali Trentino (data/tiles) esistono solo con dev/preview. */

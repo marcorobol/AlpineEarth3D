@@ -44,6 +44,8 @@ import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
 import { SportPicker } from './ui/sportPicker';
 import { SKITOURS_FILE, SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
+import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
+import { SKITOUR_FR_ARCHIVE } from './config/skitourFr';
 import { SkitourCard } from './ui/skitourCard';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
@@ -71,6 +73,9 @@ const localTrails = import.meta.env.VITE_OSM_TRAILS_URL?.trim();
 let osmTrailsUrl = (localTrails && new URL(localTrails, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${OSM_TRAILS_ARCHIVE}.pmtiles` : undefined);
 /** Itinerari di scialpinismo Camptocamp: copia statica pubblicata con il sito (public/data). */
 const skitoursUrl = new URL(`${import.meta.env.BASE_URL}${SKITOURS_FILE}`, location.href).href;
+/** Tracce dei topo skitour.fr dal Worker (R2); VITE_SKITOUR_FR_URL per provare un archivio locale in sviluppo. */
+const localSkitourFr = import.meta.env.VITE_SKITOUR_FR_URL?.trim();
+let skitourFrUrl = (localSkitourFr && new URL(localSkitourFr, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${SKITOUR_FR_ARCHIVE}.pmtiles` : undefined);
 registerPatProtocol();
 registerWhiteMaskProtocol();
 const cascadeTiles = registerCascadeProtocol((id) => IMAGERY.find((s) => s.id === id));
@@ -512,6 +517,7 @@ function styleNow(): maplibregl.StyleSpecification {
     osmTrailsUrl,
     sport: state.sport,
     skitoursUrl,
+    skitourFrUrl,
     contours: { url: contoursUrl, visible: state.contours },
     extraDemAttribution: demExtra,
     highQuality,
@@ -520,7 +526,7 @@ function styleNow(): maplibregl.StyleSpecification {
 }
 
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
-const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true).map((l) => l.id))));
+const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true).map((l) => l.id))));
 
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
@@ -529,7 +535,9 @@ function applyTrails(): void {
   const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   // La copia Camptocamp si scarica solo la prima volta che si sceglie Scialpinismo.
   if (state.sport === 'ski' && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true)) map.addLayer(l, before);
+  if (state.sport === 'ski' && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
+  const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr)) map.addLayer(l, before);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
@@ -723,6 +731,14 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
       osmTrailsUrl = undefined;
       rebuildStyle();
       notices.report('Sentieri', 'Dettaglio dei sentieri non disponibile: si vedono quelli di base.');
+    }
+  } else if (sourceId === SKITOUR_FR_SOURCE_ID) {
+    // Ripiego esplicito: senza l'archivio restano gli itinerari Camptocamp e OSM.
+    if (skitourFrUrl) {
+      console.warn('[skitour.fr]', e.error?.message);
+      skitourFrUrl = undefined;
+      rebuildStyle();
+      notices.report('Topo skitour.fr', 'Tracce non disponibili al momento.');
     }
   } else if (sourceId === LABELS_SOURCE_ID) {
     notices.report('Nomi (OpenFreeMap)', 'Le etichette non sono disponibili al momento.');

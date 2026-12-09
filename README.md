@@ -118,6 +118,18 @@ npx wrangler r2 object put alpine-earth-dem/osm-trails.pmtiles --file data/tiles
 ```
 In sviluppo si può provare un archivio locale (servito con richieste Range) con `VITE_OSM_TRAILS_URL=http://…/osm-trails.pmtiles npm run dev`.
 
+**Tracce dei topo di skitour.fr** (tutti i massicci): serve una chiave dell'API (pagina del profilo su skitour.fr) in `.env.local` come `SKITOUR_API_KEY` (senza `VITE_`: non deve finire nel sito). Le fasi si riprendono da dove si erano fermate:
+```sh
+set -a; . ./.env.local; set +a
+python3 -I scripts/skitour/fetch_topos.py data/raw/skitour lists      # ~210 richieste API, elenchi per massiccio
+python3 -I scripts/skitour/fetch_topos.py data/raw/skitour details    # 1 richiesta API per topo con traccia, al più 600 per volta (quota 1000/24 h)
+python3 -I scripts/skitour/fetch_topos.py data/raw/skitour gpx        # file GPX dal sito, uno al secondo, senza chiave
+python3 -I scripts/skitour/fetch_topos.py data/raw/skitour geojsonl   # linee semplificate senza tempi
+npm run tiles:skitour -- data/raw/skitour/skitour-topos.geojsonl data/tiles/skitour-topos.pmtiles
+npx wrangler r2 object put alpine-earth-dem/skitour-topos.pmtiles --file data/tiles/skitour-topos.pmtiles --content-type application/vnd.pmtiles --remote --config worker/wrangler.toml
+```
+In sviluppo: `VITE_SKITOUR_FR_URL=/local-dem/skitour-topos.pmtiles npm run dev`.
+
 Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del deploy del Worker, che ha il binding `DEM_BUCKET` in `worker/wrangler.toml`. wrangler carica al più 315 MB per file: per questo le zone grandi sono divise in parti. Per aggiungere una zona: una voce in `demArchives.ts` (app e Worker la leggono da lì), i quattro passi sopra, poi il deploy. Prova in locale con R2 simulato: `npx wrangler r2 object put … --local`, `npx wrangler dev --config worker/wrangler.toml`, poi `WORKER_DEV_TARGET=http://127.0.0.1:8787 VITE_PAT_WMS_PROXY=/cf-worker VITE_LOCAL_DEM=off npm run dev`. Confronto quantitativo con Mapterhorn (server avviato): `node scripts/measure-dem.mjs`.
 
 ### Prototipo CesiumJS
@@ -218,4 +230,5 @@ Dati derivati distribuiti con il sito, non coperti dalla licenza MIT:
 
 - `public/routes/c2c-skitours.geojson`, copia ridotta degli itinerari di scialpinismo di [Camptocamp.org](https://www.camptocamp.org) (autori: contributori di Camptocamp.org; per ogni itinerario `https://www.camptocamp.org/routes/<id>`). Testo e dati [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/) ([licenze di Camptocamp](https://www.camptocamp.org/articles/106728)); la copia resta sotto le stesse licenze. Modifiche: solo scialpinismo nel riquadro dello script, campi scelti, tracce semplificate a 15 m, coordinate in lon/lat. Si rifà con `scripts/c2c/fetch_skitours.py` (vedi sopra).
 - Archivio dei sentieri `osm-trails.pmtiles` (servito dal Worker su `/dem/osm-trails.pmtiles`): database derivato da [OpenStreetMap](https://www.openstreetmap.org/copyright), © contributori OpenStreetMap, sotto [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Come chiede l'ODbL (4.6) per l'uso pubblico di un database derivato, si mette a disposizione il metodo per rifarlo dall'estratto Geofabrik: `scripts/osm/extract_trails.py` e `scripts/build-trail-tiles.ts` (comandi sopra). Il Worker serve il file solo alle origini ammesse.
+- Archivio `skitour-topos.pmtiles` (servito dal Worker su `/dem/skitour-topos.pmtiles`): tracce dei topo di scialpinismo di [skitour.fr](https://skitour.fr) e dei loro autori (per ogni topo `https://skitour.fr/topos/<id>`, autore nella scheda), dati collaborativi [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) ([condizioni dell'API](https://skitour.fr/api/)); l'archivio è un adattamento sotto la stessa licenza. Modifiche: solo i topo con traccia GPX, tracce semplificate a ~5 m, coordinate a 5 decimali, tolti tempi, quote e dati dei sensori, campi scelti. Si rifà con `scripts/skitour/fetch_topos.py` e `scripts/build-skitour-tiles.ts` (comandi sopra). Uscite, testi e foto di skitour.fr (CC BY-NC-ND 4.0) non sono copiati.
 - Le tracce delle uscite Camptocamp (CC BY-NC-ND 3.0) non sono copiate: il Worker le passa così come sono quando si apre la scheda, con autore e licenza di ciascuna.
