@@ -1,0 +1,136 @@
+import * as maplibregl from 'maplibre-gl';
+import { SKITOUR_HIT_LAYERS, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
+import type { OutingTrack } from '../../worker/c2c';
+import { h } from './dom';
+
+/** Tracce delle uscite dell'itinerario aperto nella scheda (dal Worker, /c2c/...). */
+export const OUTINGS_SOURCE_ID = 'c2c-outings';
+export const OUTINGS_LAYER_IDS = ['c2c-outings-casing', 'c2c-outings'] as const;
+const OUTING_COLORS = ['#7a2a9e', '#1f6fd1', '#0f8a6a'];
+
+const fmtDate = (iso: string): string => {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
+};
+const LICENSE_URL: Record<string, string> = { 'CC-BY-NC-ND-3.0': 'https://creativecommons.org/licenses/by-nc-nd/3.0/deed.it', 'CC-BY-SA-3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.it' };
+
+export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollection<GeoJSON.MultiLineString, { i: number; color: string }> {
+  return {
+    type: 'FeatureCollection',
+    features: outings.map((o, i) => ({ type: 'Feature', properties: { i, color: OUTING_COLORS[i % OUTING_COLORS.length] }, geometry: { type: 'MultiLineString', coordinates: o.coordinates } })),
+  };
+}
+
+/**
+ * Scheda degli itinerari di scialpinismo Camptocamp: clic su punto o traccia → dati dell'itinerario e, se c'è il
+ * Worker, le ultime uscite con traccia GPS, disegnate finché la scheda resta aperta.
+ */
+export class SkitourCard {
+  private popup: maplibregl.Popup | null = null;
+  private request = 0;
+
+  constructor(
+    private readonly map: maplibregl.Map,
+    private readonly workerUrl: string | undefined,
+  ) {
+    map.on('click', (e) => this.open(e));
+    for (const id of SKITOUR_HIT_LAYERS) {
+      map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
+    }
+  }
+
+  private open(e: maplibregl.MapMouseEvent): void {
+    const layers = SKITOUR_HIT_LAYERS.filter((id) => this.map.getLayer(id));
+    if (!layers.length) return;
+    const box: [maplibregl.PointLike, maplibregl.PointLike] = [
+      [e.point.x - 6, e.point.y - 6],
+      [e.point.x + 6, e.point.y + 6],
+    ];
+    const f = this.map.queryRenderedFeatures(box, { layers })[0];
+    if (!f) return;
+    const p = f.properties as SkitourProps;
+    const outings = h('div', { class: 'skitour-outings' }, []);
+    const content = h('div', { class: 'strava-pop' }, [
+      h('strong', {}, [p.name ?? 'Itinerario']),
+      ...skitourFacts(p).map((row) => h('div', {}, [row])),
+      h('div', { class: 'strava-pop-more' }, [p.track ? 'Traccia arancione: quella dell’itinerario, semplificata.' : 'Il punto è indicativo (non per forza partenza o cima): l’itinerario non ha una traccia.']),
+      outings,
+      h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Descrizione su Camptocamp']),
+      h('div', { class: 'skitour-credit' }, [
+        '© Camptocamp.org e ',
+        h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
+        ', CC BY-SA. Verifica condizioni e bollettino valanghe.',
+      ]),
+    ]);
+    this.popup?.remove();
+    const popup = new maplibregl.Popup({ closeButton: true, maxWidth: '300px', className: 'strava-popup' }).setLngLat(e.lngLat).setDOMContent(content).addTo(this.map);
+    popup.on('close', () => {
+      if (this.popup === popup) this.clearTracks();
+    });
+    this.popup = popup;
+    this.clearTracks();
+    if (this.workerUrl) void this.loadOutings(p.id, outings);
+  }
+
+  private async loadOutings(routeId: number, box: HTMLElement): Promise<void> {
+    const req = ++this.request;
+    box.replaceChildren(h('div', { class: 'skitour-outings-note' }, ['Cerco uscite con traccia…']));
+    let data: { total: number; withTrack: number; outings: OutingTrack[] };
+    try {
+      const res = await fetch(`${this.workerUrl}/c2c/routes/${routeId}/outings`);
+      if (!res.ok) throw new Error(String(res.status));
+      data = (await res.json()) as typeof data;
+    } catch {
+      if (req === this.request) box.replaceChildren(h('div', { class: 'skitour-outings-note' }, ['Uscite non disponibili ora.']));
+      return;
+    }
+    if (req !== this.request) return;
+    const all = h('a', { href: `https://www.camptocamp.org/outings?r=${routeId}`, target: '_blank', rel: 'noopener' }, [`tutte le ${data.total} uscite`]);
+    if (!data.outings.length) {
+      box.replaceChildren(h('div', { class: 'skitour-outings-note' }, [data.total ? ['Nessuna uscita con traccia GPS (', all, ').'] : 'Nessuna uscita registrata.'].flat()));
+      return;
+    }
+    this.showTracks(data.outings);
+    box.replaceChildren(
+      h('div', { class: 'skitour-outings-title' }, [`Tracce GPS di ${data.outings.length} uscite recenti`]),
+      ...data.outings.map((o, i) =>
+        h('div', { class: 'skitour-outing' }, [
+          h('span', { class: 'strava-swatch', style: `background:${OUTING_COLORS[i % OUTING_COLORS.length]}` }),
+          h('a', { href: o.url, target: '_blank', rel: 'noopener' }, [fmtDate(o.date)]),
+          ` · ${o.author} · `,
+          h('a', { href: LICENSE_URL[o.license] ?? o.history, target: '_blank', rel: 'noopener' }, [o.license.replace(/-3\.0$/, '').replaceAll('-', ' ')]),
+        ]),
+      ),
+      h('div', { class: 'skitour-outings-note' }, ['Tracce personali di quel giorno, non verificate (', all, ').']),
+    );
+  }
+
+  private showTracks(outings: OutingTrack[]): void {
+    const data = outingsCollection(outings);
+    const src = this.map.getSource(OUTINGS_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
+    if (src) src.setData(data);
+    else this.map.addSource(OUTINGS_SOURCE_ID, { type: 'geojson', data, attribution: 'Uscite: <a href="https://www.camptocamp.org" target="_blank" rel="noopener">Camptocamp.org</a> e autori (CC BY-NC-ND)' });
+    if (this.map.getLayer(OUTINGS_LAYER_IDS[1])) return;
+    this.map.addLayer({
+      id: OUTINGS_LAYER_IDS[0],
+      type: 'line',
+      source: OUTINGS_SOURCE_ID,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 3, 15, 6] },
+    });
+    this.map.addLayer({
+      id: OUTINGS_LAYER_IDS[1],
+      type: 'line',
+      source: OUTINGS_SOURCE_ID,
+      layout: { 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': ['get', 'color'], 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.6, 15, 3.4], 'line-dasharray': [2, 1] },
+    });
+  }
+
+  private clearTracks(): void {
+    this.request++;
+    for (const id of OUTINGS_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
+    if (this.map.getSource(OUTINGS_SOURCE_ID)) this.map.removeSource(OUTINGS_SOURCE_ID);
+  }
+}

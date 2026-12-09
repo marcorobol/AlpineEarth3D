@@ -1333,3 +1333,27 @@ output,
   color: #fff;
   background: #8a4fd8;
 }
+
+.skitour-outings {
+  margin-top: 6px;
+}
+
+.skitour-outings-title {
+  font-weight: 700;
+}
+
+.skitour-outing {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.skitour-outing a {
+  white-space: nowrap;
+}
+
+.skitour-outings-note {
+  font-size: 11px;
+  opacity: 0.75;
+}

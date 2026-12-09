@@ -42,7 +42,8 @@ import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
 import { SportPicker } from './ui/sportPicker';
-import { SKITOUR_HIT_LAYERS, SKITOURS_FILE, SKITOURS_SOURCE_ID, skitourAuthorsUrl, skitourFacts, skitoursSource, skitourUrl, type SkitourProps } from './map/skitours';
+import { SKITOURS_FILE, SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
+import { SkitourCard } from './ui/skitourCard';
 import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
 import { CreditsControl } from './ui/credits';
@@ -524,34 +525,8 @@ function applyTrails(): void {
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true)) map.addLayer(l, before);
 }
 
-/** Scheda di un itinerario Camptocamp (punto o traccia). */
-map.on('click', (e) => {
-  const layers = SKITOUR_HIT_LAYERS.filter((id) => map.getLayer(id));
-  if (!layers.length) return;
-  const box: [maplibregl.PointLike, maplibregl.PointLike] = [
-    [e.point.x - 6, e.point.y - 6],
-    [e.point.x + 6, e.point.y + 6],
-  ];
-  const f = map.queryRenderedFeatures(box, { layers })[0];
-  if (!f) return;
-  const p = f.properties as SkitourProps;
-  const content = h('div', { class: 'strava-pop' }, [
-    h('strong', {}, [p.name ?? 'Itinerario']),
-    ...skitourFacts(p).map((row) => h('div', {}, [row])),
-    h('div', { class: 'strava-pop-more' }, [p.track ? 'Traccia degli autori, semplificata.' : 'Il punto è indicativo (non per forza partenza o cima); traccia non disponibile.']),
-    h('a', { class: 'skitour-link', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, ['Descrizione su Camptocamp']),
-    h('div', { class: 'skitour-credit' }, [
-      '© Camptocamp.org e ',
-      h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
-      ', CC BY-SA. Verifica condizioni e bollettino valanghe.',
-    ]),
-  ]);
-  new maplibregl.Popup({ closeButton: true, maxWidth: '280px', className: 'strava-popup' }).setLngLat(e.lngLat).setDOMContent(content).addTo(map);
-});
-for (const id of SKITOUR_HIT_LAYERS) {
-  map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
-  map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
-}
+/** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
+new SkitourCard(map, WORKER_URL);
 
 /**
  * Ricarica le sorgenti del terreno HD (rilievo e ombreggiatura) senza ricostruire lo stile: MapLibre segna le tessere
