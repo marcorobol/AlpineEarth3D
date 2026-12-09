@@ -23,6 +23,8 @@ export const ICON = {
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
   /** Curve di livello. */
   contours: s('<path d="M3 17c2.5-6 6-9 10-9 3.5 0 6.5 3 8 7"/><path d="M7.5 17c1.5-3.5 3.5-5 5.5-5s3.5 1.5 4.5 4"/><path d="M11.5 17c.5-1 1-1.5 1.8-1.5.6 0 1.2.5 1.6 1.5"/>'),
+  /** Strade: carreggiata in prospettiva con la linea di mezzeria. */
+  road: s('<path d="M9 3 4 21M15 3l5 18"/><path d="M12 4v2.5M12 10v3M12 17v3.5"/>'),
   /**
    * Terreno e foto: rilievo ombreggiato a sinistra, foto a destra (pulsante a tre stati; il CSS evidenzia
    * `.g-relief`, `.g-photo` o entrambe secondo `data-mode`).

@@ -10,13 +10,13 @@ import { OSM_TRAILS_REGION } from '../config/osmTrails';
 export const OSM_TRAILS_SOURCE_ID = 'osm-trails';
 
 /**
- * Mappa di strade e sentieri (pulsante a tre stati nella colonna a destra: escursionismo, bici, spento): cambia
+ * Mappa dei sentieri (pulsante a tre stati nella colonna a destra: escursionismo, bici, spento): cambia
  * quali sentieri e percorsi si evidenziano e come. Lo scialpinismo è un interruttore a parte (style.ts).
  */
 export type Sport = 'hiking' | 'mtb';
 export const SPORTS: { id: Sport; label: string }[] = [
-  { id: 'hiking', label: 'Strade e sentieri per l’escursionismo' },
-  { id: 'mtb', label: 'Strade e sentieri per la mountain bike' },
+  { id: 'hiking', label: 'Sentieri per l’escursionismo (con forestali e impianti a fune)' },
+  { id: 'mtb', label: 'Sentieri per la mountain bike (con forestali e impianti a fune)' },
 ];
 
 /** Poligono del Nord-Est per l'espressione `within` (filtri degli strati OpenFreeMap). */

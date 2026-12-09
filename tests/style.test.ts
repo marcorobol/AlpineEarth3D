@@ -192,6 +192,23 @@ describe('roads and trails', () => {
     }
   });
 
+  it('roads have their own toggle, independent of the trail map', async () => {
+    const { ROAD_LAYER_IDS } = await import('../src/map/trails');
+    const o = { terrain: 'hd' as const, imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, osmTrailsUrl: 'https://w.example/dem/osm-trails.pmtiles' };
+    const vis = (st: ReturnType<typeof buildStyle>, id: string) => (st.layers.find((l) => l.id === id)?.layout as { visibility?: string }).visibility;
+    const roadsOnly = buildStyle({ ...o, trails: false, roads: true });
+    const trailsOnly = buildStyle({ ...o, trails: true, roads: false });
+    for (const st of [roadsOnly, trailsOnly]) expect(validateStyleMin(st)).toEqual([]);
+    for (const id of ROAD_LAYER_IDS) {
+      expect(vis(roadsOnly, id)).toBe('visible');
+      expect(vis(trailsOnly, id)).toBe('none');
+    }
+    for (const id of ['trail-path', 'road-track', 'road-aerialway', 'osm-trail']) {
+      expect(vis(roadsOnly, id)).toBe('none');
+      expect(vis(trailsOnly, id)).toBe('visible');
+    }
+  });
+
   it('ski touring: skitour layers from the piste layer, valid with and without archive', async () => {
     const { osmPisteLayers, osmSkiRouteLayers } = await import('../src/map/osmTrails');
     const { featureFilter } = await import('@maplibre/maplibre-gl-style-spec');

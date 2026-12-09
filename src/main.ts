@@ -92,6 +92,8 @@ interface AppState {
   /** Strade e sentieri visibili, nello stile di `sport` (pulsante a tre stati: escursionismo, bici, spento). */
   trails: boolean;
   sport: Sport;
+  /** Strade asfaltate (interruttore a parte, sotto sentieri/bici). */
+  roads: boolean;
   /** Scialpinismo: piste e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa (interruttore a parte). */
   ski: boolean;
   contours: boolean;
@@ -114,6 +116,7 @@ const defaults: AppState = {
   labels: true,
   trails: true,
   sport: 'hiking',
+  roads: true,
   ski: false,
   contours: false,
   stats: false,
@@ -131,6 +134,8 @@ const state: AppState = (() => {
     const s = { ...defaults, ...saved };
     if (!IMAGERY_SETS.some((x) => x.id === s.imagerySet)) s.imagerySet = defaults.imagerySet;
     if (!IMAGERY_SETS.some((x) => x.id === s.photoSet) || s.photoSet === RELIEF_SET_ID) s.photoSet = s.imagerySet === RELIEF_SET_ID ? defaults.photoSet : s.imagerySet;
+    // Fino al 2026-12-09 le strade andavano con i sentieri: chi li aveva spenti le ritrova spente.
+    if (saved.roads === undefined && saved.trails === false) s.roads = false;
     // Fino al 2026-12-09 lo scialpinismo era una terza attività: ora è un interruttore a parte.
     if ((s.sport as string) === 'ski') s.ski = true;
     delete (s as Record<string, unknown>).routes;
@@ -297,7 +302,7 @@ const sheet = new LayersSheet(
   },
 );
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
-// mappa: contributi delle community (scialpinismo), nomi, strade e sentieri. Secondo, il terreno: pendenze, curve di
+// mappa: contributi delle community (scialpinismo), nomi, sentieri (escursionismo/bici) e strade. Secondo, il terreno: pendenze, curve di
 // livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel pannello Livelli.
 rail.addToggles([
   {
@@ -321,14 +326,24 @@ rail.addToggles([
     },
   },
   {
-    // Strade, sentieri e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
+    // Sentieri, forestali e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
     kind: 'cycle',
     icon: ICON.trailBike,
-    modes: [...SPORTS, { id: 'off', label: 'Strade e sentieri spenti' }],
+    modes: [...SPORTS, { id: 'off', label: 'Sentieri spenti' }],
     value: state.trails ? state.sport : 'off',
     onChange: (mode) => {
       state.trails = mode !== 'off';
       if (mode !== 'off') state.sport = mode as Sport;
+      save();
+      applyTrails();
+    },
+  },
+  {
+    label: 'Strade',
+    icon: ICON.road,
+    on: state.roads,
+    onChange: (on) => {
+      state.roads = on;
       save();
       applyTrails();
     },
@@ -536,6 +551,7 @@ function styleNow(): maplibregl.StyleSpecification {
     labels: state.labels,
     trails: state.trails,
     ski: state.ski,
+    roads: state.roads,
     osmTrailsUrl,
     sport: state.sport,
     skitoursUrl,
@@ -559,7 +575,7 @@ function applyTrails(): void {
   if (state.ski && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
   if (state.ski && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.ski)) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), true, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */

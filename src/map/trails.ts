@@ -35,12 +35,17 @@ const notTunnel: ExpressionSpecification = ['!=', ['coalesce', ['get', 'brunnel'
 
 const width = (z12: number, z16: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 12, z12, 16, z16, 18, z16 * 2];
 
+/** Strade asfaltate (principali e secondarie): interruttore a parte, le forestali restano con i sentieri. */
+export const ROAD_LAYER_IDS = ['road-minor', 'road-major-casing', 'road-major'] as const;
+
 /**
  * `exclude`: area coperta dal nostro archivio di sentieri (osmTrails.ts); lì sentieri, percorsi e numeri
- * OpenFreeMap non si disegnano. Strade e impianti restano da OpenFreeMap ovunque.
+ * OpenFreeMap non si disegnano. Strade e impianti restano da OpenFreeMap ovunque. `visible`: sentieri, forestali e
+ * impianti a fune; `roads`: strade (ROAD_LAYER_IDS).
  */
-export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: Sport = 'hiking'): LayerSpecification[] {
+export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: Sport = 'hiking', roads = visible): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
+  const roadVisibility = roads ? 'visible' : 'none';
   const outside = (f: ExpressionSpecification): ExpressionSpecification => (exclude ? ['all', f, ['!', ['within', exclude]]] : f);
   const base = { source: LABELS_SOURCE_ID, layout: { visibility } } as const;
   const mtb = sport === 'mtb';
@@ -62,7 +67,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: 
       'source-layer': 'transportation',
       minzoom: 11,
       filter: ['all', classIn(['tertiary', 'minor', 'service', 'busway']), notTunnel],
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      layout: { visibility: roadVisibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#fbf7ee', 'line-opacity': 0.85, 'line-width': width(0.6, 2.2) },
     },
     {
@@ -95,7 +100,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: 
       'source-layer': 'transportation',
       minzoom: 7,
       filter: ['all', classIn(['motorway', 'trunk', 'primary', 'secondary']), notTunnel],
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      layout: { visibility: roadVisibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#3b2a14', 'line-opacity': 0.55, 'line-width': width(2, 6) },
     },
     {
@@ -105,7 +110,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon, sport: 
       'source-layer': 'transportation',
       minzoom: 7,
       filter: ['all', classIn(['motorway', 'trunk', 'primary', 'secondary']), notTunnel],
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      layout: { visibility: roadVisibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': ['match', ['get', 'class'], ['motorway', 'trunk'], '#f6a04d', '#ffd982'], 'line-width': width(1.2, 4) },
     },
     {

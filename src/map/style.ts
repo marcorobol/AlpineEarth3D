@@ -41,6 +41,8 @@ export interface StyleOptions {
   skitourFrUrl?: string;
   /** Scialpinismo (interruttore a parte): piste OSM e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa. */
   ski?: boolean;
+  /** Strade asfaltate (interruttore a parte dai sentieri); senza valore come `trails`. */
+  roads?: boolean;
   /** Curve di livello: URL delle tessere (da setupContours) e visibilità. Senza URL non c'è il livello. */
   contours?: { url: string; visible: boolean };
   /** Attribuzioni di strati DEM HD facoltativi (es. tessere locali Trentino). */
@@ -146,8 +148,8 @@ export function drawRank(s: ImagerySource): number {
  * skitour.fr e in cima Camptocamp, ognuno se la sua sorgente c'è. Tutti sotto i nomi. Usato anche per cambiare
  * mappa senza ricostruire lo stile.
  */
-export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false): LayerSpecification[] {
-  const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport);
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible): LayerSpecification[] {
+  const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads);
   if (!ski) return base;
   return [...base, ...(osmTrails ? [...osmPisteLayers(true), ...osmSkiRouteLayers(true)] : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
 }
@@ -212,7 +214,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   if (skitours && o.skitoursUrl) sources[SKITOURS_SOURCE_ID] = skitoursSource(o.skitoursUrl);
   const skitourFr = Boolean(o.ski && o.skitourFrUrl);
   if (skitourFr && o.skitourFrUrl) sources[SKITOUR_FR_SOURCE_ID] = skitourFrSource(o.skitourFrUrl);
-  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false), ...labelLayers(o.labels ?? false));
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false, o.roads ?? o.trails ?? false), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,
