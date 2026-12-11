@@ -74,7 +74,7 @@ Integrazione diretta dei DTM provinciali alla massima risoluzione nativa.
 ### Fase 3 – Multiseason
 Fotografie reali di stagioni diverse, archivio temporale, Sentinel-2, valutazione Vantor.
 - Catalogo stagionale con data effettiva, risoluzione e copertura; archivio storico ortofoto BZ (1982–2024) già esposto dal WMTS.
-- Una scena Sentinel-2 estiva e una invernale, prive di nubi, sulla zona.
+- [x] Una scena Sentinel-2 estiva e una invernale, prive di nubi, sulla zona: set "Stagioni" (2026-12-11), il giorno con meno nubi di ognuno degli ultimi 12 mesi completi. Nubi della scena di 110 km, non della vista.
 - Vantor / Pléiades Neo / SkySat: solo verifica d'archivio e preventivo per piccole aree; nessun acquisto senza autorizzazione esplicita.
 - Eventuale neve simulata, chiaramente etichettata e distinta dalle immagini reali.
 

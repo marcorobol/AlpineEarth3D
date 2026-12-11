@@ -4,6 +4,8 @@ import { ICON } from './icons';
 export interface RailCallbacks {
   resetNorth(): void;
   locate(): void;
+  /** Condivide il link della vista (posizione, zoom, direzione e inclinazione sono nell'indirizzo). */
+  share(): void;
 }
 
 /** Colonna di controlli a destra: posizione e bussola, sotto gli interruttori dei livelli usati più spesso. Zoom,
@@ -27,7 +29,7 @@ export class ControlRail {
     this.locateBtn.setAttribute('aria-pressed', 'false');
 
     this.root = h('nav', { class: 'rail', 'aria-label': 'Navigazione' }, [
-      h('div', { class: 'rail-group' }, [this.locateBtn]),
+      h('div', { class: 'rail-group' }, [this.locateBtn, btn('Condividi questa vista', ICON.share, cb.share)]),
       h('div', { class: 'rail-group' }, [this.needle]),
     ]);
   }

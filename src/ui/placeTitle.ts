@@ -81,6 +81,11 @@ export class PlaceTitle {
     this.list.after(this.status);
   }
 
+  /** Nome della località mostrata (vuoto finché non arrivano i nomi della vista). */
+  get placeName(): string {
+    return this.name.textContent?.trim() ?? '';
+  }
+
   /** Località mostrata quando non si sta cercando. */
   set(place: { name: string; meta: string }): void {
     this.name.textContent = place.name;

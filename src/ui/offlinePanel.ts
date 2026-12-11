@@ -58,7 +58,7 @@ export class OfflinePanel {
     const zone = h('div', { class: 'offline-zone', hidden: support !== 'attivo' || !downloader }, [
       h('h3', {}, ['Scarica questa zona']),
       h('p', { class: 'offline-text' }, [
-        'Salva l’area attorno alla vista con le fotografie, il terreno e i nomi attivi, fino al dettaglio scelto. Esclusi il satellite live Sentinel-2 (quota Copernicus) ed Esri (il contratto non ammette copie).',
+        'Salva l’area attorno alla vista con le fotografie, il terreno e i nomi attivi, fino al dettaglio scelto. Esclusi Satellite live e Stagioni (Sentinel-2, quota Copernicus) ed Esri (il contratto non ammette copie).',
       ]),
       h('label', { for: 'offline-zoom', class: 'offline-text' }, ['Dettaglio fino a']),
       this.zoomSel,

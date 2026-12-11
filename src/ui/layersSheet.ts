@@ -1,5 +1,5 @@
-import { IMAGERY_SETS, S2_RECENT_ID, imageryById, ownSources, setAvailableIn, type Bounds, type ImagerySet, type ImagerySource, type SetGroup } from '../config/sources';
-import { fmtDate, type S2Date } from '../lib/s2';
+import { IMAGERY_SETS, S2_RECENT_ID, S2_SEASONS_ID, imageryById, ownSources, setAvailableIn, type Bounds, type ImagerySet, type ImagerySource, type SetGroup } from '../config/sources';
+import { fmtDate, fmtMonth, type MonthBest, type S2Date } from '../lib/s2';
 import { fmt, h, svg } from './dom';
 import { ICON } from './icons';
 
@@ -16,6 +16,8 @@ export interface SheetCallbacks {
   onQuality(on: boolean): Promise<boolean>;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
+  /** Mese scelto in "Stagioni" (il suo giorno migliore). */
+  onSeasonDate?(d: S2Date): void;
   /** Il pannello si è aperto (per aggiornare dati come lo spazio usato). */
   onOpen?(): void;
   /** La fonte ha immagini nel punto? (pixel delle tessere: controllo fine dopo il filtro sui riquadri) */
@@ -43,6 +45,9 @@ export class LayersSheet {
   private readonly toggle: HTMLButtonElement;
   private readonly setList: HTMLElement;
   private readonly s2Row: HTMLElement;
+  private readonly seasonsRow: HTMLElement;
+  private seasons: MonthBest[] | 'loading' | 'error' | 'outside' = 'loading';
+  private seasonSelected?: string;
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
   private readonly links: HTMLElement;
@@ -60,6 +65,7 @@ export class LayersSheet {
 
     this.setList = h('div', { class: 'set-list', role: 'radiogroup', 'aria-label': 'Fotografie' });
     this.s2Row = h('div', { class: 's2-row', hidden: true });
+    this.seasonsRow = h('div', { class: 's2-row seasons-row', hidden: true });
 
     const switchRow = (label: string, checked: boolean, on: (v: boolean) => void | Promise<boolean>): HTMLElement => {
       const input = h('input', { type: 'checkbox', role: 'switch', checked });
@@ -164,6 +170,13 @@ export class LayersSheet {
     this.renderSets();
   }
 
+  /** Giorno migliore di ogni mese per "Stagioni" e data attiva. */
+  setSeasons(months: MonthBest[] | 'loading' | 'error' | 'outside', selected?: string): void {
+    this.seasons = months;
+    this.seasonSelected = selected;
+    this.renderSeasonsRow();
+  }
+
   /**
    * Vista della mappa: l'elenco mostra solo i set con immagini proprie qui (più quello scelto).
    * Si ridisegna solo se l'elenco cambia.
@@ -192,7 +205,9 @@ export class LayersSheet {
           ? h('span', { class: 'set-badge best' }, [svg(ICON.best)])
           : set.id === S2_RECENT_ID
             ? h('span', { class: 'set-badge live' }, [svg(ICON.live)])
-            : null;
+            : set.id === S2_SEASONS_ID
+              ? h('span', { class: 'set-badge seasons' }, [svg(ICON.seasons)])
+              : null;
       t = { canvas, el: h('span', { class: 'set-thumb', 'aria-hidden': 'true' }, [canvas, badge]) };
       this.thumbs.set(set.id, t);
     }
@@ -285,12 +300,62 @@ export class LayersSheet {
             },
           },
           [this.thumb(set), h('span', { class: 'set-name' }, [set.label]), ...meta],
-        ), ...(set.id === S2_RECENT_ID ? [this.s2Row] : [])];
+        ), ...(set.id === S2_RECENT_ID ? [this.s2Row] : set.id === S2_SEASONS_ID ? [this.seasonsRow] : [])];
       }),
     );
     this.setList.classList.toggle('with-thumbs', !!this.cb.preview);
     this.drawThumbs();
     this.renderS2Row();
+    this.renderSeasonsRow();
+  }
+
+  /** Dodici mesi come pulsanti (mese, nubi del giorno migliore); sotto, la data scelta. */
+  private renderSeasonsRow(): void {
+    const show = this.state.imagerySet === S2_SEASONS_ID;
+    this.seasonsRow.hidden = !show;
+    if (!show) return;
+    const m = this.seasons;
+    if (m === 'loading' || m === 'error' || m === 'outside') {
+      const msg =
+        m === 'loading'
+          ? 'Cerco il giorno migliore di ogni mese…'
+          : m === 'error'
+            ? 'Catalogo Copernicus non raggiungibile.'
+            : 'Sentinel-2 non disponibile in questa zona.';
+      this.seasonsRow.replaceChildren(h('p', { class: 'empty' }, [msg]));
+      return;
+    }
+    const chosen = m.find((x) => x.best?.date === this.seasonSelected)?.best;
+    this.seasonsRow.replaceChildren(
+      h('span', { class: 'seasons-label' }, ['Mese']),
+      h(
+        'div',
+        { class: 'months', role: 'radiogroup', 'aria-label': 'Mese' },
+        m.map(({ month, best }) =>
+          h(
+            'button',
+            {
+              type: 'button',
+              class: 'month',
+              role: 'radio',
+              'aria-checked': String(!!best && best.date === this.seasonSelected),
+              disabled: !best,
+              title: best ? `${fmtDate(best.date)} · nubi ${Math.round(best.cloud)}% sulla scena` : 'Nessun passaggio',
+              onclick: () => {
+                if (!best) return;
+                this.cb.onSeasonDate?.(best);
+                this.setSeasons(m, best.date);
+              },
+            },
+            [h('span', { class: 'month-name' }, [fmtMonth(month)]), h('span', { class: 'month-cloud' }, [best ? `${Math.round(best.cloud)}%` : '—'])],
+          ),
+        ),
+      ),
+      h('p', { class: 'opt-desc' }, [
+        chosen ? `${fmtDate(chosen.date)} · nubi ${Math.round(chosen.cloud)}%. ` : '',
+        'Per ogni mese il giorno con meno nubi sulla scena intera (110 km), non solo sulla vista. 10 m per pixel, da zoom 8.',
+      ]),
+    );
   }
 
   private renderS2Row(): void {
@@ -322,7 +387,7 @@ export class LayersSheet {
     this.s2Row.replaceChildren(
       h('label', { for: 's2-date' }, ['Data del passaggio']),
       select,
-      h('p', { class: 'opt-desc' }, ['10 m per pixel. Le nubi indicate sono quelle della scena intera (110 km), non della vista.']),
+      h('p', { class: 'opt-desc' }, ['10 m per pixel, da scala regionale in giù (zoom 8): un giorno è una striscia di satellite di circa 290 km, sotto resta il mosaico 2024. Le nubi indicate sono quelle della scena intera (110 km), non della vista.']),
     );
   }
 }

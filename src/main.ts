@@ -5,8 +5,8 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIEF_SET_ID, S2_RECENT, S2_RECENT_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
-import { pickDefaultDate, searchS2Dates, type S2Date } from './lib/s2';
+import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIEF_SET_ID, S2_RECENT, S2_RECENT_ID, S2_SEASONS_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
+import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
@@ -43,6 +43,7 @@ import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { LayersSheet } from './ui/layersSheet';
+import { shareLink } from './ui/share';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
 import { C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
@@ -267,6 +268,11 @@ const rail = new ControlRail(
   {
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     locate: () => myLocation.toggle(),
+    share: () =>
+      void shareLink({ title: `${title.placeName || 'Alpine Earth 3D'} · Alpine Earth 3D`, url: location.href }).then((r) => {
+        if (r === 'copied') notices.message('condividi', 'Link della vista copiato.', 4000);
+        else if (r === 'failed') notices.message('condividi', 'Condivisione non riuscita: copia l’indirizzo dalla barra del browser.');
+      }),
   },
 );
 
@@ -286,7 +292,7 @@ const sheet = new LayersSheet(
       save();
       setCycleMode(shadeButton, shadeMode());
       applyImageryVisibility();
-      if (id === S2_RECENT_ID) void refreshS2Dates(true);
+      refreshDated(true);
       scheduleInfo();
     },
     onStats: (on) => {
@@ -302,6 +308,7 @@ const sheet = new LayersSheet(
       return true;
     },
     onS2Date: (d) => applyS2Date(d),
+    onSeasonDate: (d) => applySeasonDate(d),
     onOpen: () => void offline.refresh(),
     covers,
     preview: { key: previewKey, draw: drawSetPreview },
@@ -544,6 +551,10 @@ app.append(
 let s2Date: S2Date | null = null;
 let s2Dates: S2Date[] = [];
 let s2QueryAt: [number, number] | null = null;
+/** Stagioni: giorno migliore di ogni mese, dove è stato cercato e il mese scelto (si tiene spostando la vista). */
+let seasons: MonthBest[] = [];
+let seasonsAt: [number, number] | null = null;
+let seasonMonth: string | null = null;
 
 /**
  * Stile corrente. Ricostruito da zero ai cambi di terreno o qualità: con il diff MapLibre 6.21 tiene il
@@ -648,7 +659,7 @@ function setShadeMode(mode: ShadeMode): void {
     save();
     sheet.setImagerySet(set);
     applyImageryVisibility();
-    if (set === S2_RECENT_ID) void refreshS2Dates(true);
+    refreshDated(true);
     scheduleInfo();
   }
   applyHillshade();
@@ -692,12 +703,20 @@ function applyImageryVisibility(): void {
   }
 }
 
+/**
+ * Data della fonte Sentinel-2. Se non cambia non si tocca la sorgente: `setTiles` svuota e richiede tutte le tessere,
+ * e succedeva a ogni spostamento oltre 25 km (nuova ricerca dei passaggi, stessa data). Misurato 2026-12-12 a z10:
+ * 4 tessere già a schermo richieste di nuovo (dalla cache del browser, ma ridisegnate).
+ */
 function applyS2Date(d: S2Date): void {
+  const same = s2Date?.date === d.date;
   s2Date = d;
   setS2Date(d.date, d.cloud);
-  (map.getSource(S2_RECENT_ID) as maplibregl.RasterTileSource | undefined)?.setTiles(S2_RECENT.tiles);
-  applyImageryVisibility();
+  const source = map.getSource<maplibregl.RasterTileSource>(S2_RECENT_ID);
+  if (source && source.tiles?.[0] !== S2_RECENT.tiles[0]) source.setTiles(S2_RECENT.tiles);
   sheet.setS2Dates(s2Dates, d.date);
+  if (same) return;
+  applyImageryVisibility();
   scheduleInfo();
 }
 
@@ -716,21 +735,72 @@ async function refreshS2Dates(force = false): Promise<void> {
     sheet.setS2Dates('outside');
     return;
   }
-  if (!force && s2QueryAt && Math.hypot((c.lng - s2QueryAt[0]) * 76, (c.lat - s2QueryAt[1]) * 111) < 25) return;
-  if (force && s2QueryAt && s2Dates.length) return;
-  s2QueryAt = [c.lng, c.lat];
-  if (!s2Dates.length) sheet.setS2Dates('loading');
-  try {
-    s2Dates = await searchS2Dates(c.lng, c.lat);
-  } catch (e) {
-    console.warn('[s2]', e);
-    sheet.setS2Dates('error');
-    return;
+  const near = s2QueryAt && Math.hypot((c.lng - s2QueryAt[0]) * 76, (c.lat - s2QueryAt[1]) * 111) < 25;
+  if (!force && near) return;
+  // Già cercato: si rimette la data dei passaggi recenti (tornando da "Stagioni" la fonte ha la data di un mese).
+  if (!(force && s2QueryAt && s2Dates.length)) {
+    s2QueryAt = [c.lng, c.lat];
+    if (!s2Dates.length) sheet.setS2Dates('loading');
+    try {
+      s2Dates = await searchS2Dates(c.lng, c.lat);
+    } catch (e) {
+      console.warn('[s2]', e);
+      sheet.setS2Dates('error');
+      return;
+    }
   }
+  if (state.imagerySet !== S2_RECENT_ID) return;
   const keep = s2Date && s2Dates.find((d) => d.date === s2Date!.date);
   const next = keep ?? pickDefaultDate(s2Dates);
   if (next) applyS2Date(next);
   else sheet.setS2Dates(s2Dates);
+}
+
+function applySeasonDate(d: S2Date): void {
+  seasonMonth = d.date.slice(0, 7);
+  applyS2Date(d);
+  sheet.setSeasons(seasons, d.date);
+}
+
+/**
+ * Stagioni: un anno di passaggi sul centro della vista (12 mesi completi, due pagine del catalogo), il giorno
+ * con meno nubi per mese. Si ripete solo oltre 25 km, come per i passaggi recenti.
+ */
+async function refreshSeasons(force = false): Promise<void> {
+  if (!WORKER_URL) return;
+  const c = map.getCenter();
+  const [w, s, e, n] = S2_REGION;
+  if (c.lng < w || c.lng > e || c.lat < s || c.lat > n) {
+    seasonsAt = null;
+    seasons = [];
+    sheet.setSeasons('outside');
+    return;
+  }
+  const near = seasonsAt && Math.hypot((c.lng - seasonsAt[0]) * 76, (c.lat - seasonsAt[1]) * 111) < 25;
+  if (!force && near) return;
+  if (!(force && seasonsAt && seasons.length)) {
+    seasonsAt = [c.lng, c.lat];
+    if (!seasons.length) sheet.setSeasons('loading');
+    const { from, to } = lastFullMonths(new Date());
+    try {
+      seasons = bestPerMonth(await searchS2Range(c.lng, c.lat, from, to), from);
+    } catch (err) {
+      console.warn('[s2 stagioni]', err);
+      sheet.setSeasons('error');
+      return;
+    }
+  }
+  if (state.imagerySet !== S2_SEASONS_ID) return;
+  // Stesso mese scelto prima, altrimenti il più recente con un passaggio.
+  const pick = seasons.find((m) => m.month === seasonMonth)?.best ?? [...seasons].reverse().find((m) => m.best)?.best;
+  if (pick) applySeasonDate(pick);
+  else sheet.setSeasons(seasons);
+}
+
+/** Passaggi del set datato scelto (Satellite live o Stagioni). */
+function refreshDated(force = false): void {
+  if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates(force);
+  else if (state.imagerySet === S2_SEASONS_ID) void refreshSeasons(force);
 }
 
 function placeLocality(p: Place): { name: string; meta: string } {
@@ -831,12 +901,6 @@ function scheduleInfo(): void {
 
 async function updateInfo(): Promise<void> {
   const c = map.getCenter();
-  const ground = map.queryTerrainElevation(c);
-  // Altezza della camera: distanza camera-centro proiettata sulla verticale.
-  const mpp = (40075016.686 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** map.getZoom());
-  const fov = (map.getVerticalFieldOfView() * Math.PI) / 180;
-  const distPx = (0.5 * map.getCanvas().clientHeight) / Math.tan(fov / 2);
-  const camera = ground === null ? null : ground + distPx * mpp * Math.cos((map.getPitch() * Math.PI) / 180);
 
   const stackTopFirst = currentSet()
     .layers.map(imageryById)
@@ -868,7 +932,7 @@ async function updateInfo(): Promise<void> {
   } else {
     terrain = mapterhornAt();
   }
-  info.update({ image, terrain, lat: c.lat, lng: c.lng, groundM: ground, cameraM: camera });
+  info.update({ image, terrain });
 
   title.set(currentLocality(c.lng, c.lat));
 }
@@ -913,16 +977,14 @@ const syncInfo = (): void => app.style.setProperty('--info-h', `${info.root.offs
 new ResizeObserver(syncInfo).observe(info.root);
 syncInfo();
 map.on('moveend', scheduleInfo);
-map.on('moveend', () => {
-  if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates();
-});
+map.on('moveend', () => refreshDated());
 // Prima del primo passaggio noto il layer resta nascosto (niente tessere di una data a caso).
 map.once('style.load', applyImageryVisibility);
 // Alta qualità: foto lontane più nitide nelle viste inclinate (parametri di dettaglio per le sorgenti raster).
 map.on('style.load', applyPhotoDetail);
 // Ombreggiatura e pendenze seguono il livello delle tessere DEM del terreno, a ogni stile caricato.
 map.on('style.load', demOverlayLevel);
-if (state.imagerySet === S2_RECENT_ID) void refreshS2Dates(true);
+refreshDated(true);
 map.on('idle', scheduleInfo);
 map.once('idle', () => {
   firstIdleMs = performance.now() - t0;

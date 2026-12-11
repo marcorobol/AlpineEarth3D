@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseStacDates, pickDefaultDate, s2TileTemplate, seasonForDate, stacSearchBody } from '../src/lib/s2';
+import { bestPerMonth, lastFullMonths, parseStacDates, pickDefaultDate, s2TileTemplate, searchS2Range, seasonForDate, stacSearchBody } from '../src/lib/s2';
 
 const item = (datetime: string, cc: number) => ({ properties: { datetime, 'eo:cloud_cover': cc } });
 
@@ -34,5 +34,48 @@ describe('Sentinel-2 del giorno', () => {
     const b = stacSearchBody(11.8, 46.5, new Date('2026-12-06T00:00:00Z'), 30) as { datetime: string; intersects: unknown };
     expect(b.datetime).toBe('2026-11-06T00:00:00.000Z/2026-12-06T00:00:00.000Z');
     expect(b.intersects).toEqual({ type: 'Point', coordinates: [11.8, 46.5] });
+  });
+
+  it('seasons: the 12 full months before today', () => {
+    const { from, to } = lastFullMonths(new Date('2026-12-11T20:00:00Z'));
+    expect(from.toISOString()).toBe('2025-12-01T00:00:00.000Z');
+    expect(to.toISOString()).toBe('2026-12-01T00:00:00.000Z');
+  });
+
+  it('seasons: least cloudy day per month, newest on ties, null without passes', () => {
+    const dates = [
+      { date: '2026-01-20', cloud: 0 },
+      { date: '2026-01-05', cloud: 0 },
+      { date: '2026-01-10', cloud: 30 },
+      { date: '2025-12-28', cloud: 12 },
+      { date: '2025-12-03', cloud: 4.5 },
+    ];
+    const m = bestPerMonth(dates, new Date('2025-12-01T00:00:00Z'), 3);
+    expect(m).toEqual([
+      { month: '2025-12', best: { date: '2025-12-03', cloud: 4.5 } },
+      { month: '2026-01', best: { date: '2026-01-20', cloud: 0 } },
+      { month: '2026-02', best: null },
+    ]);
+  });
+
+  it('follows the catalogue pages (POST "next" link)', async () => {
+    const pages = [
+      { features: [item('2026-11-05T10:11:21Z', 3)], links: [{ rel: 'next', href: 'https://stac.example/v1/search', method: 'POST', body: { token: 't' } }] },
+      { features: [item('2026-01-05T10:11:21Z', 0)], links: [] },
+    ];
+    const calls: { url: string; body: unknown }[] = [];
+    const fetchFn = (async (url: string, init: RequestInit) => {
+      calls.push({ url, body: JSON.parse(init.body as string) });
+      return new Response(JSON.stringify(pages[calls.length - 1]));
+    }) as unknown as typeof fetch;
+    const d = await searchS2Range(11.8, 46.5, new Date('2025-12-01T00:00:00Z'), new Date('2026-12-01T00:00:00Z'), fetchFn);
+    expect(d.map((x) => x.date)).toEqual(['2026-11-05', '2026-01-05']);
+    expect(calls[1]).toEqual({ url: 'https://stac.example/v1/search', body: { token: 't' } });
+  });
+
+  it('the dated source declares the zoom range the worker serves (z8–14)', async () => {
+    const { MIN_Z, MAX_Z } = await import('../worker/s2');
+    const { S2_RECENT } = await import('../src/config/sources');
+    expect([S2_RECENT.minzoom, S2_RECENT.maxzoom]).toEqual([MIN_Z, MAX_Z]);
   });
 });

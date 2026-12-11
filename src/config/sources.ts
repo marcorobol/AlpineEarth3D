@@ -489,6 +489,8 @@ function absoluteUrl(u: string | undefined): string | undefined {
 }
 
 export const S2_RECENT_ID = 's2-recent';
+/** "Stagioni": stessa fonte Sentinel-2 datata, scelta tra il giorno migliore di ognuno degli ultimi 12 mesi. */
+export const S2_SEASONS_ID = 's2-seasons';
 const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
 
 /**
@@ -501,6 +503,9 @@ export const S2_RECENT: ImagerySource = {
   provider: 'Copernicus Data Space Ecosystem (Sentinel-2 L2A)',
   tiles: [s2TileTemplate(WORKER_URL ?? '', yesterday)],
   tileSize: 256,
+  // Il Worker serve solo z8–14 (MIN_Z e MAX_Z in worker/s2.ts): senza minzoom, a scala nazionale la mappa chiedeva
+  // tessere z5–7, tutte 400, con l'avviso "tessere non caricate" (2026-12-12). Sotto si vede il mosaico 2024.
+  minzoom: 8,
   maxzoom: 14,
   bounds: S2_REGION,
   resolutionM: 10,
@@ -576,7 +581,10 @@ export const IMAGERY_SETS: ImagerySet[] = [
     summary: 'In ogni zona la foto aerea più dettagliata; dove manca Esri, poi Sentinel-2',
   },
   // Satellite live in cima, accanto a "Migliore per zona" (2026-12-11): le due scelte "di oggi", valide ovunque.
-  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite live (Sentinel-2, ultimi passaggi)', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'migliore' as const }] : []),
+  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite live (Sentinel-2, ultimi passaggi)', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'migliore' as const, summary: 'Un passaggio degli ultimi 90 giorni, a scelta; 10 m' }] : []),
+  // Stagioni (2026-12-11): un mese a scelta tra gli ultimi 12 completi, nel giorno con meno nubi sulla scena. Stessa fonte
+  // di Satellite live (una data alla volta): per questo le due voci hanno un testo fisso e la data sta sotto quella scelta.
+  ...(WORKER_URL ? [{ id: S2_SEASONS_ID, label: 'Stagioni (Sentinel-2, giorno migliore del mese)', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'migliore' as const, summary: 'Ogni mese dell’ultimo anno nel giorno con meno nubi; 10 m' }] : []),
   { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
   // Ortofoto nazionali dei paesi confinanti: prima solo dentro "Migliore per zona", ora anche sceglibili (2026-12-11).
   // Fuori dal proprio paese le tessere sono bianche o 404: l'elenco le esclude con il controllo sui pixel.
