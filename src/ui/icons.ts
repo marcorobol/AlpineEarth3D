@@ -29,8 +29,15 @@ export const ICON = {
     '<g class="g-mtb"><circle cx="24.5" cy="16" r="4"/><circle cx="35" cy="16" r="4"/><path d="M24.5 16 28 9.5h5.5L35 16M28 9.5l2.5 6.5 3-6.5M26.5 7.5h3"/></g></svg>',
   /** Nomi di cime e paesi. */
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
-  /** Curve di livello. */
-  contours: s('<path d="M3 17c2.5-6 6-9 10-9 3.5 0 6.5 3 8 7"/><path d="M7.5 17c1.5-3.5 3.5-5 5.5-5s3.5 1.5 4.5 4"/><path d="M11.5 17c.5-1 1-1.5 1.8-1.5.6 0 1.2.5 1.6 1.5"/>'),
+  /**
+   * Curve di livello: il quarto in basso a sinistra di una cima vista dall'alto (vetta fuori, in alto a destra), con
+   * una valle che incide tutte e tre le linee. Anelli interi sembravano un bersaglio, archi lisci le onde radio.
+   */
+  contours: s(
+    '<path d="M3.5 3.5c.2 3.4 1 5.8 2.6 7.6 1.2 1.3 2.6 1.6 3.2 2.6.7 1.1.3 2.6 1.6 3.6 1.8 1.4 5.4 2.2 9.6 2.7"/>' +
+      '<path d="M9.5 3.5c.1 2.4.7 4 1.9 5.1.9.8 2 1 2.5 1.8.6.9.4 2.1 1.5 2.8 1.2.8 2.9 1.2 5.1 1.4"/>' +
+      '<path d="M15.2 3.5c.1 1.5.5 2.5 1.4 3.2.8.6 1.7.6 2.2 1.3.4.5.6 1 1.7 1.2"/>',
+  ),
   /** Strade: carreggiata in prospettiva con la linea di mezzeria. */
   road: s('<path d="M9 3 4 21M15 3l5 18"/><path d="M12 4v2.5M12 10v3M12 17v3.5"/>'),
   /**

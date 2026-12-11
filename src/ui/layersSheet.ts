@@ -1,3 +1,4 @@
+import { dragToClose } from './dragToClose';
 import { IMAGERY_SETS, S2_RECENT_ID, S2_SEASONS_ID, imageryById, ownSources, setAvailableIn, type Bounds, type ImagerySet, type ImagerySource, type SetGroup } from '../config/sources';
 import { fmtDate, fmtMonth, type MonthBest, type S2Date } from '../lib/s2';
 import { fmt, h, svg } from './dom';
@@ -114,32 +115,8 @@ export class LayersSheet {
       this.setOpen(false);
       this.toggle.focus();
     });
-    this.dragToClose(head);
+    dragToClose(head, this.panel, () => this.setOpen(false));
     this.renderSets();
-  }
-
-  /** Schermi piccoli: il menu è un foglio in basso che si chiude trascinando la testata verso il basso. */
-  private dragToClose(handle: HTMLElement): void {
-    let start: { y: number; id: number } | null = null;
-    const small = () => matchMedia('(max-width: 760px)').matches;
-    handle.addEventListener('pointerdown', (e) => {
-      if (!small() || (e.target as HTMLElement).closest('button')) return;
-      start = { y: e.clientY, id: e.pointerId };
-      handle.setPointerCapture(e.pointerId);
-    });
-    handle.addEventListener('pointermove', (e) => {
-      if (start?.id !== e.pointerId) return;
-      this.panel.style.transform = `translateY(${Math.max(0, e.clientY - start.y)}px)`;
-    });
-    const end = (e: PointerEvent) => {
-      if (start?.id !== e.pointerId) return;
-      const dy = e.clientY - start.y;
-      start = null;
-      this.panel.style.transform = '';
-      if (dy > 80) this.setOpen(false);
-    };
-    handle.addEventListener('pointerup', end);
-    handle.addEventListener('pointercancel', end);
   }
 
   /**

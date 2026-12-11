@@ -63,7 +63,7 @@ const LOCAL_ARCHIVES = import.meta.env.VITE_DEM_ARCHIVE_URL?.trim().replace(/\/+
  * Etichette degli archivi di tutto il Trentino: il dato di origine è il LiDAR PAT a 0,5 m, ma gli archivi sono a z16
  * (~1,6 m per pixel a 46° N), quindi la barra informazioni non deve dire 0,5 m.
  */
-const TN_REGION_LABEL = { dtm: 'DTM Trentino LiDAR ~1,6 m', dsm: 'DSM Trentino LiDAR ~1,6 m' } as const;
+export const TN_REGION_LABEL = { dtm: 'DTM Trentino LiDAR ~1,6 m', dsm: 'DSM Trentino LiDAR ~1,6 m' } as const;
 const DEM_ARCHIVE_BASE = LOCAL_ARCHIVES || (WORKER_URL ? `${WORKER_URL}/dem` : null);
 
 /** Margine (gradi) attorno alla zona: i fogli da 500 m e le tessere sporgono oltre il riquadro scelto. */

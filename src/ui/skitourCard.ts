@@ -3,6 +3,7 @@ import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUr
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
+import { dragToClose } from './dragToClose';
 
 /** Tracce delle uscite dell'itinerario aperto nella scheda (dal Worker, /c2c/...). */
 export const OUTINGS_SOURCE_ID = 'c2c-outings';
@@ -134,7 +135,10 @@ export class SkitourCard {
     this.close();
     const close = h('button', { class: 'route-card-close', type: 'button', 'aria-label': 'Chiudi la scheda' }, ['×']);
     close.addEventListener('click', () => this.close());
-    this.card = h('aside', { class: 'route-card', 'aria-label': 'Itinerario scelto' }, [close, content]);
+    // Maniglia: sui telefoni la scheda è un foglio in basso come il menu Livelli, e trascinarla giù la chiude.
+    const grip = h('div', { class: 'route-card-grip', 'aria-hidden': 'true' });
+    this.card = h('aside', { class: 'route-card', 'aria-label': 'Itinerario scelto' }, [grip, close, content]);
+    dragToClose(grip, this.card, () => this.close());
     this.map.getContainer().appendChild(this.card);
   }
 

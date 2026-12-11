@@ -1603,14 +1603,64 @@ output,
   background: rgba(0, 0, 0, 0.08);
 }
 
-/* Telefono: in basso a tutta larghezza, sopra la fascia inferiore, al massimo un terzo dello schermo. */
+.route-card-grip {
+  display: none;
+}
+
+/*
+ * Telefono: foglio in basso a tutta larghezza come il menu Livelli, sopra barra informazioni e attribuzioni, fino a
+ * metà schermo; la maniglia in alto si trascina giù per chiudere. La mappa si sposta per lasciare l'itinerario sopra.
+ */
 @media (max-width: 760px) {
   .route-card {
-    left: 8px;
-    right: 8px;
-    bottom: calc(var(--attrib-h, 44px) + 4px);
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 7;
     width: auto;
-    max-height: 34vh;
+    max-height: 50vh;
+    max-height: 50dvh;
+    padding: 22px 40px calc(14px + env(safe-area-inset-bottom)) 16px;
+    border-radius: 18px 18px 0 0;
+    background: var(--calcare-solid);
+    animation: sheet-up 220ms ease-out;
+    overscroll-behavior: contain;
+  }
+
+  .route-card-grip {
+    display: block;
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 22px;
+    touch-action: none;
+  }
+
+  .route-card-grip::before {
+    content: '';
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    margin-left: -19px;
+    border-radius: 2px;
+    background: var(--ghiaione);
+  }
+
+  .route-card-close {
+    top: 10px;
+    right: 8px;
+  }
+
+  .route-card .strava-pop {
+    font-size: 13.5px;
+  }
+
+  .route-card .route-card-title {
+    font-size: 15px;
   }
 }
 
