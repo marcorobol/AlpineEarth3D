@@ -26,6 +26,7 @@ import { groundPixelM } from './lib/mercator';
 import { MyLocation } from './map/myLocation';
 import { arrivalZoom, coordsText, openSharedFromUrl, SharedPin } from './map/sharedPin';
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
+import { drawSetPreview, previewKey } from './map/setPreview';
 import { createHdDem } from './dem/setup';
 import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
@@ -303,6 +304,7 @@ const sheet = new LayersSheet(
     onS2Date: (d) => applyS2Date(d),
     onOpen: () => void offline.refresh(),
     covers,
+    preview: { key: previewKey, draw: drawSetPreview },
   },
 );
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
@@ -508,6 +510,7 @@ if (import.meta.env.DEV)
       reloadHdSources();
       applySlopePalette();
     }).root,
+    true,
   );
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la

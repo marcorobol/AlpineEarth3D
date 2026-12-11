@@ -124,8 +124,8 @@ export const drawOrder = (): ImagerySource[] => [...IMAGERY].sort((a, b) => draw
 
 /**
  * Ordine di disegno: fallback in fondo; poi le fonti che alle basse risoluzioni mostrano
- * immagini anche oltre confine (Baviera, poi Svizzera); poi Trentino, AGEA, Austria e Francia;
- * in cima l'Alto Adige. Fuori copertura sono tutte trasparenti, quindi dove ci sono più fonti
+ * immagini anche oltre confine (Baviera, poi Svizzera); poi Trentino 2015; sopra AGEA (colori più vivaci, scelta
+ * dell'utente 2026-12-11), Austria e Francia; in cima l'Alto Adige. Fuori copertura sono tutte trasparenti, quindi dove ci sono più fonti
  * vince quella più in alto.
  */
 export function drawRank(s: ImagerySource): number {
@@ -134,7 +134,8 @@ export function drawRank(s: ImagerySource): number {
   if (s.id === ESRI_WORLD_ID) return 0.5;
   if (s.id.startsWith('de-')) return 1;
   if (s.id.startsWith('ch-')) return 2;
-  if (/^(tn|agea|at|fr)-/.test(s.id)) return 3;
+  if (s.id.startsWith('tn-')) return 2.5;
+  if (/^(agea|at|fr)-/.test(s.id)) return 3;
   return 4;
 }
 

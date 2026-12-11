@@ -20,8 +20,20 @@ export interface SheetCallbacks {
   onOpen?(): void;
   /** La fonte ha immagini nel punto? (pixel delle tessere: controllo fine dopo il filtro sui riquadri) */
   covers?(s: ImagerySource, lng: number, lat: number): Promise<boolean>;
+  /** Anteprime dei set nel centro della vista (src/map/setPreview.ts); senza, l'elenco è solo testo. */
+  preview?: {
+    key(set: ImagerySet, lng: number, lat: number): string;
+    draw(canvas: HTMLCanvasElement, set: ImagerySet, lng: number, lat: number): Promise<boolean>;
+  };
 }
 
+interface Thumb {
+  el: HTMLElement;
+  canvas: HTMLCanvasElement;
+  key?: string;
+}
+
+/** In cima, senza intestazione: "Migliore per zona" e "Satellite live". */
 const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Tutto il mondo', rilievo: 'Rilievo' };
 
 /** Pannello "Livelli": fotografie per stagione/anno, terreno, ombreggiatura, misure. */
@@ -34,6 +46,7 @@ export class LayersSheet {
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
   private readonly links: HTMLElement;
+  private readonly advanced: HTMLElement;
 
   constructor(
     private state: SheetState,
@@ -57,16 +70,21 @@ export class LayersSheet {
       return h('label', { class: 'switch' }, [h('span', {}, [label]), input]);
     };
 
+    const head = h('div', { class: 'sheet-head' }, [
+      h('h2', {}, ['Fotografie']),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: () => this.setOpen(false) }, [svg(ICON.close)]),
+    ]);
     this.panel = h('section', { id: 'layers-panel', class: 'sheet', hidden: true, 'aria-label': 'Livelli' }, [
-      h('div', { class: 'sheet-head' }, [
-        h('h2', {}, ['Fotografie']),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: () => this.setOpen(false) }, [svg(ICON.close)]),
-      ]),
+      head,
+      // La scelta della data di Satellite live sta nell'elenco, subito sotto il suo set (renderSets).
       this.setList,
-      this.s2Row,
-      // Prestazioni: qualità della mesh e delle tessere (più dati) e misure di frame e tessere.
-      switchRow('Migliora la qualità (scarica più dati)', state.quality, (v) => this.cb.onQuality(v)),
-      switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
+      // Avanzate, dopo le sezioni aggiunte (attività, offline): qualità della mesh e delle tessere (più dati) e
+      // misure di frame e tessere.
+      (this.advanced = h('div', { class: 'advanced' }, [
+        h('h2', {}, ['Avanzate']),
+        switchRow('Migliora la qualità (scarica più dati)', state.quality, (v) => this.cb.onQuality(v)),
+        switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
+      ])),
       (this.links = h('div', { class: 'sheet-links' })),
     ]);
     this.links.append(
@@ -84,12 +102,46 @@ export class LayersSheet {
     );
 
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
+    // Esc chiude il menu (e riporta il fuoco sul pulsante).
+    this.panel.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      this.setOpen(false);
+      this.toggle.focus();
+    });
+    this.dragToClose(head);
     this.renderSets();
   }
 
-  /** Sezione aggiuntiva (es. uso offline), prima dei collegamenti in fondo. */
-  addSection(el: HTMLElement): void {
-    this.panel.insertBefore(el, this.links);
+  /** Schermi piccoli: il menu è un foglio in basso che si chiude trascinando la testata verso il basso. */
+  private dragToClose(handle: HTMLElement): void {
+    let start: { y: number; id: number } | null = null;
+    const small = () => matchMedia('(max-width: 760px)').matches;
+    handle.addEventListener('pointerdown', (e) => {
+      if (!small() || (e.target as HTMLElement).closest('button')) return;
+      start = { y: e.clientY, id: e.pointerId };
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', (e) => {
+      if (start?.id !== e.pointerId) return;
+      this.panel.style.transform = `translateY(${Math.max(0, e.clientY - start.y)}px)`;
+    });
+    const end = (e: PointerEvent) => {
+      if (start?.id !== e.pointerId) return;
+      const dy = e.clientY - start.y;
+      start = null;
+      this.panel.style.transform = '';
+      if (dy > 80) this.setOpen(false);
+    };
+    handle.addEventListener('pointerup', end);
+    handle.addEventListener('pointercancel', end);
+  }
+
+  /**
+   * Sezione aggiuntiva: di norma (es. uso offline) prima di "Avanzate"; con `afterAdvanced` dopo, prima dei
+   * collegamenti in fondo (strumenti di sviluppo).
+   */
+  addSection(el: HTMLElement, afterAdvanced = false): void {
+    this.panel.insertBefore(el, afterAdvanced ? this.links : this.advanced);
   }
 
   setOpen(open: boolean): void {
@@ -97,6 +149,7 @@ export class LayersSheet {
     if (open) void Promise.resolve().then(() => this.refine());
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));
+    if (open) this.drawThumbs();
   }
 
   setImagerySet(id: string): void {
@@ -122,6 +175,51 @@ export class LayersSheet {
     this.refineToken++;
     this.renderSets();
     if (this.panel.hidden === false) void this.refine();
+  }
+
+  /** Riquadri delle anteprime, uno per set: restano tra un disegno dell'elenco e l'altro (niente sfarfallio). */
+  private readonly thumbs = new Map<string, Thumb>();
+
+  private thumb(set: ImagerySet): HTMLElement | null {
+    if (!this.cb.preview) return null;
+    let t = this.thumbs.get(set.id);
+    if (!t) {
+      // 256 px: la tessera a scala 1:1, nitida anche nelle schede larghe degli schermi piccoli.
+      const canvas = h('canvas', { width: 256, height: 256 });
+      // Icona sopra l'anteprima dei due set in cima: valgono ovunque, non sono una foto della zona.
+      const badge =
+        set.id === 'recenti'
+          ? h('span', { class: 'set-badge best' }, [svg(ICON.best)])
+          : set.id === S2_RECENT_ID
+            ? h('span', { class: 'set-badge live' }, [svg(ICON.live)])
+            : null;
+      t = { canvas, el: h('span', { class: 'set-thumb', 'aria-hidden': 'true' }, [canvas, badge]) };
+      this.thumbs.set(set.id, t);
+    }
+    return t.el;
+  }
+
+  /** Aggiorna le anteprime visibili (solo a menu aperto: scaricano una tessera per fonte). */
+  private drawThumbs(): void {
+    const p = this.cb.preview;
+    if (!p || !this.center || this.panel.hidden) return;
+    const [lng, lat] = this.center;
+    for (const set of this.listed()) {
+      const t = this.thumbs.get(set.id);
+      if (!t) continue;
+      const key = p.key(set, lng, lat);
+      if (t.key === key) continue;
+      t.key = key;
+      t.el.classList.add('loading');
+      void p
+        .draw(t.canvas, set, lng, lat)
+        .catch(() => false)
+        .then((ok) => {
+          if (t.key !== key) return; // la vista è cambiata nel frattempo: ci pensa il disegno successivo
+          t.el.classList.remove('loading');
+          t.el.classList.toggle('none', !ok);
+        });
+    }
   }
 
   private view: Bounds | null = null;
@@ -167,7 +265,7 @@ export class LayersSheet {
         const src = imageryById(set.primary);
         const selected = set.id === this.state.imagerySet;
         const title = GROUP_TITLE[set.group];
-        const head = title && sets[i - 1]?.group !== set.group ? [h('h3', { class: 'set-group' }, [title])] : [];
+        const head = title && (i === 0 || GROUP_TITLE[sets[i - 1].group] !== title) ? [h('h3', { class: 'set-group' }, [title])] : [];
         const meta = set.summary
           ? [h('span', { class: 'set-date' }, [set.summary])]
           : [
@@ -186,10 +284,12 @@ export class LayersSheet {
               this.setImagerySet(set.id);
             },
           },
-          [h('span', { class: 'set-name' }, [set.label]), ...meta],
-        )];
+          [this.thumb(set), h('span', { class: 'set-name' }, [set.label]), ...meta],
+        ), ...(set.id === S2_RECENT_ID ? [this.s2Row] : [])];
       }),
     );
+    this.setList.classList.toggle('with-thumbs', !!this.cb.preview);
+    this.drawThumbs();
     this.renderS2Row();
   }
 

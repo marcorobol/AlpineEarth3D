@@ -11,7 +11,7 @@ import { fetchMaskedImage } from './whiteMaskProtocol';
  */
 const pixelCache = new LruCache<string, Promise<ImageData | null>>(48);
 
-function tileUrl(s: ImagerySource, z: number, x: number, y: number): string {
+export function tileUrl(s: ImagerySource, z: number, x: number, y: number): string {
   const b = tileBounds3857(z, x, y);
   const t = s.tiles[0];
   // WMS PAT: stesso proxy delle tessere disegnate (Vite in locale, Cloudflare Worker su Pages).

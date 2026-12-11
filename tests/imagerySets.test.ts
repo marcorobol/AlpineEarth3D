@@ -36,6 +36,12 @@ describe('photo sets offered for the area in view', () => {
     vi.resetModules();
   });
 
+  it('neighbouring countries have a set of their own: Bavaria at Garmisch, Switzerland at St. Moritz', () => {
+    expect(listed(around(11.1, 47.49))).toContain('de-by-dop');
+    expect(listed(around(9.84, 46.5))).toContain('ch-swissimage');
+    expect(listed(around(11.12, 46.07))).not.toContain('de-by-dop');
+  });
+
   it('order: best first, then the archive, then satellite, relief last', () => {
     const rank = { migliore: 0, archivio: 1, satellite: 2, rilievo: 3 };
     const groups = IMAGERY_SETS.map((s) => rank[s.group]);

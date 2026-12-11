@@ -92,6 +92,8 @@ describe('buildStyle', () => {
     expect(at('s2cloudless-2024')).toBeLessThan(at('de-by-dop'));
     expect(at('de-by-dop')).toBeLessThan(at('ch-swissimage'));
     for (const id of ['agea-2023', 'agea-2024', 'at-basemap', 'fr-ign']) expect(at(id)).toBeGreaterThan(at('ch-swissimage'));
+    // AGEA sopra Trentino 2015: meno dettaglio (circa 40 cm a z18 contro 20 cm) ma colori più vivaci.
+    for (const id of ['agea-2023', 'agea-2024']) expect(at(id)).toBeGreaterThan(at('tn-2015'));
     // Il bianco di "nessun dato" lo toglie la cascata (src/map/cascade.ts) per le fonti whiteNoData.
     for (const id of ['ch-swissimage', 'de-by-dop', 'at-basemap', 'fr-ign']) expect(imageryById(id).whiteNoData).toBe(true);
     expect(style('hd').sources['fr-ign']).toMatchObject({ minzoom: 13 });

@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config';
-import type { ProxyOptions } from 'vite';
+import { loadEnv, type ProxyOptions } from 'vite';
 import { localDem } from './scripts/vite/localDem';
 import { cesiumAssets } from './scripts/vite/cesiumAssets';
 import { webAnalytics } from './scripts/vite/webAnalytics';
@@ -27,18 +27,41 @@ const patProxy = {
  * VITE_PAT_WMS_PROXY=/cf-worker il browser parla solo con il server di sviluppo: funziona anche
  * aprendo l'app da un'altra macchina o tramite inoltro di porta. Le richieste same-origin non
  * hanno Origin: il proxy ne imposta uno ammesso dal Worker.
+ * Letto dalla shell o da `.env.local` (2026-12-11): con VITE_PAT_WMS_PROXY=/cf-worker nel file e WORKER_DEV_TARGET
+ * solo lì, prima `/cf-worker` non era inoltrato e le tessere PAT tornavano la pagina HTML (Trentino 2015 vuoto).
  */
-const workerDevTarget = process.env.WORKER_DEV_TARGET;
-const workerProxy: Record<string, ProxyOptions> = workerDevTarget
+const workerDevTarget = process.env.WORKER_DEV_TARGET ?? (process.env.VITEST ? undefined : loadEnv('development', process.cwd(), 'WORKER_').WORKER_DEV_TARGET);
+/**
+ * `wrangler dev --remote` (4.x) rifiuta con "Disallowed remote preview request" le richieste con Host 127.0.0.1 o con
+ * un'origine diversa dalla sua (verificato 2026-12-11, wrangler 4.172.1): con un Worker locale si chiama localhost e
+ * si dichiara l'origine del Worker stesso (ammessa in worker/wrangler.toml). Con il Worker distribuito, l'origine di Vite.
+ */
+function workerTarget(target: string): { target: string; origin: string } {
+  const u = new URL(target);
+  if (u.hostname !== '127.0.0.1' && u.hostname !== 'localhost') return { target, origin: 'http://localhost:5173' };
+  u.hostname = 'localhost';
+  return { target: u.origin, origin: u.origin };
+}
+const worker = workerDevTarget ? workerTarget(workerDevTarget) : null;
+const workerProxy: Record<string, ProxyOptions> = worker
   ? {
       '/cf-worker': {
-        target: workerDevTarget,
+        target: worker.target,
         changeOrigin: true,
-        headers: { Origin: 'http://localhost:5173' },
+        headers: { Origin: worker.origin },
         rewrite: (p: string) => p.replace(/^\/cf-worker/, ''),
       },
     }
-  : {};
+  : {
+      // Ripiego senza WORKER_DEV_TARGET (es. vuota in .env.local con VITE_PAT_WMS_PROXY=/cf-worker): il WMS PAT va
+      // direttamente alla Provincia, come /proxy/pat-wms. Le altre funzioni del Worker (Sentinel-2 live, DEM, Strava)
+      // restano senza destinazione e rispondono con la pagina dell'app.
+      '/cf-worker/ecw-rgb-2015/wms': {
+        target: 'https://siat.provincia.tn.it',
+        changeOrigin: true,
+        rewrite: (p: string) => p.replace(/^\/cf-worker/, '/geoserver/stem'),
+      },
+    };
 
 export default defineConfig({
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.

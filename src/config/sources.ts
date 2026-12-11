@@ -556,27 +556,36 @@ export interface ImagerySet {
 
 /** Esri tra Sentinel-2 e le ortofoto, se c'è la chiave. */
 const ESRI: string[] = ESRI_API_KEY ? [ESRI_WORLD_ID] : [];
-const withBase = (primary: string): string[] => ['s2cloudless-2024', ...ESRI, 'tn-2015', primary];
-const bzSet = (id: string, label: string): ImagerySet => ({ id, label, primary: id, layers: withBase(id), group: 'archivio' });
+/**
+ * Archivio della zona: solo la fonte scelta, senza sfondo (2026-12-11). Fuori copertura si vede il terreno
+ * (fondo grigio, con l'ombreggiatura se accesa) e la barra dice "Nessuna immagine": così è chiaro dove la foto finisce.
+ */
+const bzSet = (id: string, label: string): ImagerySet => ({ id, label, primary: id, layers: [id], group: 'archivio' });
 
 /** Ordine del selettore: la migliore per zona, poi l'archivio dal più recente, poi il satellite. */
 export const IMAGERY_SETS: ImagerySet[] = [
   // Migliore per zona: Alto Adige 2023 (provinciale) sopra, AGEA 2023 (Trentino) e 2024 (Veneto e Lombardia) sotto.
+  // Niente Trentino 2015: più dettagliato (20 cm) ma con colori meno vivaci di AGEA (provato il 2026-12-11, scelta dell'utente).
   {
     id: 'recenti',
-    // Nome scelto il 2026-12-08: "Più recenti" si confondeva con il satellite di un giorno a scelta.
+    // Nome scelto il 2026-12-08: "Più recenti" si confondeva con il satellite di un giorno a scelta (oggi "Satellite live").
     label: 'Migliore per zona',
     primary: 'bz-2023',
     layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'],
     group: 'migliore',
     summary: 'In ogni zona la foto aerea più dettagliata; dove manca Esri, poi Sentinel-2',
   },
-  { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['s2cloudless-2024', ...ESRI, 'agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
+  // Satellite live in cima, accanto a "Migliore per zona" (2026-12-11): le due scelte "di oggi", valide ovunque.
+  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Satellite live (Sentinel-2, ultimi passaggi)', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'migliore' as const }] : []),
+  { id: 'agea', label: 'AGEA 2023–2024 (Italia)', primary: 'agea-2023', layers: ['agea-2024', 'agea-2023'], group: 'archivio', own: ['agea-2024', 'agea-2023'] },
+  // Ortofoto nazionali dei paesi confinanti: prima solo dentro "Migliore per zona", ora anche sceglibili (2026-12-11).
+  // Fuori dal proprio paese le tessere sono bianche o 404: l'elenco le esclude con il controllo sui pixel.
+  ...ALPINE_NEIGHBOURS.map((n): ImagerySet => ({ id: n.id, label: n.label, primary: n.id, layers: [n.id], group: 'archivio' })),
   // Mancava dall'elenco (il 2023 c'era solo dentro "Migliore per zona"): aggiunto il 2026-12-09.
   bzSet('bz-2023', 'Alto Adige 2023'),
   bzSet('bz-2020', 'Alto Adige 2020'),
   bzSet('bz-2015', 'Alto Adige 2015'),
-  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['s2cloudless-2024', ...ESRI, 'tn-2015'], group: 'archivio' },
+  { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['tn-2015'], group: 'archivio' },
   bzSet('bz-2014-agea', 'Alto Adige 2014 (AGEA)'),
   bzSet('bz-2011-agea', 'Alto Adige 2011 (AGEA)'),
   bzSet('bz-2008-agea', 'Alto Adige 2008 (AGEA)'),
@@ -588,7 +597,6 @@ export const IMAGERY_SETS: ImagerySet[] = [
     ? [{ id: 'esri', label: 'Esri World Imagery', primary: ESRI_WORLD_ID, layers: ['s2cloudless-2024', ESRI_WORLD_ID], group: 'satellite' as const, summary: 'Foto aeree e satellitari (da zoom 12); data e risoluzione variano per zona' }]
     : []),
   { id: 's2', label: 'Sentinel-2 2024 senza nubi', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite', summary: 'Mosaico satellitare annuale, 10 m' },
-  ...(WORKER_URL ? [{ id: S2_RECENT_ID, label: 'Sentinel-2 di un giorno a scelta', primary: S2_RECENT_ID, layers: ['s2cloudless-2024', S2_RECENT_ID], group: 'satellite' as const }] : []),
   { id: RELIEF_SET_ID, label: 'Solo rilievo (senza foto)', primary: 's2cloudless-2024', layers: [], group: 'rilievo', summary: 'Nessuna foto: forma del terreno con ombreggiatura' },
 ];
 
