@@ -469,6 +469,31 @@ const zoneDownloader: ZoneDownloader = {
     return planDownload(map, box, mapZoom, downloadEnv);
   },
   run: (plan, signal, onProgress) => runDownload(plan, downloadEnv, signal, onProgress),
+  placeName: () => title.placeName,
+  // Miniatura della vista: la tela WebGL si legge solo subito dopo un disegno, quindi si aspetta il prossimo 'render'.
+  preview: () =>
+    new Promise((resolve) => {
+      const done = (v: string | null) => {
+        clearTimeout(timer);
+        map.off('render', onRender);
+        resolve(v);
+      };
+      const onRender = () => {
+        try {
+          const c = map.getCanvas();
+          const out = document.createElement('canvas');
+          out.width = 192;
+          out.height = Math.max(1, Math.round((192 * c.height) / c.width));
+          out.getContext('2d')!.drawImage(c, 0, 0, out.width, out.height);
+          done(out.toDataURL('image/jpeg', 0.7));
+        } catch {
+          done(null);
+        }
+      };
+      const timer = setTimeout(() => done(null), 1500);
+      map.on('render', onRender);
+      map.triggerRepaint();
+    }),
 };
 const offline = new OfflinePanel(zoneDownloader);
 // Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).

@@ -1,6 +1,7 @@
 import type { DownloadPlan, DownloadProgress } from '../offline/download';
 import { clearTiles, fmtBytes, offlineSupport, requestPersist, storageInfo } from '../offline/offline';
 import { MAX_DOWNLOAD_TILES } from '../offline/tiles';
+import { clearZones, deleteZone, listZones, recordCacheKeys, saveZone, type SavedZone } from '../offline/zones';
 import { h } from './dom';
 
 /** Collegamento con la mappa per "Scarica questa zona" (fornito da main.ts). */
@@ -8,6 +9,10 @@ export interface ZoneDownloader {
   /** Livelli di dettaglio proponibili, con quello predefinito. */
   zoomChoices(): { z: number; label: string; selected: boolean }[];
   plan(mapZoom: number): Promise<DownloadPlan>;
+  /** Anteprima in miniatura della vista (JPEG in data URL), null se non riesce. */
+  preview(): Promise<string | null>;
+  /** Nome del luogo guardato (vuoto se non noto). */
+  placeName(): string;
   run(plan: DownloadPlan, signal: AbortSignal, onProgress: (p: DownloadProgress) => void): Promise<DownloadProgress>;
 }
 
@@ -25,7 +30,10 @@ export class OfflinePanel {
   private readonly dlBtn: HTMLButtonElement;
   private readonly cancelBtn: HTMLButtonElement;
   private readonly progress: HTMLProgressElement;
+  private readonly previewImg: HTMLImageElement;
+  private readonly zonesBox: HTMLElement;
   private plan?: DownloadPlan;
+  private previewUrl: string | null = null;
   private abort?: AbortController;
 
   constructor(private readonly downloader?: ZoneDownloader) {
@@ -48,6 +56,8 @@ export class OfflinePanel {
 
     this.zoomSel = h('select', { id: 'offline-zoom', onchange: () => this.resetPlan() });
     this.dlText = h('p', { class: 'offline-text' });
+    this.previewImg = h('img', { class: 'offline-preview', alt: 'Anteprima della zona inquadrata', hidden: true });
+    this.zonesBox = h('div', { class: 'offline-saved', hidden: true });
     this.progress = h('progress', { class: 'offline-progress', max: 1, value: 0, hidden: true });
     const calcBtn = h('button', { type: 'button', class: 'sheet-btn' }, ['Calcola']);
     calcBtn.addEventListener('click', () => void this.estimate());
@@ -63,10 +73,11 @@ export class OfflinePanel {
       h('label', { for: 'offline-zoom', class: 'offline-text' }, ['Dettaglio fino a']),
       this.zoomSel,
       h('div', { class: 'offline-actions' }, [calcBtn, this.dlBtn, this.cancelBtn]),
+      this.previewImg,
       this.progress,
       this.dlText,
     ]);
-    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, actions, zone]);
+    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, actions, zone, this.zonesBox]);
   }
 
   /** La vista è cambiata: la stima precedente non vale più (salvo download in corso). */
@@ -79,6 +90,8 @@ export class OfflinePanel {
     this.plan = undefined;
     this.dlBtn.hidden = true;
     this.dlText.textContent = '';
+    this.previewUrl = null;
+    this.previewImg.hidden = true;
   }
 
   private fillZooms(): void {
@@ -94,8 +107,11 @@ export class OfflinePanel {
   private async estimate(): Promise<void> {
     if (!this.downloader || this.abort) return;
     this.dlText.textContent = 'Calcolo…';
-    const plan = await this.downloader.plan(Number(this.zoomSel.value));
+    const [plan, preview] = await Promise.all([this.downloader.plan(Number(this.zoomSel.value)), this.downloader.preview().catch(() => null)]);
     this.plan = plan;
+    this.previewUrl = preview;
+    if (preview) this.previewImg.src = preview;
+    this.previewImg.hidden = !preview;
     const parts = plan.sources.map((s) => `${s.label} ${num(s.count)}` + (s.limitedTo !== undefined ? ` (fino a z${s.limitedTo}, limite del servizio)` : '')).join(', ');
     const tooMany = plan.total > MAX_DOWNLOAD_TILES;
     this.dlText.textContent =
@@ -122,10 +138,18 @@ export class OfflinePanel {
     };
     const signal = this.abort.signal;
     let res: DownloadProgress | undefined;
+    const recorder = recordCacheKeys();
+    const detail = this.zoomSel.selectedOptions[0]?.textContent ?? '';
     try {
       res = await this.downloader.run(plan, signal, show);
     } finally {
+      const keys = recorder.stop();
       const aborted = signal.aborted;
+      if (res && res.done - res.failed > 0) {
+        const name = this.downloader.placeName() || 'Area senza nome';
+        const zone: SavedZone = { id: `z${Date.now()}`, name, savedAt: Date.now(), box: plan.box, detail, tiles: res.done - res.failed, bytes: res.bytes, thumb: this.previewUrl, partial: aborted };
+        await saveZone(zone, keys).catch(() => undefined);
+      }
       this.abort = undefined;
       this.cancelBtn.hidden = true;
       this.zoomSel.disabled = false;
@@ -142,6 +166,7 @@ export class OfflinePanel {
 
   async refresh(): Promise<void> {
     this.fillZooms();
+    void this.renderZones();
     const info = await storageInfo();
     if (!info) {
       this.usage.textContent = '';
@@ -162,6 +187,43 @@ export class OfflinePanel {
 
   private async clear(): Promise<void> {
     await clearTiles();
+    await clearZones().catch(() => undefined);
+    await this.refresh();
+  }
+
+  /** Elenco delle aree salvate, ognuna con anteprima, peso e «Elimina». */
+  private async renderZones(): Promise<void> {
+    const zones = await listZones().catch(() => [] as SavedZone[]);
+    this.zonesBox.hidden = !zones.length;
+    this.zonesBox.replaceChildren(
+      ...(zones.length
+        ? [
+            h('h3', {}, ['Aree salvate']),
+            ...zones.map((z) => {
+              const del = h('button', { type: 'button', class: 'sheet-btn', 'aria-label': `Elimina l’area ${z.name}` }, ['Elimina']);
+              const row = h('div', { class: 'saved-zone' }, [
+                z.thumb ? h('img', { class: 'saved-thumb', src: z.thumb, alt: '' }) : h('span', { class: 'saved-thumb' }),
+                h('div', { class: 'saved-info' }, [
+                  h('strong', {}, [z.partial ? `${z.name} (interrotta)` : z.name]),
+                  h('span', {}, [`${new Date(z.savedAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })} · ${fmtBytes(z.bytes)} · ${num(z.tiles)} tessere`]),
+                  h('span', {}, [z.detail]),
+                ]),
+                del,
+              ]);
+              del.addEventListener('click', () => void this.removeZone(z, row));
+              return row;
+            }),
+          ]
+        : []),
+    );
+  }
+
+  private async removeZone(z: SavedZone, row: HTMLElement): Promise<void> {
+    row.classList.add('busy');
+    const r = await deleteZone(z.id).catch(() => null);
+    this.dlText.textContent = r
+      ? `Area «${z.name}» eliminata: ${num(r.removed)} tessere tolte` + (r.shared ? `, ${num(r.shared)} restano perché servono ad altre aree salvate` : '') + '.'
+      : 'Eliminazione non riuscita.';
     await this.refresh();
   }
 }
