@@ -1,4 +1,5 @@
 import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
+import { LAST_VIEW_KEY, parseLastView } from './lib/lastView';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@fontsource-variable/instrument-sans';
@@ -211,22 +212,26 @@ const demExtra = [...new Set([...dsmExtra, ...dtmExtra])];
 
 // ------------------------------------------------------------------ mappa
 const hasHash = /^#\d/.test(location.hash);
+/** Senza indirizzo con inquadratura si riapre dove si era rimasti (salvata a ogni spostamento), altrimenti dal luogo iniziale. */
+const lastView = hasHash ? null : parseLastView(browserStorage()?.getItem(LAST_VIEW_KEY) ?? null);
+const startView = lastView ?? { center: START_PLACE.center, zoom: START_PLACE.zoom, pitch: START_PLACE.pitch, bearing: START_PLACE.bearing };
 /** Titolo vuoto: luogo non ancora riconosciuto o sconosciuto (meglio niente che un nome sbagliato). */
 const NO_LOCALITY = { name: '', meta: '' };
 
 const map = new maplibregl.Map({
   container: 'map',
   style: styleNow(),
-  center: START_PLACE.center,
-  zoom: START_PLACE.zoom,
-  pitch: START_PLACE.pitch,
-  bearing: START_PLACE.bearing,
+  ...startView,
   maxPitch: 85,
   hash: true,
   // Attribuzioni proprie (solo le fonti nella vista, riga breve + elenco completo): CreditsControl.
   attributionControl: false,
 });
-if (!hasHash) map.jumpTo({ center: START_PLACE.center, zoom: START_PLACE.zoom, pitch: START_PLACE.pitch, bearing: START_PLACE.bearing });
+if (!hasHash) map.jumpTo(startView);
+map.on('moveend', () => {
+  const c = map.getCenter();
+  browserStorage()?.setItem(LAST_VIEW_KEY, JSON.stringify({ center: [+c.lng.toFixed(5), +c.lat.toFixed(5)], zoom: +map.getZoom().toFixed(2), pitch: +map.getPitch().toFixed(1), bearing: +map.getBearing().toFixed(1) }));
+});
 // Rotazione col mouse (tasto destro o Ctrl + sinistro) attorno al punto del terreno sotto il cursore,
 // come in Google Earth: il punto resta fermo sullo schermo e il verso di rotazione non dipende da
 // dove si clicca (con 'center' MapLibre gira attorno al centro e inverte il verso sopra/sotto di esso).
@@ -286,7 +291,7 @@ const title = new PlaceTitle(
 );
 // Il luogo di partenza solo se la vista è proprio quella; con un link a un'altra zona il titolo resta vuoto
 // finché non arrivano i nomi della vista (aggiornamento a fine caricamento).
-title.set(hasHash ? NO_LOCALITY : placeLocality(START_PLACE));
+title.set(hasHash || lastView ? NO_LOCALITY : placeLocality(START_PLACE));
 
 const rail = new ControlRail(
   {
