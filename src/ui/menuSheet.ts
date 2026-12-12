@@ -73,6 +73,7 @@ export class MenuSheet {
         ['Apri questa vista nel prototipo CesiumJS'],
       ),
       h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
+      h('p', { class: 'sheet-version' }, [`Versione ${__APP_VERSION__ || '—'} · commit ${__APP_COMMIT__}`]),
     );
     this.root = h('div', { class: 'layers menu' }, [this.panel, this.toggle]);
     this.panel.addEventListener('keydown', (e) => {

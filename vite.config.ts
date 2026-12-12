@@ -1,3 +1,5 @@
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
 import { loadEnv, type ProxyOptions } from 'vite';
 import { localDem } from './scripts/vite/localDem';
@@ -63,7 +65,22 @@ const workerProxy: Record<string, ProxyOptions> = worker
       },
     };
 
+/** Commit della build (breve), con «+» se ci sono modifiche non salvate; in CI da GITHUB_SHA se manca git. */
+function buildCommit(): string {
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const dirty = execSync('git status --porcelain --untracked-files=no', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim() !== '';
+    return dirty ? `${sha}+` : sha;
+  } catch {
+    return process.env.GITHUB_SHA?.slice(0, 7) ?? 'sconosciuto';
+  }
+}
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version),
+    __APP_COMMIT__: JSON.stringify(buildCommit()),
+  },
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
   // I test non leggono .env.local (chiavi e indirizzi locali): stessi risultati in locale e in CI.

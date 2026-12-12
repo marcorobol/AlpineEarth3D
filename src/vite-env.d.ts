@@ -15,3 +15,7 @@ interface ImportMetaEnv {
   /** Chiave ArcGIS Location Platform per Esri World Imagery (facoltativa). */
   readonly VITE_ESRI_API_KEY?: string;
 }
+
+/** Versione di package.json e commit della build (vite.config.ts). */
+declare const __APP_VERSION__: string;
+declare const __APP_COMMIT__: string;

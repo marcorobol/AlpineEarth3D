@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- In fondo al menu: «Versione 0.5.0 · commit abc1234». La versione viene da package.json e il commit dalla build (`git rev-parse`, con «+» se ci sono modifiche non salvate, o `GITHUB_SHA` in CI).
+
 - Uso offline: calcolando una zona da scaricare compare l'anteprima in miniatura dell'area inquadrata; dopo il download l'area entra nell'elenco «Aree salvate» (nome del luogo, data, peso, tessere, dettaglio, anteprima) e ognuna si elimina da sola. L'eliminazione toglie dalla cache solo le tessere che nessun'altra area salvata usa. L'elenco e le chiavi delle tessere stanno in IndexedDB (`src/offline/zones.ts`), solo nel browser. Provato su una build di produzione con il service worker (Trento, zoom 12): 1.079 tessere scaricate (39 MB), eliminazione dell'area che toglie 652 voci dalla cache. Limiti: le aree scaricate prima di questa versione non sono nell'elenco (restano con «Svuota le tessere salvate»); durante il download si registrano anche le tessere che la mappa chiede intanto navigando; la cache tiene al massimo 30.000 voci e toglie le più vecchie, quindi un'area salvata molto tempo fa può perdere tessere.
 
 - Riaprendo l'app senza un indirizzo con inquadratura (`#…`) si riparte dall'ultima inquadratura (centro, zoom, inclinazione, direzione), salvata nel browser a ogni spostamento; con un indirizzo esplicito vale quello. Misurato in Chromium: primo avvio dal Sella, poi riapertura a Bolzano (zoom 14,2, inclinazione 55°) e, con `#`, nel punto indicato.
