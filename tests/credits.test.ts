@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { IMAGERY_SETS, imageryById, MAPTERHORN, SEARCH } from '../src/config/sources';
-import { activeAttributions, shortCredits, type CreditSource } from '../src/map/credits';
+import { activeAttributions, drewAny, HELPER_LAYER, isHelperLayer, shortCredits, type CreditSource } from '../src/map/credits';
+import { labelLayers } from '../src/map/labels';
 
 const img = (id: string): CreditSource => {
   const s = imageryById(id);
@@ -69,5 +70,35 @@ describe('composite terrain credit', () => {
       '<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
     ]).map((x) => x.text);
     expect(c).toEqual(['EOxCloudless by EOX (2024) e Copernicus Sentinel-2']);
+  });
+});
+
+describe('photo credits follow the tiles actually drawn', () => {
+  const sources: CreditSource[] = [
+    { id: 'bz', type: 'raster', attribution: 'Prov. Bolzano', bounds: [10.3, 46.2, 12.5, 47.1], tileSize: 256 },
+    { id: 'esri', type: 'raster', attribution: 'Esri', tileSize: 256 },
+  ];
+  const view = { bounds: [11.6, 46.5, 11.8, 46.7] as [number, number, number, number], zoom: 13 };
+
+  it('drops a source whose tiles on screen are all covered, keeps it while unknown', () => {
+    expect(activeAttributions(sources, view, (s) => s.id !== 'esri')).toEqual(['Prov. Bolzano']);
+    expect(activeAttributions(sources, view, () => undefined)).toEqual(['Prov. Bolzano', 'Esri']);
+  });
+
+  it('drewAny: true if one tile drew, false if all known and none drew, undefined if none known', () => {
+    const tiles = [{ z: 14, x: 1, y: 1 }, { z: 14, x: 2, y: 1 }];
+    expect(drewAny(tiles, (_z, x) => x === 2)).toBe(true);
+    expect(drewAny(tiles, (_z, x) => (x === 2 ? false : undefined))).toBe(false);
+    expect(drewAny(tiles, () => undefined)).toBeUndefined();
+  });
+});
+
+describe('helper layers', () => {
+  it('the transparent label anchor is a helper, the visible labels are not', () => {
+    const layers = labelLayers(true);
+    expect(isHelperLayer(layers.find((l) => l.id === 'label-anchor')!)).toBe(true);
+    expect(layers.filter((l) => l.id !== 'label-anchor').some(isHelperLayer)).toBe(false);
+    expect(isHelperLayer({ metadata: HELPER_LAYER })).toBe(true);
+    expect(isHelperLayer({})).toBe(false);
   });
 });

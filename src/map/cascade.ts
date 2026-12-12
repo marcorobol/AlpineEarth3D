@@ -202,6 +202,11 @@ export class CascadeTiles {
   /** Tessere non scaricate perché coperte (statistiche e prove). */
   skipped = 0;
   /**
+   * Esito dell'ultima risposta alla mappa per tessera (fonte/z/x/y): true se ha dato pixel visibili, false se coperta
+   * dalle fonti sopra, vuota o assente. Serve alle attribuzioni: una fonte va citata solo se si vede (2026-12-12).
+   */
+  private readonly drawnTiles = new LruCache<string, boolean>(8192);
+  /**
    * Tessere (fonte/z/x/y) con un figlio in 404, per le fonti con `parentFallback`: i fratelli vanno subito
    * all'antenata invece di chiedere a loro volta (la copertura di un livello di solito va per zone).
    */
@@ -336,11 +341,20 @@ export class CascadeTiles {
   async resolve(req: CascadeRequest, o: CascadeOptions = {}): Promise<ArrayBuffer | null> {
     const s = this.lookup(req.id);
     if (!s) throw new Error(`Fonte sconosciuta: ${req.id}`);
+    const key = `${req.id}/${req.z}/${req.x}/${req.y}`;
     if ((await this.coveredAbove(req, o)) || (await this.knownEmpty(s, req.z, req.x, req.y, o))) {
       this.skipped++;
+      this.drawnTiles.set(key, false);
       return null;
     }
-    return (await this.record(s, req.z, req.x, req.y, o)).data;
+    const rec = await this.record(s, req.z, req.x, req.y, o);
+    this.drawnTiles.set(key, rec.data !== null && !rec.empty);
+    return rec.data;
+  }
+
+  /** La tessera della fonte data alla mappa aveva pixel visibili? undefined se non è (ancora) stata chiesta. */
+  drew(id: string, z: number, x: number, y: number): boolean | undefined {
+    return this.drawnTiles.peek(`${id}/${z}/${x}/${y}`);
   }
 }
 

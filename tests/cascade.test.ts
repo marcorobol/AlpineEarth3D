@@ -75,6 +75,16 @@ describe('CascadeTiles', () => {
     expect(t.skipped).toBe(1);
   });
 
+  it('remembers which source drew each tile (for the credits)', async () => {
+    const f = fakeFetch(new Set(['top', 'low']));
+    const t = tiles([top, low]);
+    expect(t.drew('low', 14, 1, 2)).toBeUndefined();
+    await t.resolve({ id: 'low', z: 14, x: 1, y: 2, above: ['top'] }, { fetchFn: f.fn });
+    await t.resolve({ id: 'top', z: 14, x: 1, y: 2, above: [] }, { fetchFn: f.fn });
+    expect(t.drew('low', 14, 1, 2)).toBe(false);
+    expect(t.drew('top', 14, 1, 2)).toBe(true);
+  });
+
   it('requests the lower tile where the source above has nothing (404)', async () => {
     const f = fakeFetch(new Set(['low']));
     const data = await tiles([top, low]).resolve({ id: 'low', z: 14, x: 1, y: 2, above: ['top'] }, { fetchFn: f.fn });

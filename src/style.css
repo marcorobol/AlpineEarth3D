@@ -200,6 +200,12 @@ output,
   max-height: min(420px, 60vh);
   overflow-y: auto;
   min-width: min(360px, calc(100vw - 40px));
+  /*
+   * Barra sottile su binario trasparente: il binario pieno (15 px nei browser con barre fisse) squadrava gli angoli
+   * a destra; trasparente lascia vedere il fondo arrotondato. I pannelli invece scorrono dentro (.sheet-body).
+   */
+  scrollbar-width: thin;
+  scrollbar-color: rgba(29, 42, 54, 0.35) transparent;
 }
 
 .place-list li[aria-selected='true'] button {
@@ -417,6 +423,40 @@ output,
   font-weight: 600;
 }
 
+/* Menu in alto a sinistra, prima del titolo e della ricerca: pulsante quadrato con la sola icona. */
+.top-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.top-row > .place {
+  min-width: 0;
+}
+
+/* Il pannello del Menu scende sopra il titolo, che nel DOM viene dopo. */
+.top-row > .menu {
+  z-index: 1;
+}
+
+.menu-btn {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  /* allineato alla prima riga del titolo */
+  margin-top: calc((clamp(30px, 4.2vw, 52px) * 1.02 - 44px) / 2);
+}
+
+/* Il pannello del Menu si apre sotto il pulsante, non sopra come Livelli. */
+.menu .sheet {
+  top: calc(100% + 10px);
+  bottom: auto;
+  max-height: min(640px, calc(100vh - 110px - var(--attrib-h, 44px)));
+  max-height: min(640px, calc(100dvh - 110px - var(--attrib-h, 44px)));
+}
+
 .layers-btn[aria-expanded='true'] {
   background: var(--notte);
   color: #fff;
@@ -430,10 +470,26 @@ output,
   /* Lo spazio sopra il pulsante Livelli: schermo meno attribuzioni, pulsante e margini (112 px misurati). */
   max-height: min(640px, calc(100vh - var(--attrib-h, 44px) - 112px));
   max-height: min(640px, calc(100dvh - var(--attrib-h, 44px) - 112px));
-  overflow: auto;
-  padding: 14px 16px 16px;
+  /*
+   * Scorre solo il corpo (.sheet-body), sotto la testata: il riquadro taglia la barra di scorrimento agli angoli
+   * arrotondati (prima, scorrendo il riquadro intero, la barra squadrava gli angoli a destra).
+   */
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
   border-radius: var(--r-m);
   animation: sheet-in 180ms ease-out;
+}
+
+.sheet[hidden] {
+  display: none;
+}
+
+.sheet-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 0 16px 16px;
+  overscroll-behavior: contain;
 }
 
 @keyframes sheet-up {
@@ -452,8 +508,10 @@ output,
 
 .sheet-head {
   display: flex;
+  flex: none;
   align-items: center;
   justify-content: space-between;
+  padding: 14px 16px 4px;
 }
 
 .sheet h2 {
@@ -467,7 +525,7 @@ output,
   margin: 0;
 }
 
-/* Niente scorrimento proprio: scorre il menu (.sheet), non l'elenco dentro il menu. */
+/* Niente scorrimento proprio: scorre il corpo del menu (.sheet-body), non l'elenco dentro il menu. */
 .set-list {
   display: flex;
   flex-direction: column;
@@ -848,6 +906,18 @@ output,
     height: 44px;
   }
 
+  /* Sul telefono il Menu è un foglio in basso: la fascia in alto sale sopra colonna e barra in basso. */
+  .top-left:has(.sheet:not([hidden])) {
+    z-index: 6;
+  }
+
+  .menu .sheet {
+    top: auto;
+    bottom: 0;
+    max-height: 82vh;
+    max-height: 82dvh;
+  }
+
   /* La riga del pulsante Livelli è larga quanto lo schermo: i tocchi a destra vanno ai comandi della colonna. */
   .layers {
     pointer-events: none;
@@ -875,20 +945,18 @@ output,
     width: auto;
     max-height: 82vh;
     max-height: 82dvh;
-    padding: 0 14px calc(16px + env(safe-area-inset-bottom));
     border-radius: 18px 18px 0 0;
     background: var(--calcare-solid);
     animation: sheet-up 220ms ease-out;
-    overscroll-behavior: contain;
+  }
+
+  .sheet-body {
+    padding: 0 14px calc(16px + env(safe-area-inset-bottom));
   }
 
   .sheet-head {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    margin: 0 -14px 4px;
+    position: relative;
     padding: 18px 14px 8px;
-    background: var(--calcare-solid);
     touch-action: none;
   }
 

@@ -20,10 +20,10 @@ describe('pickLocality', () => {
     expect(pickLocality(11.8285, 46.5087, [pizBoe, pordoi])).toEqual({ name: 'Piz Boè', meta: 'Cima, 3152 m' });
   });
 
-  it('outside every radius gives the nearest named place with its distance', () => {
+  it('outside every radius gives the nearest named place, without the distance', () => {
     const r = pickLocality(11.82, 46.495, [pizBoe, pordoi, canazei]);
     expect(r?.name).toBe('Passo Pordoi');
-    expect(r?.meta).toMatch(/^a \d.*, passo, 2239 m$/);
+    expect(r?.meta).toBe('Passo, 2239 m');
   });
 
   it('returns null when nothing is within reach', () => {

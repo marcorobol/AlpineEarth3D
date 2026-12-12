@@ -6,20 +6,15 @@ import { ICON } from './icons';
 
 export interface SheetState {
   imagerySet: string;
-  stats: boolean;
-  quality: boolean;
 }
 
 export interface SheetCallbacks {
   onImagerySet(id: string): void;
-  onStats(on: boolean): void;
-  /** Alta qualità: per accendere può chiedere conferma; false = annullato, l'interruttore torna spento. */
-  onQuality(on: boolean): Promise<boolean>;
   /** Data scelta per Sentinel-2 del giorno. */
   onS2Date?(d: S2Date): void;
   /** Mese scelto in "Stagioni" (il suo giorno migliore). */
   onSeasonDate?(d: S2Date): void;
-  /** Il pannello si è aperto (per aggiornare dati come lo spazio usato). */
+  /** Il pannello si è aperto (per chiudere il menu accanto). */
   onOpen?(): void;
   /** La fonte ha immagini nel punto? (pixel delle tessere: controllo fine dopo il filtro sui riquadri) */
   covers?(s: ImagerySource, lng: number, lat: number): Promise<boolean>;
@@ -39,7 +34,7 @@ interface Thumb {
 /** In cima, senza intestazione: "Migliore per zona" e "Satellite live". */
 const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Tutto il mondo', rilievo: 'Rilievo' };
 
-/** Pannello "Livelli": fotografie per stagione/anno, terreno, ombreggiatura, misure. */
+/** Pannello "Livelli": le fotografie della zona. Attività, offline e opzioni avanzate stanno nel menu accanto (menuSheet.ts). */
 export class LayersSheet {
   readonly root: HTMLElement;
   private readonly panel: HTMLElement;
@@ -51,8 +46,6 @@ export class LayersSheet {
   private seasonSelected?: string;
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
   private s2Selected?: string;
-  private readonly links: HTMLElement;
-  private readonly advanced: HTMLElement;
 
   constructor(
     private state: SheetState,
@@ -68,46 +61,16 @@ export class LayersSheet {
     this.s2Row = h('div', { class: 's2-row', hidden: true });
     this.seasonsRow = h('div', { class: 's2-row seasons-row', hidden: true });
 
-    const switchRow = (label: string, checked: boolean, on: (v: boolean) => void | Promise<boolean>): HTMLElement => {
-      const input = h('input', { type: 'checkbox', role: 'switch', checked });
-      input.addEventListener('change', async () => {
-        const v = input.checked;
-        if ((await on(v)) === false) input.checked = !v;
-      });
-      return h('label', { class: 'switch' }, [h('span', {}, [label]), input]);
-    };
-
     const head = h('div', { class: 'sheet-head' }, [
       h('h2', {}, ['Fotografie']),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: () => this.setOpen(false) }, [svg(ICON.close)]),
     ]);
+    // Scorre solo il corpo, sotto la testata: la barra di scorrimento resta dentro gli angoli arrotondati.
     this.panel = h('section', { id: 'layers-panel', class: 'sheet', hidden: true, 'aria-label': 'Livelli' }, [
       head,
       // La scelta della data di Satellite live sta nell'elenco, subito sotto il suo set (renderSets).
-      this.setList,
-      // Avanzate, dopo le sezioni aggiunte (attività, offline): qualità della mesh e delle tessere (più dati) e
-      // misure di frame e tessere.
-      (this.advanced = h('div', { class: 'advanced' }, [
-        h('h2', {}, ['Avanzate']),
-        switchRow('Migliora la qualità (scarica più dati)', state.quality, (v) => this.cb.onQuality(v)),
-        switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
-      ])),
-      (this.links = h('div', { class: 'sheet-links' })),
+      h('div', { class: 'sheet-body' }, [this.setList]),
     ]);
-    this.links.append(
-      h(
-        'a',
-        {
-          class: 'sheet-link',
-          href: 'cesium.html',
-          // stessa vista: l'hash di MapLibre è letto anche dal prototipo
-          onclick: (e: MouseEvent) => ((e.currentTarget as HTMLAnchorElement).href = `cesium.html${location.hash}`),
-        },
-        ['Apri questa vista nel prototipo CesiumJS'],
-      ),
-      h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
-    );
-
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
     // Esc chiude il menu (e riporta il fuoco sul pulsante).
     this.panel.addEventListener('keydown', (e) => {
@@ -119,12 +82,8 @@ export class LayersSheet {
     this.renderSets();
   }
 
-  /**
-   * Sezione aggiuntiva: di norma (es. uso offline) prima di "Avanzate"; con `afterAdvanced` dopo, prima dei
-   * collegamenti in fondo (strumenti di sviluppo).
-   */
-  addSection(el: HTMLElement, afterAdvanced = false): void {
-    this.panel.insertBefore(el, afterAdvanced ? this.links : this.advanced);
+  get isOpen(): boolean {
+    return this.panel.hidden === false;
   }
 
   setOpen(open: boolean): void {

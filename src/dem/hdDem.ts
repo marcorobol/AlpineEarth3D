@@ -155,6 +155,15 @@ export class HdDem {
     return null;
   }
 
+  /**
+   * Strati che hanno dato almeno un pixel alla tessera (z, x, y) già costruita, nell'ordine di priorità; undefined se
+   * la tessera non è (ancora) in memoria. Per citare solo le fonti del terreno davvero usate.
+   */
+  layersIn(z: number, x: number, y: number): DemLayer[] | undefined {
+    const h = this.info.peek(`${z}/${x}/${y}`)?.histogram;
+    return h && this.layers.filter((_, i) => h[i] > 0);
+  }
+
   averageBuildMs(): number {
     return this.stats.tiles ? this.stats.totalMs / this.stats.tiles : 0;
   }

@@ -1,5 +1,5 @@
 import type { IControl, Map as MapLibreMap } from 'maplibre-gl';
-import { activeAttributions, shortCredits, splitCredit, type CreditSource, type LngLatBox } from '../map/credits';
+import { activeAttributions, isHelperLayer, shortCredits, splitCredit, type CreditSource, type LngLatBox } from '../map/credits';
 import { h } from './dom';
 
 /**
@@ -18,10 +18,12 @@ export class CreditsControl implements IControl {
   /**
    * @param extra attribuzioni sempre presenti (es. la ricerca)
    * @param areas riquadri delle parti di un'attribuzione composta (terreno)
+   * @param inUse per una sorgente (o parte del terreno), se si vede davvero; undefined = decidono riquadro e zoom
    */
   constructor(
     private readonly extra: string[] = [],
     private readonly areas: { test: RegExp; bounds: LngLatBox }[] = [],
+    private readonly inUse: (map: MapLibreMap, s: CreditSource) => boolean | undefined = () => undefined,
   ) {
     this.line = h('button', { type: 'button', class: 'credits-short', 'aria-expanded': 'false', 'aria-controls': 'credits-full', title: 'Elenco completo delle fonti e delle licenze' });
     this.line.addEventListener('click', () => this.setOpen(this.full.hidden !== false));
@@ -56,7 +58,7 @@ export class CreditsControl implements IControl {
     if (!style) return [];
     const ids: string[] = [];
     for (const l of [...style.layers].reverse()) {
-      if (!('source' in l) || typeof l.source !== 'string' || l.layout?.visibility === 'none') continue;
+      if (!('source' in l) || typeof l.source !== 'string' || l.layout?.visibility === 'none' || isHelperLayer(l)) continue;
       if (!ids.includes(l.source)) ids.push(l.source);
     }
     const terrain = style.terrain?.source;
@@ -77,7 +79,8 @@ export class CreditsControl implements IControl {
     if (!this.map) return;
     const b = this.map.getBounds();
     const view = { bounds: [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()] as LngLatBox, zoom: this.map.getZoom() };
-    const list = [...activeAttributions(this.sources(), view), ...this.extra];
+    const map = this.map;
+    const list = [...activeAttributions(this.sources(), view, (s) => this.inUse(map, s)), ...this.extra];
     const key = list.join('\n');
     if (key === this.last) return;
     this.last = key;

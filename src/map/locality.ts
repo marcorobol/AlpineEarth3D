@@ -49,9 +49,6 @@ export function distanceKm(aLng: number, aLat: number, bLng: number, bLat: numbe
   return Math.hypot((bLng - aLng) * kx, (bLat - aLat) * 110.57);
 }
 
-const fmtKm = (km: number): string =>
-  km < 1 ? `${Math.round(km * 10) * 100} m` : `${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`;
-
 function describe(p: NamedPoint): string {
   const label = KIND_LABEL[p.kind] ?? 'Luogo';
   return p.ele !== undefined ? `${label}, ${Math.round(p.ele).toLocaleString('it-IT')} m` : label;
@@ -60,7 +57,8 @@ function describe(p: NamedPoint): string {
 /**
  * Località da mostrare per il centro della vista:
  * 1. il luogo nel cui raggio si trova il centro (a parità, il più vicino in proporzione al raggio);
- * 2. altrimenti il luogo con nome più vicino entro `maxKm`, con la distanza;
+ * 2. altrimenti il luogo con nome più vicino entro `maxKm`, senza la distanza (2026-12-12: "a 900 m" dal centro della
+ *    vista non diceva nulla di utile; restano tipo e quota);
  * 3. altrimenti null (chi chiama usa un nome generico).
  */
 export function pickLocality(lng: number, lat: number, points: NamedPoint[], maxKm = 6): Locality | null {
@@ -74,6 +72,6 @@ export function pickLocality(lng: number, lat: number, points: NamedPoint[], max
     if (d <= maxKm && (!nearest || d < nearest.d)) nearest = { p, d };
   }
   if (inside) return { name: inside.p.name, meta: describe(inside.p) };
-  if (nearest) return { name: nearest.p.name, meta: `a ${fmtKm(nearest.d)}, ${describe(nearest.p).toLowerCase()}` };
+  if (nearest) return { name: nearest.p.name, meta: describe(nearest.p) };
   return null;
 }

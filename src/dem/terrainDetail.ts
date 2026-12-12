@@ -1,5 +1,19 @@
-import { HD_DEM } from '../config/sources';
+import { HD_DEM, MAPTERHORN } from '../config/sources';
 import { TN_REGION_LABEL } from './setup';
+
+/**
+ * Attribuzione di uno strato DEM HD, la stessa che compone l'attribuzione della sorgente del terreno (style.ts):
+ * le attribuzioni citano solo gli strati che hanno dato pixel alle tessere a schermo.
+ */
+export function demLayerAttribution(id: string): string {
+  if (id === MAPTERHORN.id) return MAPTERHORN.attribution;
+  if (id.startsWith('bz-dsm')) return HD_DEM.dsmAttribution;
+  if (id.startsWith('bz-')) return HD_DEM.attribution;
+  if (id.startsWith('no-')) return HD_DEM.no05.attribution;
+  if (id.startsWith('tn-dsm')) return HD_DEM.tnDsm05.attribution;
+  if (id.startsWith('tn-dtm')) return HD_DEM.tn05.attribution;
+  throw new Error(`Strato DEM senza attribuzione: ${id}`);
+}
 
 const fmtRes = (m: number): string => `${m.toLocaleString('it-IT', { maximumFractionDigits: 1 })} m`;
 

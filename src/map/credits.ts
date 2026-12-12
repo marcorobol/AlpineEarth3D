@@ -13,6 +13,15 @@
 
 export type LngLatBox = [number, number, number, number];
 
+/**
+ * Metadato degli strati di servizio, trasparenti (tengono caricate tessere da interrogare): non mostrano dati, quindi
+ * da soli non fanno citare la fonte. Esempio: con nomi e sentieri spenti restavano OpenFreeMap e OpenStreetMap.
+ */
+export const HELPER_LAYER = { 'ae3d:helper': true } as const;
+
+export const isHelperLayer = (l: { metadata?: unknown }): boolean =>
+  typeof l.metadata === 'object' && l.metadata !== null && (l.metadata as Record<string, unknown>)['ae3d:helper'] === true;
+
 /** Sorgente della mappa, come la vede il controllo delle attribuzioni. */
 export interface CreditSource {
   id: string;
@@ -28,17 +37,44 @@ export interface ShortCredit {
   href?: string;
 }
 
+/**
+ * La fonte ha disegnato qualcosa nelle tessere a schermo? undefined se nessuna di quelle tessere ha ancora un esito
+ * (in caricamento, o fonte non a cascata), così l'attribuzione non sparisce mentre le tessere arrivano.
+ */
+export function drewAny(tiles: { z: number; x: number; y: number }[], drew: (z: number, x: number, y: number) => boolean | undefined): boolean | undefined {
+  let known = false;
+  for (const t of tiles) {
+    const d = drew(t.z, t.x, t.y);
+    if (d) return true;
+    if (d === false) known = true;
+  }
+  return known ? false : undefined;
+}
+
 const boxesTouch = (a: LngLatBox, b: LngLatBox): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 
 /**
  * Attribuzioni (HTML) delle sorgenti usate che coprono la vista, senza doppioni, nell'ordine dato
  * (chi chiama passa prima le sorgenti disegnate sopra). Le sorgenti raster da 256 px si caricano un
- * livello sopra lo zoom della mappa, come fa MapLibre.
+ * livello sopra lo zoom della mappa, come fa MapLibre. `inUse(s)`: per le foto a cascata e le parti del terreno HD,
+ * true se qualche tessera a schermo ha pixel della fonte, false se nessuna (coperte da fonti sopra o senza dati), undefined se non
+ * si sa: allora decidono riquadro e zoom.
  */
-export function activeAttributions(sources: CreditSource[], view: { bounds: LngLatBox; zoom: number }): string[] {
+export function activeAttributions(
+  sources: CreditSource[],
+  view: { bounds: LngLatBox; zoom: number },
+  inUse: (s: CreditSource) => boolean | undefined = () => undefined,
+): string[] {
   const out: string[] = [];
   for (const s of sources) {
     if (!s.attribution || out.includes(s.attribution)) continue;
+    // Foto a cascata: si sa quali tessere a schermo hanno dato pixel visibili; le altre fonti, per riquadro e zoom.
+    const used = inUse(s);
+    if (used === false) continue;
+    if (used === true) {
+      out.push(s.attribution);
+      continue;
+    }
     if (s.bounds && !boxesTouch(s.bounds, view.bounds)) continue;
     const tileZoom = view.zoom + (s.type === 'raster' && (s.tileSize ?? 512) <= 256 ? 1 : 0);
     if (s.minzoom !== undefined && tileZoom < s.minzoom) continue;

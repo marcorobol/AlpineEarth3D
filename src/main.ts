@@ -1,4 +1,4 @@
-import { hdTerrainDetail } from './dem/terrainDetail';
+import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
 import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import '@fontsource-variable/instrument-sans';
@@ -14,7 +14,7 @@ import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
-import { buildStyle, trailStack, drawRank, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
+import { buildStyle, trailStack, drawRank, isCascaded, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerCascadeProtocol } from './map/cascade';
@@ -43,6 +43,7 @@ import { ControlRail, setCycleMode } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
+import { MenuSheet } from './ui/menuSheet';
 import { LayersSheet } from './ui/layersSheet';
 import { shareLink } from './ui/share';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
@@ -53,6 +54,7 @@ import { InfoBar } from './ui/infoBar';
 import { Notices, StatsPanel } from './ui/feedback';
 import { fmtMB, trackNetBytes } from './lib/netBytes';
 import { CreditsControl } from './ui/credits';
+import { drewAny } from './map/credits';
 import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
 import { fmt, h } from './ui/dom';
 import { StravaPanel } from './ui/stravaPanel';
@@ -190,7 +192,7 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
-/** Simulazione del terreno attiva (pannello Livelli, solo sessione). */
+/** Simulazione del terreno attiva (Menu in alto a sinistra, solo sessione). */
 let demSim: DemSimulation = NO_SIMULATION;
 const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
@@ -243,6 +245,29 @@ map.addControl(
       { test: /Trento/, bounds: TN_BOUNDS },
       { test: /Kartverket/, bounds: [...LYNGEN_BOUNDS] as [number, number, number, number] },
     ],
+    // Citate solo le fonti che si vedono. Foto a cascata: se qualche tessera a schermo ne mostra i pixel (con Bolzano
+    // sopra, niente Esri). Terreno HD: se qualche tessera del terreno a schermo ha pixel di quello strato (con il
+    // LiDAR della Provincia, niente Mapterhorn).
+    (m, c) => {
+      if (c.type === 'raster-dem') {
+        if (state.terrain !== 'hd' && state.terrain !== 'dsm') return undefined;
+        const tiles = m.terrain?.tileManager.getRenderableTiles() ?? [];
+        const used = new Set<string>();
+        let known = false;
+        for (const t of tiles) {
+          const { z, x, y } = t.tileID.canonical;
+          const layers = activeHd().layersIn(z, x, y);
+          if (!layers) continue;
+          known = true;
+          for (const l of layers) used.add(demLayerAttribution(l.id));
+        }
+        return known ? used.has(c.attribution ?? '') : undefined;
+      }
+      const s = IMAGERY.find((i) => i.id === c.id);
+      if (!s || !isCascaded(s)) return undefined;
+      const tiles = m.coveringTiles({ tileSize: s.tileSize, minzoom: s.minzoom ?? 0, maxzoom: s.maxzoom, roundZoom: true });
+      return drewAny(tiles.map((t) => t.canonical), (z, x, y) => cascadeTiles.drew(c.id, z, x, y));
+    },
   ),
   'bottom-right',
 );
@@ -285,7 +310,7 @@ const myLocation = new MyLocation(
 
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
-  { imagerySet: state.imagerySet, stats: state.stats, quality: highQuality },
+  { imagerySet: state.imagerySet },
   {
     onImagerySet: (id) => {
       state.imagerySet = id;
@@ -296,6 +321,17 @@ const sheet = new LayersSheet(
       refreshDated(true);
       scheduleInfo();
     },
+    onS2Date: (d) => applyS2Date(d),
+    onSeasonDate: (d) => applySeasonDate(d),
+    onOpen: () => menu.setOpen(false),
+    covers,
+    preview: { key: previewKey, draw: drawSetPreview },
+  },
+);
+// Menu in alto a sinistra, prima della ricerca: attività personali, uso offline, qualità e misure, strumenti di sviluppo, collegamenti.
+const menu = new MenuSheet(
+  { stats: state.stats, quality: highQuality },
+  {
     onStats: (on) => {
       state.stats = on;
       save();
@@ -308,16 +344,15 @@ const sheet = new LayersSheet(
       rebuildStyle();
       return true;
     },
-    onS2Date: (d) => applyS2Date(d),
-    onSeasonDate: (d) => applySeasonDate(d),
-    onOpen: () => void offline.refresh(),
-    covers,
-    preview: { key: previewKey, draw: drawSetPreview },
+    onOpen: () => {
+      sheet.setOpen(false);
+      void offline.refresh();
+    },
   },
 );
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
 // mappa: contributi delle community (scialpinismo), nomi, sentieri (escursionismo/bici) e strade. Secondo, il terreno: pendenze, curve di
-// livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel pannello Livelli.
+// livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel Menu in alto a sinistra.
 rail.addToggles([
   {
     label: 'Scialpinismo: itinerari Camptocamp, skitour.fr e OpenStreetMap, piste',
@@ -449,7 +484,7 @@ const stravaPanel = new StravaPanel(
     },
   },
 );
-sheet.addSection(stravaPanel.root);
+menu.addSection(stravaPanel.root);
 // Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
 const myPanel = new MyActivitiesPanel(
   { tracks: state.myTracks, heat: state.myHeat },
@@ -465,7 +500,7 @@ const myPanel = new MyActivitiesPanel(
     },
   },
 );
-sheet.addSection(myPanel.root);
+menu.addSection(myPanel.root);
 const myActivities = new MyActivitiesController({
   map,
   panel: myPanel,
@@ -488,8 +523,8 @@ mapEl.addEventListener('drop', (e) => {
   if (!e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
   if (!files.length) return;
-  // Pannello aperto sulla sezione, per vedere avanzamento ed esito.
-  sheet.setOpen(true);
+  // Menu aperto sulla sezione, per vedere avanzamento ed esito.
+  menu.setOpen(true);
   myPanel.root.scrollIntoView({ block: 'nearest' });
   void myActivities.import(files);
 });
@@ -505,11 +540,11 @@ const strava = new StravaController({
 });
 map.on('style.load', () => strava.applyToStyle());
 void strava.init();
-sheet.addSection(offline.root);
+menu.addSection(offline.root);
 // Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
 // quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
 if (import.meta.env.DEV)
-  sheet.addSection(
+  menu.addSection(
     new DemSimPanel((sim) => {
       demSim = sim;
       dtm.setSimulation(sim);
@@ -541,7 +576,7 @@ const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
 slopeLegend.setVisible(state.slope);
 
 app.append(
-  h('div', { class: 'top-left' }, [title.root, notices.root]),
+  h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
   h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root]), info.root]),
   stats.root,

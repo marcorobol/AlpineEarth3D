@@ -1,3 +1,4 @@
+import { HELPER_LAYER } from './credits';
 import type { LayerSpecification, Map as MlMap, SourceSpecification } from 'maplibre-gl';
 
 /**
@@ -18,6 +19,7 @@ export const coverageSource = (): SourceSpecification => ({
 export const coverageLayer = (): LayerSpecification => ({
   id: COVERAGE_LAYER_ID,
   type: 'fill',
+  metadata: HELPER_LAYER,
   source: COVERAGE_SOURCE_ID,
   'source-layer': 'coverage',
   paint: { 'fill-opacity': 0 },

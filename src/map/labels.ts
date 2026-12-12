@@ -1,3 +1,4 @@
+import { HELPER_LAYER } from './credits';
 import type { ExpressionSpecification, LayerSpecification, SourceSpecification } from 'maplibre-gl';
 import { LABELS } from '../config/sources';
 
@@ -29,6 +30,7 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
     {
       id: 'label-anchor',
       type: 'circle',
+      metadata: HELPER_LAYER,
       source: LABELS_SOURCE_ID,
       'source-layer': 'place',
       paint: { 'circle-radius': 0, 'circle-opacity': 0, 'circle-stroke-width': 0 },
