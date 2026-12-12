@@ -73,7 +73,13 @@ export class MenuSheet {
         ['Apri questa vista nel prototipo CesiumJS'],
       ),
       h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
-      h('p', { class: 'sheet-version' }, [`Versione ${__APP_VERSION__ || '—'} · commit ${__APP_COMMIT__}`]),
+      h('p', { class: 'sheet-version' }, [
+        `Versione ${__APP_VERSION__ || '—'} · commit `,
+        // Il «+» (modifiche non salvate) non fa parte dell'identificativo del commit.
+        __APP_REPO__ && /^[0-9a-f]{7,40}\+?$/.test(__APP_COMMIT__)
+          ? h('a', { href: `${__APP_REPO__}/commit/${__APP_COMMIT__.replace('+', '')}`, target: '_blank', rel: 'noopener' }, [__APP_COMMIT__])
+          : __APP_COMMIT__,
+      ]),
     );
     this.root = h('div', { class: 'layers menu' }, [this.panel, this.toggle]);
     this.panel.addEventListener('keydown', (e) => {

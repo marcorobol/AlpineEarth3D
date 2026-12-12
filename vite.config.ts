@@ -76,10 +76,23 @@ function buildCommit(): string {
   }
 }
 
+/** Indirizzo GitHub del repository (da GITHUB_REPOSITORY in CI, altrimenti dal remote `origin`), o vuoto. */
+function repoUrl(): string {
+  if (process.env.GITHUB_REPOSITORY) return `https://github.com/${process.env.GITHUB_REPOSITORY}`;
+  try {
+    const remote = execSync('git remote get-url origin', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    const m = /github\.com[:/]([^/]+\/[^/]+?)(?:\.git)?$/.exec(remote);
+    return m ? `https://github.com/${m[1]}` : '';
+  } catch {
+    return '';
+  }
+}
+
 export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version),
     __APP_COMMIT__: JSON.stringify(buildCommit()),
+    __APP_REPO__: JSON.stringify(repoUrl()),
   },
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',

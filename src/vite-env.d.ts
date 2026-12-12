@@ -19,3 +19,5 @@ interface ImportMetaEnv {
 /** Versione di package.json e commit della build (vite.config.ts). */
 declare const __APP_VERSION__: string;
 declare const __APP_COMMIT__: string;
+/** Indirizzo GitHub del repository (vuoto se non noto). */
+declare const __APP_REPO__: string;

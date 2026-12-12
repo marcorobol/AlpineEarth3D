@@ -1734,3 +1734,8 @@ output,
   font-variant-numeric: tabular-nums;
   user-select: text;
 }
+
+.sheet-version a {
+  color: inherit;
+  text-decoration: underline;
+}
