@@ -14,6 +14,11 @@ export class CreditsControl implements IControl {
   private readonly line: HTMLElement;
   private readonly full: HTMLElement;
   private last = '';
+  /** Nomi di foto e terreno al centro, in testa alla riga breve (sempre visibili). */
+  private readonly here = h('span', { class: 'credits-here' });
+  private readonly owners = h('span', { class: 'credits-owners' });
+  /** Prima voce dell'elenco completo: foto e terreno al centro, con i dettagli. */
+  private readonly center = h('li', { class: 'credits-center' });
 
   /**
    * @param extra attribuzioni sempre presenti (es. la ricerca)
@@ -25,7 +30,7 @@ export class CreditsControl implements IControl {
     private readonly areas: { test: RegExp; bounds: LngLatBox }[] = [],
     private readonly inUse: (map: MapLibreMap, s: CreditSource) => boolean | undefined = () => undefined,
   ) {
-    this.line = h('button', { type: 'button', class: 'credits-short', 'aria-expanded': 'false', 'aria-controls': 'credits-full', title: 'Elenco completo delle fonti e delle licenze' });
+    this.line = h('button', { type: 'button', class: 'credits-short', 'aria-expanded': 'false', 'aria-controls': 'credits-full', title: 'Elenco completo delle fonti e delle licenze' }, [this.here, this.owners]);
     this.line.addEventListener('click', () => this.setOpen(this.full.hidden !== false));
     this.full = h('ul', { id: 'credits-full', class: 'credits-full', hidden: true });
     this.root = h('div', { class: 'maplibregl-ctrl maplibregl-ctrl-attrib ae3d-credits' }, [this.full, this.line]);
@@ -85,13 +90,22 @@ export class CreditsControl implements IControl {
     if (key === this.last) return;
     this.last = key;
     const short = shortCredits(list);
-    this.line.textContent = `© ${short.map((c) => c.text).join(' · ')}`;
+    this.owners.textContent = `© ${short.map((c) => c.text).join(' · ')}`;
     const items = list.map((html) => {
       const li = h('li');
       // HTML delle attribuzioni: solo dal catalogo del sito e dai TileJSON dei servizi usati.
       li.innerHTML = html;
       return li;
     });
-    this.full.replaceChildren(...items);
+    this.full.replaceChildren(...(this.center.textContent ? [this.center] : []), ...items);
   };
+
+  /** Foto e terreno al centro: `short` (nomi) nella riga breve, `full` (con i dettagli) in testa all'elenco. */
+  setCenter(short: string, full: string): void {
+    this.here.textContent = short;
+    this.here.hidden = !short;
+    this.center.textContent = full;
+    if (this.center.isConnected || !full) return;
+    this.full.prepend(this.center);
+  }
 }

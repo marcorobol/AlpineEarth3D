@@ -50,7 +50,7 @@ import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
 import { C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
 import { SkitourCard } from './ui/skitourCard';
-import { InfoBar } from './ui/infoBar';
+import { centerLine, centerShort, type TerrainInfo } from './ui/centerInfo';
 import { Notices, StatsPanel } from './ui/feedback';
 import { fmtMB, trackNetBytes } from './lib/netBytes';
 import { CreditsControl } from './ui/credits';
@@ -237,8 +237,7 @@ const TN_BOUNDS = TN_DSM_REGION_ARCHIVES.reduce<[number, number, number, number]
   (b, a) => [Math.min(b[0], a.bbox[0]), Math.min(b[1], a.bbox[1]), Math.max(b[2], a.bbox[2]), Math.max(b[3], a.bbox[3])],
   [180, 90, -180, -90],
 );
-map.addControl(
-  new CreditsControl(
+const credits = new CreditsControl(
     [SEARCH.attribution],
     [
       { test: /Bolzano/, bounds: [...HD_DEM.bz05.bounds] as [number, number, number, number] },
@@ -268,9 +267,8 @@ map.addControl(
       const tiles = m.coveringTiles({ tileSize: s.tileSize, minzoom: s.minzoom ?? 0, maxzoom: s.maxzoom, roundZoom: true });
       return drewAny(tiles.map((t) => t.canonical), (z, x, y) => cascadeTiles.drew(c.id, z, x, y));
     },
-  ),
-  'bottom-right',
 );
+map.addControl(credits, 'bottom-right');
 map.addControl(new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 120 }), 'bottom-right');
 
 const t0 = performance.now();
@@ -566,7 +564,6 @@ const updateSheetView = (): void => {
 map.on('moveend', updateSheetView);
 updateSheetView();
 void registerServiceWorker();
-const info = new InfoBar();
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
 const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
   state.slopePalette = id;
@@ -578,7 +575,7 @@ slopeLegend.setVisible(state.slope);
 app.append(
   h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root]), info.root]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root])]),
   stats.root,
 );
 
@@ -946,15 +943,15 @@ async function updateInfo(): Promise<void> {
 
   // Mapterhorn è un mosaico: le sue aree pubblicate dicono da quale dato viene il terreno al centro.
   // Le tessere arrivano fino a z15, quindi una sorgente più fine di ~1,6 m qui non si vede intera.
-  const mapterhornAt = (): { label: string; detail: string } => {
+  const mapterhornAt = (): TerrainInfo => {
     const src = mapterhornSourceAt(map, c.lng, c.lat);
     if (!src) return { label: 'Mapterhorn', detail: 'fonte dell’area in caricamento' };
     if (!src.info) return { label: `Mapterhorn (${src.id})`, detail: 'fonte e passo: vedi attribuzioni Mapterhorn' };
-    const tileM = groundPixelM(MAPTERHORN.maxzoom, MAPTERHORN.tileSize, c.lat);
-    const capped = src.info.resolutionM < tileM ? `, qui circa ${fmtRes(Math.round(tileM * 10) / 10)} (tessere fino a z${MAPTERHORN.maxzoom})` : '';
+    const tileM = Math.round(groundPixelM(MAPTERHORN.maxzoom, MAPTERHORN.tileSize, c.lat) * 10) / 10;
+    const capped = src.info.resolutionM < tileM ? `, qui circa ${fmtRes(tileM)} (tessere fino a z${MAPTERHORN.maxzoom})` : '';
     return { label: src.info.label, detail: `passo ${fmtRes(src.info.resolutionM)}${capped}, tramite Mapterhorn` };
   };
-  let terrain: { label: string; detail: string } | null = null;
+  let terrain: TerrainInfo | null = null;
   if (state.terrain === 'hd' || state.terrain === 'dsm') {
     const at = activeHd().layerAt(c.lng, c.lat, HD_DEM.maxzoom);
     if (at?.layer)
@@ -966,7 +963,7 @@ async function updateInfo(): Promise<void> {
   } else {
     terrain = mapterhornAt();
   }
-  info.update({ image, terrain });
+  credits.setCenter(centerShort({ image, terrain }), centerLine({ image, terrain }));
 
   title.set(currentLocality(c.lng, c.lat));
 }
@@ -1006,10 +1003,6 @@ if (attrib) {
   new ResizeObserver(sync).observe(attrib);
   sync();
 }
-// Su schermi stretti i comandi a destra stanno sopra la barra informativa (alta 1–3 righe).
-const syncInfo = (): void => app.style.setProperty('--info-h', `${info.root.offsetHeight}px`);
-new ResizeObserver(syncInfo).observe(info.root);
-syncInfo();
 map.on('moveend', scheduleInfo);
 map.on('moveend', () => refreshDated());
 // Prima del primo passaggio noto il layer resta nascosto (niente tessere di una data a caso).

@@ -75,7 +75,6 @@ output,
 .rail-group,
 .layers-btn,
 .sheet,
-.infobar,
 .stats,
 .notice,
 .slope-legend,
@@ -775,50 +774,6 @@ output,
   transform: translateX(16px);
 }
 
-/* barra informativa */
-.infobar {
-  display: flex;
-  flex: 1;
-  min-width: 0;
-  gap: 4px;
-  padding: 8px 6px;
-  border-radius: var(--r-m);
-  margin-right: 140px; /* spazio per la scala */
-}
-
-.info-cell {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  flex: 1;
-  padding: 0 12px;
-  border-left: 1px solid var(--ghiaione);
-}
-
-.info-summary + .info-cell {
-  border-left: 0;
-}
-
-.info-label {
-  font-size: 11.5px;
-  color: var(--notte-3);
-}
-
-.info-main {
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.info-meta {
-  font-size: 12.5px;
-  color: var(--notte-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 /* misure */
 .stats {
   position: absolute;
@@ -884,19 +839,6 @@ output,
 
 /* ------------------------------------------------ schermi piccoli */
 @media (max-width: 760px) {
-  /* Immagine e terreno affiancati. */
-  .infobar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    row-gap: 6px;
-    margin-right: 0;
-  }
-
-  .info-main,
-  .info-meta {
-    white-space: normal;
-  }
-
   .bottom {
     flex-direction: column;
     align-items: stretch;
@@ -1030,14 +972,14 @@ output,
     overflow: hidden;
   }
 
-  /* La barra occupa tutta la larghezza: la scala le finirebbe sopra. */
+  /* Fascia stretta: la scala finirebbe sopra Livelli. */
   .maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale {
     display: none;
   }
 
   .rail {
     top: auto;
-    bottom: calc(var(--attrib-h, 44px) + var(--info-h, 90px) + 12px);
+    bottom: calc(var(--attrib-h, 44px) + 12px);
   }
   .slider-group .vslider {
     height: 80px;
@@ -1263,56 +1205,25 @@ output,
   display: none;
 }
 
-/* barra informativa compatta: una riga, i dettagli al tocco */
-.infobar {
-  cursor: pointer;
-}
-
-.info-summary {
-  display: none;
-  align-items: baseline;
-  min-width: 0;
-  width: 100%;
-  font-size: 13px;
-}
-
-.infobar.compact {
-  display: flex;
-  flex: 0 1 auto;
-  padding: 7px 6px;
-}
-
-.infobar.compact .info-cell {
-  display: none;
-}
-
-.infobar.compact .info-summary {
-  display: flex;
-}
-
-.info-sum {
-  min-width: 0;
-  padding: 0 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  border-left: 1px solid var(--ghiaione);
-}
-
-.info-sum:first-child {
-  border-left: 0;
+/* Riga breve: prima i nomi di foto e terreno al centro (in evidenza), poi i titolari. */
+.ae3d-credits .credits-here {
   font-weight: 600;
+  color: var(--notte);
 }
 
-.info-sum-image,
-.info-sum-terrain {
-  flex: 0 1 auto;
+.ae3d-credits .credits-here:not([hidden])::after {
+  content: '│';
+  margin: 0 8px;
+  font-weight: 400;
+  color: var(--notte-3);
 }
 
-@media (max-width: 760px) {
-  .info-sum {
-    padding: 0 8px;
-  }
+/* Prima voce dell'elenco delle fonti: foto e terreno al centro della vista. */
+.ae3d-credits .credits-center {
+  padding-bottom: 6px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--ghiaione);
+  font-weight: 600;
 }
 
 /* ------------------------------------------------ finestra di conferma */

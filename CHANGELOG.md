@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Foto e terreno al centro in meno spazio: tolta la barra a tutta larghezza. I nomi dei due strati sono sempre visibili in testa alla riga delle fonti, anche compatta ("Ortofoto Alto Adige 2023 · DTM Alto Adige 2,5 m │ © Prov. Bolzano · PAT Trento"); l'elenco completo comincia con risoluzione, data e origine di entrambi. Provata per poco una pillola con il solo passo accanto a Livelli: scartata, conta il nome dello strato. Verificato nel browser a 1280×800 e 375×812 (sul telefono la riga va a capo e Livelli sale di conseguenza).
+
 - Elenco della ricerca: angoli destri arrotondati anche quando scorre. Barra sottile su binario trasparente (`scrollbar-width: thin`, `scrollbar-color`): il binario pieno squadrava gli angoli. Verificato nel browser a 1280×520 ("rifugio", 7 risultati, elenco che scorre).
 
 - Titolo in alto: sotto il nome restano tipo e quota del luogo ("Cima, 2950 m"), senza la distanza dal centro della vista ("a 900 m"), che non diceva nulla di utile. Il pannello del Menu, che si apre sotto il pulsante, ora sta sopra il titolo invece che dietro. Verificato nel browser al Sasso Pordoi a 1280×800.
