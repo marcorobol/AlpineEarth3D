@@ -12,7 +12,7 @@ import { MTB_COLOR, mtbScale, widthIf, type Sport } from './osmTrails';
  * percorsi escursionistici nei campi `route_N_*` (lwn: numeri SAT/AVS, rwn: Alte Vie, nwn: Sentiero Italia,
  * iwn: Via Alpina). Mancano difficoltà escursionistica (sac_scale), ferrate e piste da sci.
  */
-export const TRAIL_LAYER_IDS = ['trail-route', 'road-minor', 'road-track', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
+export const TRAIL_LAYER_IDS = ['trail-route', 'road-minor-casing', 'road-minor', 'road-track-casing', 'road-track', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
 
 /** Campi route_1…route_N delle tessere: i primi 8 bastano (raramente un tratto è in più percorsi). */
 const ROUTE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -80,6 +80,17 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       filter: ['all', classIn(['tertiary', 'minor', 'service', 'busway']), notTunnel],
       layout: { visibility: roadVisibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#fbf7ee', 'line-opacity': 0.85, 'line-width': width(0.6, 2.2) },
+    },
+    {
+      // Bordo delle forestali (solo mappa topografica, vedi applyTopoLook): sulle foto è trasparente.
+      ...base,
+      id: 'road-track-casing',
+      type: 'line',
+      'source-layer': 'transportation',
+      minzoom: 12,
+      filter: ['all', classIn(['track']), notTunnel],
+      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#7a6a50', 'line-opacity': 0, 'line-width': width(1.4, 3) },
     },
     {
       ...base,

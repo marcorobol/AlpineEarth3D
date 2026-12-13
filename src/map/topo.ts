@@ -56,13 +56,17 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
   { id: 'contour-label', prop: 'text-color', topo: '#5c4628' },
   { id: 'contour-label', prop: 'text-halo-color', topo: 'rgba(255, 255, 255, 0.85)' },
-  { id: 'road-track', prop: 'line-color', topo: '#6b5a3c' },
+  // Forestali bianche con bordo, come nelle carte escursionistiche (tratteggio continuo).
+  { id: 'road-track', prop: 'line-color', topo: '#ffffff' },
+  { id: 'road-track', prop: 'line-dasharray', topo: [1, 0] },
+  { id: 'road-track-casing', prop: 'line-opacity', topo: 0.8 },
   { id: 'road-minor', prop: 'line-color', topo: '#ffffff' },
   { id: 'road-minor', prop: 'line-opacity', topo: 1 },
   { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8 },
   // Sentieri scuri come nelle carte escursionistiche; le tinte per scala (SAC, MTB) sono espressioni e restano.
   { id: 'trail-path', prop: 'line-color', topo: '#2b2118', onlyIfString: true },
-  { id: 'osm-trail', prop: 'line-color', topo: '#2b2118' },
+  // Sentieri ufficiali (con numero di segnavia, campo `hk`) rossi; le tracce senza numero nere.
+  { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#d4281f', '#2b2118'] },
 ];
 const photoPaint = new Map<string, unknown>();
 
