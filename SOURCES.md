@@ -430,3 +430,15 @@ Metodo: identify sul livello di metadati «30cm» di 28 punti alpini (Trentino-A
 | Cervino, Bernina, Engadina | 2009–2011-01-15 | fonte «5704003247» | 0,5 m | IPOTESI: date di gennaio uguali per più zone, forse nominali; da non fidarsi senza vedere |
 
 Versioni Wayback che mostrano le tessere guardate (id nell'elenco): Brenta e Monte Baldo in «Wayback 2016-12-07», Adamello in «Wayback 2020-01-08», Lagorai in «Wayback 2020-11-18». Nessuna zona di Alto Adige (Sella, Bolzano, Sciliar, Tre Cime, Venosta, Passiria, Vipiteno, Valle Aurina, Pusteria) ha date invernali; Valle Aurina 2021-10-22 e Cortina/Pusteria sono autunno inoltrato, non guardate.
+
+### Wayback: termini d'uso letti (2026-12-13)
+
+Fonte: «Frequently asked questions about items owned by Esri in ArcGIS Online» (`https://www.esri.com/content/dam/arcgisonline/docs/tou_summary.pdf`, aggiornato 2025-04-21), il «View Summary» collegato dalla scheda Wayback. Il «View Terms of Use» rinvia alla pagina dei Master Agreements (E204, di norma da firmare), non letto per intero.
+
+| Voce | Stato |
+|---|---|
+| Chiave | FATTO: Wayback non vuole chiave né token (tessere 200 senza). La chiave Esri dell'utente (World Imagery su `ibasemaps-api.arcgis.com`) non serve e non verrebbe usata. |
+| Condizioni | FATTO (citazione): «Use items owned by Esri in ArcGIS Online in conjunction with Esri software or an ArcGIS Online subscription»; «Use with Esri software and comply with its terms of use. If you do not have Esri software, you must purchase an ArcGIS Online subscription.» Attribuzione a Esri e ai fornitori. |
+| Divieti | FATTO (citazione): «Systematically harvest basemap tiles through any method other than using Esri Content Packages»; «Redistribute basemap tiles»; «Download, redistribute or self-host any content hosted by Esri»; «Use content from ArcGIS Living Atlas for commercial use in your application or product». Offline: solo con Esri Content Packages. |
+| Piano ArcGIS Location Platform | Il riassunto rinvia alle «ArcGIS Location Platform FAQ» (non lette); si applica ai servizi di mappa di base con chiave, non risulta che comprenda Wayback. |
+| Conclusione | IPOTESI, non via libera: un set Wayback in MapLibre, senza software Esri né abbonamento ArcGIS Online, non rientra chiaramente nell'uso consentito; il sito è pubblico (GitHub Pages), quindi «uso esterno». Uso personale e non commerciale probabilmente tollerato di fatto, ma non scritto. |
