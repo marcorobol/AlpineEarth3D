@@ -57,35 +57,35 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
 const w = (z12: number, z16: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 12, z12, 16, z16, 18, z16 * 2];
 
 /** Altri strati che cambiano colore sulla mappa topografica: curve e piste carrozzabili scure (sulle foto sono chiare). */
-const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean }[] = [
+const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean; always?: boolean }[] = [
   { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
   { id: 'contour-label', prop: 'text-color', topo: '#5c4628' },
   { id: 'contour-label', prop: 'text-halo-color', topo: 'rgba(255, 255, 255, 0.85)' },
   // Forestali bianche con bordo, come nelle carte escursionistiche (tratteggio continuo).
-  { id: 'road-track', prop: 'line-color', topo: '#ffffff' },
-  { id: 'road-track', prop: 'line-dasharray', topo: [1, 0] },
-  { id: 'road-track-casing', prop: 'line-opacity', topo: 0.85 },
-  { id: 'road-track', prop: 'line-width', topo: w(1.3, 3.2) },
-  { id: 'road-track-casing', prop: 'line-width', topo: w(2.4, 4.8) },
+  { id: 'road-track', prop: 'line-color', topo: '#ffffff', always: true },
+  { id: 'road-track', prop: 'line-dasharray', topo: [1, 0], always: true },
+  { id: 'road-track-casing', prop: 'line-opacity', topo: 0.85, always: true },
+  { id: 'road-track', prop: 'line-width', topo: w(1.3, 3.2), always: true },
+  { id: 'road-track-casing', prop: 'line-width', topo: w(2.4, 4.8), always: true },
   // Sentieri più marcati (nelle carte di riferimento sono ~2 px già a zoom 14).
-  { id: 'trail-path', prop: 'line-width', topo: w(1.3, 3), onlyIfString: true },
-  { id: 'osm-trail', prop: 'line-width', topo: w(1.4, 3) },
-  { id: 'osm-trail-casing', prop: 'line-opacity', topo: 0.6 },
-  { id: 'road-minor', prop: 'line-color', topo: '#ffffff' },
-  { id: 'road-minor', prop: 'line-opacity', topo: 1 },
-  { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8 },
+  { id: 'trail-path', prop: 'line-width', topo: w(1.3, 3), onlyIfString: true, always: true },
+  { id: 'osm-trail', prop: 'line-width', topo: w(1.4, 3), always: true },
+  { id: 'osm-trail-casing', prop: 'line-opacity', topo: 0.6, always: true },
+  { id: 'road-minor', prop: 'line-color', topo: '#ffffff', always: true },
+  { id: 'road-minor', prop: 'line-opacity', topo: 1, always: true },
+  { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8, always: true },
   // Sentieri scuri come nelle carte escursionistiche; le tinte per scala (SAC, MTB) sono espressioni e restano.
-  { id: 'trail-path', prop: 'line-color', topo: '#2b2118', onlyIfString: true },
+  { id: 'trail-path', prop: 'line-color', topo: '#2b2118', onlyIfString: true, always: true },
   // Numeri dei segnavia in riquadri rossi con testo bianco, come nei riferimenti (l'alone rosso fa da riquadro).
-  { id: 'trail-ref', prop: 'text-color', topo: '#ffffff' },
-  { id: 'trail-ref', prop: 'text-halo-color', topo: '#c8281f' },
-  { id: 'trail-ref', prop: 'text-halo-width', topo: 3 },
-  { id: 'osm-trail-ref', prop: 'text-color', topo: '#ffffff' },
-  { id: 'osm-trail-ref', prop: 'text-halo-color', topo: ['case', ['==', ['get', 'ferrata'], 1], '#111111', '#c8281f'] },
-  { id: 'osm-trail-ref', prop: 'text-halo-width', topo: 3 },
+  { id: 'trail-ref', prop: 'text-color', topo: '#ffffff', always: true },
+  { id: 'trail-ref', prop: 'text-halo-color', topo: '#c8281f', always: true },
+  { id: 'trail-ref', prop: 'text-halo-width', topo: 3, always: true },
+  { id: 'osm-trail-ref', prop: 'text-color', topo: '#ffffff', always: true },
+  { id: 'osm-trail-ref', prop: 'text-halo-color', topo: ['case', ['==', ['get', 'ferrata'], 1], '#111111', '#c8281f'], always: true },
+  { id: 'osm-trail-ref', prop: 'text-halo-width', topo: 3, always: true },
   { id: 'hut-name', prop: 'text-color', topo: '#2b2118' },
   // Sentieri ufficiali (con numero di segnavia, campo `hk`) rossi; le tracce senza numero nere.
-  { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#d4281f', '#2b2118'] },
+  { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#d4281f', '#2b2118'], always: true },
 ];
 const photoPaint = new Map<string, unknown>();
 
@@ -120,7 +120,7 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
     const key = `${r.id}|${r.prop}`;
     if (!photoPaint.has(key)) photoPaint.set(key, map.getPaintProperty(r.id, r.prop as never));
     if (r.onlyIfString && typeof photoPaint.get(key) !== 'string') continue;
-    map.setPaintProperty(r.id, r.prop as never, (topo ? r.topo : photoPaint.get(key)) as never);
+    map.setPaintProperty(r.id, r.prop as never, (topo || r.always ? r.topo : photoPaint.get(key)) as never);
   }
   for (const id of LABEL_LAYER_IDS) {
     if (!map.getLayer(id) || HUT_LAYER_IDS.includes(id)) continue;

@@ -12,7 +12,7 @@ import { MTB_COLOR, mtbScale, widthIf, type Sport } from './osmTrails';
  * percorsi escursionistici nei campi `route_N_*` (lwn: numeri SAT/AVS, rwn: Alte Vie, nwn: Sentiero Italia,
  * iwn: Via Alpina). Mancano difficoltà escursionistica (sac_scale), ferrate e piste da sci.
  */
-export const TRAIL_LAYER_IDS = ['trail-route', 'road-minor-casing', 'road-minor', 'road-track-casing', 'road-track', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
+export const TRAIL_LAYER_IDS = ['trail-route', 'road-minor-casing', 'road-minor', 'road-track-casing', 'road-track', 'trail-path-casing', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
 
 /** Campi route_1…route_N delle tessere: i primi 8 bastano (raramente un tratto è in più percorsi). */
 const ROUTE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -100,6 +100,17 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       minzoom: 12,
       filter: ['all', classIn(['track']), notTunnel],
       paint: { 'line-color': '#f3e3bf', 'line-opacity': 0.9, 'line-width': width(0.6, 1.8), 'line-dasharray': [3, 1.5] },
+    },
+    {
+      // Alone chiaro sotto i sentieri: restano leggibili anche su foto scure.
+      ...base,
+      id: 'trail-path-casing',
+      type: 'line',
+      'source-layer': 'transportation',
+      minzoom: 12,
+      filter: outside(['all', classIn(['path']), notTunnel]),
+      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.5, 'line-width': width(2.2, 4.4) },
     },
     {
       // Sentieri rossi tratteggiati, come nelle carte escursionistiche.
