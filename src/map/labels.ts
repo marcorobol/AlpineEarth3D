@@ -113,17 +113,16 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
     },
     {
       id: 'hut-dot',
-      type: 'circle',
+      type: 'symbol',
       source: LABELS_SOURCE_ID,
       'source-layer': 'poi',
       minzoom: 10,
       filter: ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]],
-      layout: { visibility },
-      paint: {
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 6],
-        'circle-color': '#e8731a',
-        'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': 1.5,
+      layout: {
+        visibility,
+        'icon-image': 'hut-icon',
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 1],
+        'icon-allow-overlap': true,
       },
     },
     {

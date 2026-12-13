@@ -37,6 +37,15 @@ describe('buildStyle', () => {
         expect(validateStyleMin(buildStyle({ terrain, imagerySet: set, hillshade: true, labels }))).toEqual([]);
   });
 
+  it('topographic map with the trail archive: valid style, grade labels and slope shading present', () => {
+    const relief = IMAGERY_SETS.find((x) => x.id === 'rilievo')!;
+    const st = buildStyle({ terrain: 'hd', imagerySet: relief, hillshade: true, labels: true, trails: true, osmTrailsUrl: 'https://w.example/dem/osm-trails.pmtiles' });
+    expect(validateStyleMin(st)).toEqual([]);
+    const ids = st.layers.map((l) => l.id);
+    for (const id of ['osm-trail-sac', 'topo-slope', 'hut-dot', 'road-track-casing']) expect(ids).toContain(id);
+    expect(st.layers.find((l) => l.id === 'topo-slope')?.layout?.visibility).toBe('visible');
+  });
+
   it('contours: valid style, below the labels, following the toggle, never closer than 20 m', () => {
     const url = 'dem-contour://{z}/{x}/{y}?thresholds=x';
     for (const visible of [true, false]) {

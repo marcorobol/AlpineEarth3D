@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Mappa topografica, confronto con Bergfex (Monte Stivo): ombreggiatura più forte con un secondo strato dall'alto che annerisce le pendenze forti (pareti e pietraie grigie, `topo-slope`); nome delle cime più grande (15,5) e scuro; rifugi con icona (quadrato arancione con casetta, disegnato al volo, nessuno sprite) e nome scuro; numeri dei segnavia bianchi su riquadro rosso; sigle di difficoltà T1–T6 lungo i sentieri dell'archivio OSM da zoom 14 (campo `sac`). Provato in Chromium a Monte Stivo con i sentieri di base: icona, cime, grigio delle pendenze visibili. NON provati dal vivo i riquadri rossi e le sigle T, perché in sviluppo l'archivio sentieri non si carica (stile valido per il test, aspetto da verificare sul sito pubblicato). Non fatti: nomi geografici in corsivo (OpenFreeMap non li ha come strato) e la sfumatura dei boschi.
+
 - Mappa topografica più leggibile: sentieri e forestali più larghi (da ~1,2 a ~2 px a zoom 14), e compaiono prima i nomi delle cime (da zoom 9), i rifugi (pallino da zoom 10, nome da 11,5) e i numeri dei sentieri (da zoom 11). I numeri anticipati valgono anche sulle foto. Confronto fatto a occhio con lo screenshot del Monte Stivo, non misurato.
 
 - Mappa topografica, come Bergfex: forestali bianche con bordo, sentieri ufficiali (con numero di segnavia) rossi, tracce senza numero nere. La distinzione usa il campo `hk` dell'archivio sentieri OSM; fuori da quell'area (sentieri OpenFreeMap, senza dati sui segnavia) tutti i sentieri restano neri.

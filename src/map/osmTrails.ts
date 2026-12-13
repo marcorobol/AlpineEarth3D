@@ -265,6 +265,27 @@ function hikingLayers(visible: boolean): LayerSpecification[] {
       paint: { 'line-color': '#111111', 'line-width': width(1.4, 3), 'line-dasharray': [1, 0.7] },
     },
     {
+      // Difficoltà (scala SAC) in piccolo lungo il sentiero, come le sigle T1/T2 delle carte escursionistiche.
+      ...base,
+      id: 'osm-trail-sac',
+      type: 'symbol',
+      minzoom: 14,
+      filter: ['all', footOrRoute, ['!', isFerrata], ['>=', sac, 1]],
+      layout: {
+        visibility,
+        'text-field': ['concat', 'T', ['to-string', sac]],
+        'text-font': ['Noto Sans Regular'],
+        'text-size': 9.5,
+        'symbol-placement': 'line',
+        'symbol-spacing': 220,
+        'text-padding': 4,
+        'text-max-angle': 60,
+        'text-rotation-alignment': 'map',
+        'text-pitch-alignment': 'viewport',
+      },
+      paint: { 'text-color': '#5a5a5a', 'text-halo-color': 'rgba(255, 255, 255, 0.75)', 'text-halo-width': 1.4 },
+    },
+    {
       // Separatore " · " messo da build-trail-tiles.ts.
       ...base,
       id: 'osm-trail-ref',

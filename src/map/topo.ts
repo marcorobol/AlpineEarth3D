@@ -22,6 +22,9 @@ const LANDCOVER: ExpressionSpecification = [
   '#dfe5c8',
 ];
 
+/** Ombreggiatura dall'alto che annerisce le pendenze forti: solo nella mappa topografica. */
+export const TOPO_SLOPE_LAYER_ID = 'topo-slope';
+
 export const TOPO_LAYER_IDS = ['topo-landcover', 'topo-landuse', 'topo-water', 'topo-waterway'] as const;
 
 export function topoLayers(visible: boolean): LayerSpecification[] {
@@ -73,6 +76,14 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8 },
   // Sentieri scuri come nelle carte escursionistiche; le tinte per scala (SAC, MTB) sono espressioni e restano.
   { id: 'trail-path', prop: 'line-color', topo: '#2b2118', onlyIfString: true },
+  // Numeri dei segnavia in riquadri rossi con testo bianco, come nei riferimenti (l'alone rosso fa da riquadro).
+  { id: 'trail-ref', prop: 'text-color', topo: '#ffffff' },
+  { id: 'trail-ref', prop: 'text-halo-color', topo: '#c8281f' },
+  { id: 'trail-ref', prop: 'text-halo-width', topo: 3 },
+  { id: 'osm-trail-ref', prop: 'text-color', topo: '#ffffff' },
+  { id: 'osm-trail-ref', prop: 'text-halo-color', topo: ['case', ['==', ['get', 'ferrata'], 1], '#111111', '#c8281f'] },
+  { id: 'osm-trail-ref', prop: 'text-halo-width', topo: 3 },
+  { id: 'hut-name', prop: 'text-color', topo: '#2b2118' },
   // Sentieri ufficiali (con numero di segnavia, campo `hk`) rossi; le tracce senza numero nere.
   { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#d4281f', '#2b2118'] },
 ];
@@ -88,10 +99,13 @@ const photoLabelPaint = new Map<string, [unknown, unknown]>();
  * e foto (come prima).
  */
 export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
+  if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', topo ? 'visible' : 'none');
+  if (map.getLayer('label-peak')) map.setLayoutProperty('label-peak', 'text-size', topo ? 15.5 : 12.5);
+  if (map.getLayer('hut-name')) map.setLayoutProperty('hut-name', 'text-size', topo ? 12.5 : 11.5);
   for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
-    map.setPaintProperty('hillshade', 'hillshade-exaggeration', topo ? 0.75 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', topo ? 0.8 : 0.35);
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
     map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');
   }
@@ -110,4 +124,51 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
     map.setPaintProperty(id, 'text-color', topo ? (water ? TOPO_LABELS.water : TOPO_LABELS.text) : (color as string));
     map.setPaintProperty(id, 'text-halo-color', topo ? TOPO_LABELS.halo : (halo as string));
   }
+}
+
+/** Icona del rifugio (quadrato arancione arrotondato con casetta bianca), disegnata al volo: nessun file di sprite. */
+function hutIcon(): ImageData | null {
+  if (typeof document === 'undefined') return null;
+  const size = 44;
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(1, 1, size - 2, size - 2, 9);
+  g.fill();
+  g.fillStyle = '#e8731a';
+  g.beginPath();
+  g.roundRect(4, 4, size - 8, size - 8, 7);
+  g.fill();
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.moveTo(size / 2, 11);
+  g.lineTo(34, 22);
+  g.lineTo(31, 22);
+  g.lineTo(31, 33);
+  g.lineTo(25, 33);
+  g.lineTo(25, 26);
+  g.lineTo(19, 26);
+  g.lineTo(19, 33);
+  g.lineTo(13, 33);
+  g.lineTo(13, 22);
+  g.lineTo(10, 22);
+  g.closePath();
+  g.fill();
+  return g.getImageData(0, 0, size, size);
+}
+
+/** Registra le icone subito e dopo ogni cambio di stile (che le azzera), prima che i simboli le chiedano. */
+export function registerTopoImages(map: MapLibreMap): void {
+  const add = (): void => {
+    if (map.hasImage('hut-icon')) return;
+    const img = hutIcon();
+    if (img) map.addImage('hut-icon', img, { pixelRatio: 2 });
+  };
+  map.on('styledata', add);
+  map.on('styleimagemissing', (e) => {
+    if (e.id === 'hut-icon') add();
+  });
 }
