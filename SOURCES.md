@@ -411,3 +411,22 @@ TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento de
 | Attribuzione | FATTO (campo `accessInformation`): «Esri, Vantor, Earthstar Geographics, and the GIS User Community». |
 | Accesso | FATTO (curl, 2026-12-13): le tessere `wayback.maptiles.arcgis.com/.../tile/<id>/14/5834/8690` rispondono 200 `image/jpeg` senza chiave né token, `Access-Control-Allow-Origin: *`, `Cache-Control: max-age=86400` (redirect 301 verso la forma canonica). |
 | NON VERIFICATO | Testo del Master License Agreement e del «Terms of Use» sull'uso in un'app di terzi (anche personale e non commerciale): né E204 né E300 (letti in PDF) nominano Wayback. Uso pubblico senza accordo con Esri: da considerare finché non è chiarito; non è un via libera. |
+
+### Wayback: immagini invernali nelle Alpi (scansione 2026-12-13)
+
+Metodo: identify sul livello di metadati «30cm» di 28 punti alpini (Trentino-Alto Adige più Valle d'Aosta, Svizzera, Tirolo, Slovenia, Baviera) su 29 versioni campionate (una ogni 7 delle 199, più l'ultima); 840 richieste, 2 in errore. Ogni data è una `SRC_DATE`; il campionamento può perdere date presenti solo in altre versioni. Le date invernali/primaverili (novembre–aprile) trovate:
+
+| Zona | Data immagine | Fonte | Risoluzione | Neve vista a occhio (tessera z15, 2026-12-13) |
+|---|---|---|---|---|
+| Brenta | 2009-03-17 | GeoEye-1 | 0,46 m | FATTO: neve estesa, ombre lunghe |
+| Adamello | 2009-03-17; 2017-04-22 | GE01; WV02 | 0,46; 0,5 m | 2017-04-22: neve estesa, sovraesposta (bianco saturo) |
+| Monte Baldo e Rovereto | 2014-03-13 | WV02 | 0,5 m | FATTO: neve a chiazze nel bosco |
+| Lagorai | 2016-12-21 | WV02 | 0,5 m | FATTO: nessuna neve visibile nella tessera provata |
+| Gran Paradiso | 2014-03-05 | WV02 | 0,5 m | NON guardata |
+| Monte Bianco | 2025-03-05 | LG02 | 0,34 m | NON guardata (nota anche da 2026-12-07) |
+| Cortina | 2017-11-03 | WV02 | 0,5 m | NON guardata |
+| Bernina, Engadina | 2011-11-14, 2012-11-09 | GE01, WV02 | 0,46–0,5 m | NON guardate |
+| Garmisch | 2022-04-01 | DOP40 (ortofoto ufficiale bavarese) | 0,4 m | NON guardata |
+| Cervino, Bernina, Engadina | 2009–2011-01-15 | fonte «5704003247» | 0,5 m | IPOTESI: date di gennaio uguali per più zone, forse nominali; da non fidarsi senza vedere |
+
+Versioni Wayback che mostrano le tessere guardate (id nell'elenco): Brenta e Monte Baldo in «Wayback 2016-12-07», Adamello in «Wayback 2020-01-08», Lagorai in «Wayback 2020-11-18». Nessuna zona di Alto Adige (Sella, Bolzano, Sciliar, Tre Cime, Venosta, Passiria, Vipiteno, Valle Aurina, Pusteria) ha date invernali; Valle Aurina 2021-10-22 e Cortina/Pusteria sono autunno inoltrato, non guardate.
