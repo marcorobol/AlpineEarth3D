@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Mappa topografica, sentieri e icone: i sentieri diventano marrone scuro tratteggiato (le tinte per scala SAC/MTB nelle altre viste restano), le strade secondarie hanno un bordo scuro e un riempimento bianco, e i rifugi e bivacchi (poi `alpine_hut`/`wilderness_hut` di OpenFreeMap) compaiono come pallino arancione con il nome, con i nomi. Provato in Chromium a Monte Biaena (Capanna Biaena trovata, nessun errore). Limiti: niente sigle di difficoltà T1/T2 né icone vere (nessuno sprite: pallini e testo), i colori restano una scelta di stile.
+
 - «Solo rilievo» diventa «Mappa topografica (senza foto)»: sotto l'ombreggiatura, più marcata e calda, compaiono boschi, prati, rocce, ghiacciai, acque e fiumi dai dati OpenFreeMap (OSM), i nomi sono scuri con alone chiaro e curve di livello e piste carrozzabili passano a un marrone scuro. Con le foto non cambia nulla (`src/map/topo.ts`). Prima versione: i colori sono una scelta di stile da affinare; i sentieri hanno ancora i colori pensati per le foto.
 
 - In fondo al menu: «Versione 0.5.0 · commit abc1234». La versione viene da package.json e il commit dalla build (`git rev-parse`, con «+» se ci sono modifiche non salvate, o `GITHUB_SHA` in CI).

@@ -4,7 +4,9 @@ import { LABELS } from '../config/sources';
 
 export const LABELS_SOURCE_ID = 'labels';
 /** Livelli delle etichette, dal basso verso l'alto (le cime per ultime: hanno la priorità nelle collisioni). */
-export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'label-peak'] as const;
+export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'hut-dot', 'hut-name', 'label-peak'] as const;
+/** Rifugi e bivacchi (poi di OpenFreeMap): cerchio arancione e nome, con i nomi; colori propri anche sulle foto. */
+export const HUT_LAYER_IDS: readonly string[] = ['hut-dot', 'hut-name'];
 
 export const labelSource = (): SourceSpecification => ({ type: 'vector', url: LABELS.tilejson });
 
@@ -108,6 +110,39 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         'symbol-sort-key': ['match', ['get', 'class'], 'city', 0, 'town', 1, 2],
       },
       paint: { 'text-color': '#ffffff', ...HALO },
+    },
+    {
+      id: 'hut-dot',
+      type: 'circle',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'poi',
+      minzoom: 11,
+      filter: ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]],
+      layout: { visibility },
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 11, 3, 16, 6],
+        'circle-color': '#e8731a',
+        'circle-stroke-color': '#ffffff',
+        'circle-stroke-width': 1.5,
+      },
+    },
+    {
+      id: 'hut-name',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'poi',
+      minzoom: 13,
+      filter: ['all', ['has', 'name'], ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]]],
+      layout: {
+        visibility,
+        'text-field': NAME,
+        'text-font': REGULAR,
+        'text-size': 11.5,
+        'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+        'text-radial-offset': 0.7,
+        'text-max-width': 8,
+      },
+      paint: { 'text-color': '#b34d00', 'text-halo-color': 'rgba(255, 255, 255, 0.9)', 'text-halo-width': 1.6 },
     },
     {
       id: 'label-peak',

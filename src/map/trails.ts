@@ -36,7 +36,7 @@ const notTunnel: ExpressionSpecification = ['!=', ['coalesce', ['get', 'brunnel'
 const width = (z12: number, z16: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 12, z12, 16, z16, 18, z16 * 2];
 
 /** Strade asfaltate (principali e secondarie): interruttore a parte, le forestali restano con i sentieri. */
-export const ROAD_LAYER_IDS = ['road-minor', 'road-major-casing', 'road-major'] as const;
+export const ROAD_LAYER_IDS = ['road-minor-casing', 'road-minor', 'road-major-casing', 'road-major'] as const;
 
 /**
  * `exclude`: area coperta dal nostro archivio di sentieri (osmTrails.ts); lì sentieri, percorsi e numeri
@@ -59,6 +59,17 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       filter: outside(['any', ...ROUTE_SLOTS.map((i) => inNetwork(i, LONG_DISTANCE))]),
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
       paint: { 'line-color': '#ff8a2a', 'line-opacity': 0.55, 'line-width': width(3, 8) },
+    },
+    {
+      // Bordo scuro sulle strade secondarie: solo sulla mappa topografica (applyTopoLook), sulle foto è trasparente.
+      ...base,
+      id: 'road-minor-casing',
+      type: 'line',
+      'source-layer': 'transportation',
+      minzoom: 11,
+      filter: ['all', classIn(['tertiary', 'minor', 'service', 'busway']), notTunnel],
+      layout: { visibility: roadVisibility, 'line-cap': 'round', 'line-join': 'round' },
+      paint: { 'line-color': '#7a6a50', 'line-opacity': 0, 'line-width': width(1.6, 3.4) },
     },
     {
       ...base,

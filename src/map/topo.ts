@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
-import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
+import { HUT_LAYER_IDS, LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
 
 /**
  * Mappa topografica («Solo rilievo»): boschi, prati, rocce, ghiacciai e acque dai dati OpenFreeMap (schema OpenMapTiles,
@@ -52,11 +52,17 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
 }
 
 /** Altri strati che cambiano colore sulla mappa topografica: curve e piste carrozzabili scure (sulle foto sono chiare). */
-const RESTYLE: { id: string; prop: string; topo: unknown }[] = [
+const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean }[] = [
   { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
   { id: 'contour-label', prop: 'text-color', topo: '#5c4628' },
   { id: 'contour-label', prop: 'text-halo-color', topo: 'rgba(255, 255, 255, 0.85)' },
   { id: 'road-track', prop: 'line-color', topo: '#6b5a3c' },
+  { id: 'road-minor', prop: 'line-color', topo: '#ffffff' },
+  { id: 'road-minor', prop: 'line-opacity', topo: 1 },
+  { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8 },
+  // Sentieri scuri come nelle carte escursionistiche; le tinte per scala (SAC, MTB) sono espressioni e restano.
+  { id: 'trail-path', prop: 'line-color', topo: '#2b2118', onlyIfString: true },
+  { id: 'osm-trail', prop: 'line-color', topo: '#2b2118' },
 ];
 const photoPaint = new Map<string, unknown>();
 
@@ -81,10 +87,11 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
     if (!map.getLayer(r.id)) continue;
     const key = `${r.id}|${r.prop}`;
     if (!photoPaint.has(key)) photoPaint.set(key, map.getPaintProperty(r.id, r.prop as never));
+    if (r.onlyIfString && typeof photoPaint.get(key) !== 'string') continue;
     map.setPaintProperty(r.id, r.prop as never, (topo ? r.topo : photoPaint.get(key)) as never);
   }
   for (const id of LABEL_LAYER_IDS) {
-    if (!map.getLayer(id)) continue;
+    if (!map.getLayer(id) || HUT_LAYER_IDS.includes(id)) continue;
     if (!photoLabelPaint.has(id)) photoLabelPaint.set(id, [map.getPaintProperty(id, 'text-color'), map.getPaintProperty(id, 'text-halo-color')]);
     const [color, halo] = photoLabelPaint.get(id)!;
     const water = id === 'label-water' || id === 'label-river';
