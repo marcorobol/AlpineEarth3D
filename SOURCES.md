@@ -392,3 +392,12 @@ Scarichi autorizzati dall'utente il 2026-12-09 ("le circa 2.500 richieste a Camp
 
 ## Non ancora verificato
 TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento del DTM 5 m del Veneto, DTM PAT 0,5 m oltre l'area di prova e al confine con l'Alto Adige, testo legale della licenza Copernicus sul CDSE, PU effettive per tessera, fonti Veneto, swisstopo/BEV, Cesium su GPU reale (frame/s, memoria GPU).
+
+## Esri Wayback: versioni e date delle immagini (scansione 2026-12-13)
+
+| Voce | Stato |
+|---|---|
+| Elenco versioni | FATTO: `https://s3-us-west-2.amazonaws.com/config.maptiles.arcgis.com/waybackconfig.json` (pubblico, senza chiave): 199 versioni da 2014-02-20 a 2026-11-18; ognuna ha `itemURL` (tessere WMTS `…/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/<id>/{level}/{row}/{col}`) e `metadataLayerUrl`. |
+| Date delle immagini | FATTO: identify sul livello di metadati «30cm» (layer 4) di ogni versione, tre punti. Monte Stivo: SRC_DATE 2014-03-13 (WV02 0,5 m) nelle versioni 2016-10-25…2018-01-08, 2015-10-20 (2018-01…2019-10), 2018-06-19 (WV04 0,31 m), 2019-06-14 (GE01 0,46 m), 2021-06-13, 2022-06-12 (WV02, dal 2023-03 a oggi). Sella: 2012-09-14, 2016-06-23, 2021-09-01, 2022-07-09, 2025-10-13 (LG02 0,34 m, dal 2026-03-26). Bolzano: 2011-09-14, 2015-06-30, 2018-06-26, 2022-06-12, 2025-05-19 (WV03 0,31 m). Le versioni 2014-02…2016-10 non hanno metadati nel punto; 7–9 richieste per punto sono andate in timeout. |
+| Inverno | FATTO: l'unica data invernale/primaverile precoce trovata è 2014-03-13 sul Monte Stivo (WV02, 0,5 m; presenza di neve NON verificata a vista). Su Sella e Bolzano nessuna data fuori da giugno–ottobre. |
+| Limiti | IPOTESI: altri livelli di metadati (risoluzioni diverse) possono avere altre fonti; solo il livello 30 cm è stato letto. NON VERIFICATO: licenza e condizioni d'uso di Wayback in un'app di terzi, e se le tessere si caricano senza token. |
