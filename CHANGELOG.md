@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Mappa topografica più leggibile: sentieri e forestali più larghi (da ~1,2 a ~2 px a zoom 14), e compaiono prima i nomi delle cime (da zoom 9), i rifugi (pallino da zoom 10, nome da 11,5) e i numeri dei sentieri (da zoom 11). I numeri anticipati valgono anche sulle foto. Confronto fatto a occhio con lo screenshot del Monte Stivo, non misurato.
+
 - Mappa topografica, come Bergfex: forestali bianche con bordo, sentieri ufficiali (con numero di segnavia) rossi, tracce senza numero nere. La distinzione usa il campo `hk` dell'archivio sentieri OSM; fuori da quell'area (sentieri OpenFreeMap, senza dati sui segnavia) tutti i sentieri restano neri.
 
 - Mappa topografica, sentieri e icone: i sentieri diventano marrone scuro tratteggiato (le tinte per scala SAC/MTB nelle altre viste restano), le strade secondarie hanno un bordo scuro e un riempimento bianco, e i rifugi e bivacchi (poi `alpine_hut`/`wilderness_hut` di OpenFreeMap) compaiono come pallino arancione con il nome, con i nomi. Provato in Chromium a Monte Biaena (Capanna Biaena trovata, nessun errore). Limiti: niente sigle di difficoltà T1/T2 né icone vere (nessuno sprite: pallini e testo), i colori restano una scelta di stile.

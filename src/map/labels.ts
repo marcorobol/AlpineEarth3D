@@ -116,7 +116,7 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       type: 'circle',
       source: LABELS_SOURCE_ID,
       'source-layer': 'poi',
-      minzoom: 11,
+      minzoom: 10,
       filter: ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]],
       layout: { visibility },
       paint: {
@@ -131,7 +131,7 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       type: 'symbol',
       source: LABELS_SOURCE_ID,
       'source-layer': 'poi',
-      minzoom: 13,
+      minzoom: 11.5,
       filter: ['all', ['has', 'name'], ['in', ['get', 'subclass'], ['literal', ['alpine_hut', 'wilderness_hut']]]],
       layout: {
         visibility,
@@ -149,7 +149,7 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       type: 'symbol',
       source: LABELS_SOURCE_ID,
       'source-layer': 'mountain_peak',
-      minzoom: 10,
+      minzoom: 9,
       filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['peak', 'volcano', 'saddle']]]],
       layout: {
         visibility,

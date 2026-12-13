@@ -150,7 +150,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       id: 'trail-ref',
       type: 'symbol',
       'source-layer': 'transportation_name',
-      minzoom: 12,
+      minzoom: 11,
       filter: outside(['any', ...ROUTE_SLOTS.map((i) => ['all', inNetwork(i, WALKING), ['has', `route_${i}_ref`]] as ExpressionSpecification)]),
       layout: {
         visibility,

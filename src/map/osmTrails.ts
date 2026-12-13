@@ -269,7 +269,7 @@ function hikingLayers(visible: boolean): LayerSpecification[] {
       ...base,
       id: 'osm-trail-ref',
       type: 'symbol',
-      minzoom: 12,
+      minzoom: 11,
       filter: ['has', 'hk'],
       layout: refLayout('hk', visibility),
       paint: { 'text-color': ['case', isFerrata, '#111111', '#b3261e'], 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 },

@@ -51,6 +51,8 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
   ];
 }
 
+const w = (z12: number, z16: number): ExpressionSpecification => ['interpolate', ['exponential', 1.5], ['zoom'], 12, z12, 16, z16, 18, z16 * 2];
+
 /** Altri strati che cambiano colore sulla mappa topografica: curve e piste carrozzabili scure (sulle foto sono chiare). */
 const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean }[] = [
   { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
@@ -59,7 +61,13 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   // Forestali bianche con bordo, come nelle carte escursionistiche (tratteggio continuo).
   { id: 'road-track', prop: 'line-color', topo: '#ffffff' },
   { id: 'road-track', prop: 'line-dasharray', topo: [1, 0] },
-  { id: 'road-track-casing', prop: 'line-opacity', topo: 0.8 },
+  { id: 'road-track-casing', prop: 'line-opacity', topo: 0.85 },
+  { id: 'road-track', prop: 'line-width', topo: w(1.3, 3.2) },
+  { id: 'road-track-casing', prop: 'line-width', topo: w(2.4, 4.8) },
+  // Sentieri più marcati (nelle carte di riferimento sono ~2 px già a zoom 14).
+  { id: 'trail-path', prop: 'line-width', topo: w(1.3, 3), onlyIfString: true },
+  { id: 'osm-trail', prop: 'line-width', topo: w(1.4, 3) },
+  { id: 'osm-trail-casing', prop: 'line-opacity', topo: 0.6 },
   { id: 'road-minor', prop: 'line-color', topo: '#ffffff' },
   { id: 'road-minor', prop: 'line-opacity', topo: 1 },
   { id: 'road-minor-casing', prop: 'line-opacity', topo: 0.8 },
