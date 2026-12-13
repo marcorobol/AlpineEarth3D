@@ -401,3 +401,13 @@ TopoAlpin (benchmark, a parte l'uso di AGEA), mesi di volo AGEA, scaricamento de
 | Date delle immagini | FATTO: identify sul livello di metadati «30cm» (layer 4) di ogni versione, tre punti. Monte Stivo: SRC_DATE 2014-03-13 (WV02 0,5 m) nelle versioni 2016-10-25…2018-01-08, 2015-10-20 (2018-01…2019-10), 2018-06-19 (WV04 0,31 m), 2019-06-14 (GE01 0,46 m), 2021-06-13, 2022-06-12 (WV02, dal 2023-03 a oggi). Sella: 2012-09-14, 2016-06-23, 2021-09-01, 2022-07-09, 2025-10-13 (LG02 0,34 m, dal 2026-03-26). Bolzano: 2011-09-14, 2015-06-30, 2018-06-26, 2022-06-12, 2025-05-19 (WV03 0,31 m). Le versioni 2014-02…2016-10 non hanno metadati nel punto; 7–9 richieste per punto sono andate in timeout. |
 | Inverno | FATTO: l'unica data invernale/primaverile precoce trovata è 2014-03-13 sul Monte Stivo (WV02, 0,5 m; presenza di neve NON verificata a vista). Su Sella e Bolzano nessuna data fuori da giugno–ottobre. |
 | Limiti | IPOTESI: altri livelli di metadati (risoluzioni diverse) possono avere altre fonti; solo il livello 30 cm è stato letto. NON VERIFICATO: licenza e condizioni d'uso di Wayback in un'app di terzi, e se le tessere si caricano senza token. |
+
+### Wayback: licenza e accesso (verifica 2026-12-13)
+
+| Voce | Stato |
+|---|---|
+| Licenza | FATTO (scheda pubblica `https://www.arcgis.com/sharing/rest/content/items/83b1b21c156f4c62a6dc0d90b088879c?f=json`, `access: public`): «This work is licensed under the Esri Master License Agreement.» con rinvii a «View Summary» e «View Terms of Use» (pagine non lette: l'agente web non le ha rese leggibili). |
+| Offline | FATTO (stessa scheda): «This layer is not intended to be used to export tiles for offline.» → niente salvataggio delle tessere Wayback nella cache offline né nel download di zona, come per Esri World Imagery. |
+| Attribuzione | FATTO (campo `accessInformation`): «Esri, Vantor, Earthstar Geographics, and the GIS User Community». |
+| Accesso | FATTO (curl, 2026-12-13): le tessere `wayback.maptiles.arcgis.com/.../tile/<id>/14/5834/8690` rispondono 200 `image/jpeg` senza chiave né token, `Access-Control-Allow-Origin: *`, `Cache-Control: max-age=86400` (redirect 301 verso la forma canonica). |
+| NON VERIFICATO | Testo del Master License Agreement e del «Terms of Use» sull'uso in un'app di terzi (anche personale e non commerciale): né E204 né E300 (letti in PDF) nominano Wayback. Uso pubblico senza accordo con Esri: da considerare finché non è chiarito; non è un via libera. |
