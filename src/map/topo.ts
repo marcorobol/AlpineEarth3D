@@ -1,0 +1,94 @@
+import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
+import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
+
+/**
+ * Mappa topografica («Solo rilievo»): boschi, prati, rocce, ghiacciai e acque dai dati OpenFreeMap (schema OpenMapTiles,
+ * dati OSM), sotto l'ombreggiatura. I riempimenti si vedono solo senza foto; con le foto restano spenti.
+ */
+export const TOPO_BACKGROUND = '#dfe5c8';
+export const PHOTO_BACKGROUND = '#c9ced3';
+
+/** Colori di copertura del suolo (IPOTESI di stile, da affinare a occhio contro i riferimenti). */
+const LANDCOVER: ExpressionSpecification = [
+  'match',
+  ['get', 'class'],
+  'wood', '#86ad76',
+  'grass', '#d3e0a3',
+  'farmland', '#e6ebc0',
+  'rock', '#cfccc4',
+  'ice', '#eef3f5',
+  'sand', '#e8e0c0',
+  'wetland', '#bcd6b5',
+  '#dfe5c8',
+];
+
+export const TOPO_LAYER_IDS = ['topo-landcover', 'topo-landuse', 'topo-water', 'topo-waterway'] as const;
+
+export function topoLayers(visible: boolean): LayerSpecification[] {
+  const layout = { visibility: visible ? 'visible' : 'none' } as const;
+  return [
+    { id: 'topo-landcover', type: 'fill', source: LABELS_SOURCE_ID, 'source-layer': 'landcover', layout, paint: { 'fill-color': LANDCOVER, 'fill-antialias': false } },
+    {
+      id: 'topo-landuse',
+      type: 'fill',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'landuse',
+      minzoom: 10,
+      filter: ['in', ['get', 'class'], ['literal', ['residential', 'commercial', 'industrial', 'cemetery']]],
+      layout,
+      paint: { 'fill-color': '#e2ded6' },
+    },
+    { id: 'topo-water', type: 'fill', source: LABELS_SOURCE_ID, 'source-layer': 'water', layout, paint: { 'fill-color': '#a8cce0' } },
+    {
+      id: 'topo-waterway',
+      type: 'line',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'waterway',
+      minzoom: 10,
+      layout,
+      paint: { 'line-color': '#7fb2d4', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 2.2] },
+    },
+  ];
+}
+
+/** Altri strati che cambiano colore sulla mappa topografica: curve e piste carrozzabili scure (sulle foto sono chiare). */
+const RESTYLE: { id: string; prop: string; topo: unknown }[] = [
+  { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
+  { id: 'contour-label', prop: 'text-color', topo: '#5c4628' },
+  { id: 'contour-label', prop: 'text-halo-color', topo: 'rgba(255, 255, 255, 0.85)' },
+  { id: 'road-track', prop: 'line-color', topo: '#6b5a3c' },
+];
+const photoPaint = new Map<string, unknown>();
+
+const TOPO_LABELS = { text: '#26323c', halo: 'rgba(255, 255, 255, 0.9)', water: '#2f6f9a' };
+
+/** Colori originali dei nomi (chiari con alone scuro, per le foto), salvati alla prima volta. */
+const photoLabelPaint = new Map<string, [unknown, unknown]>();
+
+/**
+ * Passa lo stile tra mappa topografica (sfondo chiaro: nomi scuri con alone chiaro, ombreggiatura più marcata e calda)
+ * e foto (come prima).
+ */
+export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
+  for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
+  if (map.getLayer('hillshade')) {
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', topo ? 0.75 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
+    map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');
+  }
+  for (const r of RESTYLE) {
+    if (!map.getLayer(r.id)) continue;
+    const key = `${r.id}|${r.prop}`;
+    if (!photoPaint.has(key)) photoPaint.set(key, map.getPaintProperty(r.id, r.prop as never));
+    map.setPaintProperty(r.id, r.prop as never, (topo ? r.topo : photoPaint.get(key)) as never);
+  }
+  for (const id of LABEL_LAYER_IDS) {
+    if (!map.getLayer(id)) continue;
+    if (!photoLabelPaint.has(id)) photoLabelPaint.set(id, [map.getPaintProperty(id, 'text-color'), map.getPaintProperty(id, 'text-halo-color')]);
+    const [color, halo] = photoLabelPaint.get(id)!;
+    const water = id === 'label-water' || id === 'label-river';
+    map.setPaintProperty(id, 'text-color', topo ? (water ? TOPO_LABELS.water : TOPO_LABELS.text) : (color as string));
+    map.setPaintProperty(id, 'text-halo-color', topo ? TOPO_LABELS.halo : (halo as string));
+  }
+}

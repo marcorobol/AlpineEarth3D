@@ -8,6 +8,7 @@ import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID } from './skitourFr';
 import { osmPisteLayers, osmSkiRouteLayers, osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
+import { topoLayers } from './topo';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { cascadeUrl } from './cascade';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -165,6 +166,8 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   };
   const layers: LayerSpecification[] = [
     { id: 'background', type: 'background', paint: { 'background-color': '#c9ced3' } },
+    // Mappa topografica: riempimenti sotto le foto, visibili solo con "Solo rilievo" (src/map/topo.ts).
+    ...topoLayers(o.imagerySet.id === 'rilievo'),
   ];
   for (const s of drawOrder()) {
     sources[s.id] = rasterSource(s, o.imagerySet.layers);

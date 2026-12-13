@@ -605,7 +605,7 @@ export const IMAGERY_SETS: ImagerySet[] = [
     ? [{ id: 'esri', label: 'Esri World Imagery', primary: ESRI_WORLD_ID, layers: ['s2cloudless-2024', ESRI_WORLD_ID], group: 'satellite' as const, summary: 'Foto aeree e satellitari (da zoom 12); data e risoluzione variano per zona' }]
     : []),
   { id: 's2', label: 'Sentinel-2 2024 senza nubi', primary: 's2cloudless-2024', layers: ['s2cloudless-2024'], group: 'satellite', summary: 'Mosaico satellitare annuale, 10 m' },
-  { id: RELIEF_SET_ID, label: 'Solo rilievo (senza foto)', primary: 's2cloudless-2024', layers: [], group: 'rilievo', summary: 'Nessuna foto: forma del terreno con ombreggiatura' },
+  { id: RELIEF_SET_ID, label: 'Mappa topografica (senza foto)', primary: 's2cloudless-2024', layers: [], group: 'rilievo', summary: 'Nessuna foto: boschi, prati, rocce e acque sotto il rilievo ombreggiato' },
 ];
 
 /** Fonti proprie del set ("Migliore per zona" e "Solo rilievo": nessuna in particolare, valgono ovunque). */
