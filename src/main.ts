@@ -11,7 +11,7 @@ import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIE
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { applyTopoLook, registerTopoImages } from './map/topo';
+import { applyTopoLook, forgetTopoPaint, registerTopoImages } from './map/topo';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
@@ -660,6 +660,9 @@ function applyTrails(): void {
   const skitours = Boolean(skitoursUrl && map.getSource(SKITOURS_SOURCE_ID));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
+  // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
+  forgetTopoPaint(ALL_TRAIL_IDS);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */

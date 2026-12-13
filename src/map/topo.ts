@@ -89,6 +89,12 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
 ];
 const photoPaint = new Map<string, unknown>();
 
+/** Dimentica i colori «da foto» salvati per questi strati: vanno chiamata quando vengono ricreati (tornano nuovi, con lo stile da foto). */
+export function forgetTopoPaint(ids: Iterable<string>): void {
+  const set = new Set(ids);
+  for (const key of [...photoPaint.keys()]) if (set.has(key.split('|')[0])) photoPaint.delete(key);
+}
+
 const TOPO_LABELS = { text: '#26323c', halo: 'rgba(255, 255, 255, 0.9)', water: '#2f6f9a' };
 
 /** Colori originali dei nomi (chiari con alone scuro, per le foto), salvati alla prima volta. */
