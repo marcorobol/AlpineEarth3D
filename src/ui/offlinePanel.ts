@@ -2,6 +2,7 @@ import type { DownloadPlan, DownloadProgress } from '../offline/download';
 import { clearTiles, fmtBytes, offlineSupport, requestPersist, storageInfo } from '../offline/offline';
 import { MAX_DOWNLOAD_TILES } from '../offline/tiles';
 import { clearZones, deleteZone, listZones, recordCacheKeys, saveZone, type SavedZone } from '../offline/zones';
+import { confirmDialog } from './confirmDialog';
 import { h } from './dom';
 
 /** Collegamento con la mappa per "Scarica questa zona" (fornito da main.ts). */
@@ -194,6 +195,16 @@ export class OfflinePanel {
    */
   private async clear(): Promise<void> {
     if (this.clearing) return;
+    const ok = await confirmDialog({
+      title: 'Svuotare le tessere salvate?',
+      body: [
+        'Verranno eliminate tutte le tessere salvate nel browser (immagini, terreno e nomi già visti) e anche le singole aree scaricate per l’uso offline.',
+        'Le attività importate (file GPX, FIT, TCX, archivio di Strava) non vengono toccate.',
+        'Quello che ti serve si riscarica quando c’è rete.',
+      ],
+      confirm: 'Svuota',
+    });
+    if (!ok) return;
     this.clearing = true;
     this.clearBtn.disabled = true;
     const label = this.clearBtn.textContent;
