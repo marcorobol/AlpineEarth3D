@@ -456,3 +456,19 @@ Metodo FATTO: una richiesta `query` per versione e per livello di metadati (4 = 
 ### Buco nel LiDAR PAT attorno a Piz Galin (verifica 2026-12-14)
 
 FATTO (HEAD sui fogli ASCII `https://siatservices.provincia.tn.it/stemdata/2014_lidar_{dtm,dsmfirst}_asc/5hEEEENNNNN_{DTM,DSMFirst}.asc`, foglio 500 m, nome dalle coordinate UTM 32N calcolate con le formule standard): il foglio di Piz Galin (E 651473, N 5115663) `5h651051155_*` risponde **404 sia per DTM sia per DSM First**, come i fogli del Sasso di San Giovanni (`5h650051160`) e del Passo Daone (`5h650051180`); Andalo (`5h654051145`) e Cima Tosa (`5h644051140`) rispondono 200 (8,0 MB). Una mappa a passo 1 km di 14 × 14 km mostra una fascia senza fogli larga circa 4–5 km che attraversa il gruppo, da nord fino a sud di Piz Galin (a sud-ovest i 404 sono anche fuori provincia). Coerente con la copertura di Mapterhorn (`ittrentino` assente negli stessi punti) e con il caso Vajolet. Quindi il dato manca alla fonte: non è un errore del nostro archivio. Ripiego attuale: TINITALY 10 m (poi Copernicus GLO-30). NON verificato: il motivo (area esclusa dal rilievo 2014/2018) né un'altra fonte pubblica ad alta risoluzione per quella fascia: il WMS PST-A «Area Dolomitica» ha restituito immagini vuote nei punti provati, comprese zone coperte.
+
+## Friuli-Venezia Giulia (verificato 2026-12-14)
+
+Fatti:
+- WMS IRDAT `https://irdat-ortofoto.regione.fvg.it/geoserver/ortofoto/ows` (GetCapabilities OK; Fees/AccessConstraints NONE): layer `trueorto_FVG_1720` (True ortofoto 2017-2020), `ortofoto2012` (20 cm), `Hillshade`, CTRN, DBT. GetMap EPSG:3857 256 px JPEG funziona (Tolmezzo, Pontebba, Trieste). Nessun `Access-Control-Allow-Origin`: dal browser serve un proxy (Worker come per la PAT).
+- Licenza della true ortofoto 2017-2020 nei metadati (dati.gov.it / geodati.gov.it): CC BY 4.0; la regola generale del catalogo IRDAT è IODL 2.0. Da riconfermare sulla scheda IRDAT prima di pubblicare.
+- LiDAR 2017-2020 (DTM/DSM 0,5 m): sul servizio WMS compaiono solo i quadri d'unione `QU_DTM_LIDAR_FVG` e `QU_LAS_LIDAR_FVG`, non il raster. I file si ordinano dalla piattaforma Eagle.fvg (conferma via mail): nessun servizio tile/WCS trovato. Non integrabile senza scaricare blocchi di dati (serve autorizzazione).
+
+Ipotesi: tramite un Worker proxy la true ortofoto si potrebbe aggiungere come set «Ortofoto FVG»; per il rilievo resterebbe Mapterhorn/Copernicus.
+
+## Creste e salite famose (verificato 2026-12-14, Overpass)
+
+Fatti:
+- OSM ha `natural=arete`/`natural=ridge` ma con nomi solo in alcune zone: sull'Everest ci sono Nordostgrat/Southeast Ridge/North-Northwest Ridge (nomi `name:en`/`name:de`), sull'Ortles pochissime (Rocca delle Lame, Catena rossa; molte senza nome). Alcuni way hanno tag sbagliati (boundary administrative).
+- Le salite alpinistiche non sono quasi mai relazioni `route=mountaineering` complete; le linee famose richiederebbero Camptocamp/Wikidata o tracciamento manuale.
+- Overpass pubblico: 502 sotto carico, non adatto a richieste dal client; servirebbe un estratto preelaborato (licenza ODbL, attribuzione OSM).
