@@ -15,9 +15,45 @@
   font-family: var(--font);
 }
 
-/* Le attribuzioni di Cesium sono più alte di quelle di MapLibre: la fascia inferiore sta sopra. */
-.cesium-app {
-  --attrib-h: 76px;
+/* Attribuzioni: stessa striscia di MapLibre (classi .ae3d-credits in style.css), fissa in basso a tutta larghezza. */
+.cesium-attrib {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 4;
+  padding: 3px 16px 4px;
+  background: rgba(240, 243, 246, 0.72);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  font-family: var(--font);
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--notte-2);
+  text-align: left;
+}
+
+.cesium-attrib a {
+  color: var(--notte-2);
+}
+
+.cesium-attrib .credits-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cesium-attrib .credits-logos {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}
+
+.cesium-attrib .credits-logo img {
+  display: block;
+  height: 20px;
+  width: auto;
 }
 
 .cesium-stats[hidden] {

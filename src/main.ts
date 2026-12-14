@@ -32,6 +32,7 @@ import { arrivalZoom, coordsText, openSharedFromUrl, SharedPin } from './map/sha
 import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { drawSetPreview, previewKey } from './map/setPreview';
 import { createHdDem } from './dem/setup';
+import { SWISS_BOUNDS } from './dem/swissDsm';
 import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
@@ -548,8 +549,8 @@ function syncShadeButtons(): void {
   setCycleMode(viewButton, mode === 'relief' ? 'off' : 'photo');
 }
 
-/** Edifici e alberi: il pulsante c'è solo dove esiste un DSM (Trentino e Alto Adige) nella vista. */
-const DSM_AREAS: [number, number, number, number][] = [...TN_DSM_REGION_ARCHIVES.map((a) => a.bbox), [...HD_DEM.bz05.bounds] as [number, number, number, number]];
+/** Edifici e alberi: il pulsante c'è solo dove esiste un DSM (Trentino, Alto Adige e Svizzera) nella vista. */
+const DSM_AREAS: [number, number, number, number][] = [...TN_DSM_REGION_ARCHIVES.map((a) => a.bbox), [...HD_DEM.bz05.bounds] as [number, number, number, number], SWISS_BOUNDS];
 function syncTreeButton(): void {
   const b = map.getBounds();
   treeButton.hidden = !DSM_AREAS.some(([w, s, e, n]) => b.getWest() <= e && b.getEast() >= w && b.getSouth() <= n && b.getNorth() >= s);

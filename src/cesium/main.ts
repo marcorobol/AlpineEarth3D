@@ -38,6 +38,7 @@ import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
 import { setupFeatures } from './features';
 import { setupCesiumUi } from './ui';
+import { CesiumCredits } from './credits';
 import { ION_TOKEN } from './ion';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
@@ -139,6 +140,7 @@ const viewer = new Viewer('globe', {
   infoBox: false,
   selectionIndicator: false,
   requestRenderMode: false,
+  creditContainer: CesiumCredits.hiddenContainer(),
 });
 /** Fotografie dell'insieme scelto: si tolgono quelle attuali e si aggiungono le nuove, nell'ordine di disegno. */
 const photoLayers: ImageryLayer[] = [];
@@ -316,6 +318,10 @@ function stats() {
 // ------------------------------------------------------------------ interfaccia (stessi componenti di MapLibre)
 const panel = h('dl', { class: 'stats cesium-stats', hidden: true });
 document.getElementById('app')!.append(panel);
+// Attribuzioni compatte come in MapLibre; la fascia inferiore sta sopra la loro altezza.
+const credits = new CesiumCredits(scene);
+document.getElementById('app')!.append(credits.root);
+new ResizeObserver(() => document.getElementById('app')!.style.setProperty('--attrib-h', `${credits.root.offsetHeight + 12}px`)).observe(credits.root);
 Object.assign(
   uiHooks,
   setupCesiumUi({
