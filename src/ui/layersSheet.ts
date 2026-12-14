@@ -16,11 +16,12 @@ export interface SheetCallbacks {
   onSeasonDate?(d: S2Date): void;
   /** Sul terreno (2026-12-14, prima nella colonna a destra): curve di livello e pendenze. */
   terrain?: {
-    contours: boolean;
+    /** Senza `onContours` la scheda delle curve di livello non c'è (vista CesiumJS). */
+    contours?: boolean;
     slope: boolean;
     /** Simulatore del sole: ombre portate in una data e a un'ora, con la timeline in basso. */
     sun: boolean;
-    onContours(on: boolean): void;
+    onContours?(on: boolean): void;
     onSlope(on: boolean): void;
     onSun(on: boolean): void;
   };
@@ -117,7 +118,7 @@ export class LayersSheet {
     return [
       h('h3', { class: 'set-group' }, ['Sul terreno']),
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
-        card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours, t.onContours),
+        ...(t.onContours ? [card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours ?? false, t.onContours)] : []),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
       ]),

@@ -2,6 +2,7 @@ import { featureFilter, latest, normalizePropertyExpression, type FilterSpecific
 import { Cartesian2, Cartesian3, Cartographic, Color, HorizontalOrigin, LabelCollection, LabelStyle, Math as CMath, PointPrimitiveCollection, Rectangle, SceneTransforms, VerticalOrigin, type Scene } from 'cesium';
 import { labelLayers, LABELS_SOURCE_ID } from '../map/labels';
 import { tileBounds3857, m3857ToLngLat } from '../lib/mercator';
+import type { NamedPoint } from '../map/locality';
 import { maplibreZoom } from './camera';
 import { openFreeMapSource } from './trails';
 import type { DecodedTile, TileFeature } from './vectorSource';
@@ -101,6 +102,8 @@ export class CesiumLabels {
   private readonly labels: LabelCollection;
   private readonly dots: PointPrimitiveCollection;
   private readonly tiles = new Map<string, Candidate[] | 'loading'>();
+  /** Località e cime delle tessere caricate (per il titolo del luogo, come `namedPointsInView` di MapLibre). */
+  private readonly named = new Map<string, NamedPoint[]>();
   private on = false;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private busy = false;
@@ -114,6 +117,16 @@ export class CesiumLabels {
     scene.globe.tileLoadProgressEvent.addEventListener((n) => {
       if (n === 0) refresh();
     });
+  }
+
+  /** Località e cime con nome delle tessere già caricate (richiede i nomi accesi o `ensureLoaded`). */
+  namedPoints(): NamedPoint[] {
+    return [...this.named.values()].flat();
+  }
+
+  /** Carica le tessere della vista anche a nomi spenti (il titolo del luogo ne ha bisogno). */
+  async ensureLoaded(): Promise<void> {
+    await this.refresh(true);
   }
 
   setVisible(on: boolean): void {
@@ -167,6 +180,18 @@ export class CesiumLabels {
     const out: Candidate[] = [];
     if (!tile) return out;
     const b = tileBounds3857(LABEL_TILE_Z, x, y);
+    const points: NamedPoint[] = [];
+    for (const sourceLayer of ['place', 'mountain_peak']) {
+      for (const f of tile.layers.get(sourceLayer) ?? []) {
+        const p = f.type === 1 ? f.geometry[0]?.[0] : undefined;
+        const name = (f.properties['name:it'] ?? f.properties.name) as string | undefined;
+        if (!p || !name) continue;
+        const [lng, lat] = m3857ToLngLat(b.minX + (p.x / tile.extent) * (b.maxX - b.minX), b.maxY - (p.y / tile.extent) * (b.maxY - b.minY));
+        const ele = Number(f.properties.ele);
+        points.push({ name, kind: String(f.properties.class ?? ''), lng, lat, ele: Number.isFinite(ele) ? ele : undefined });
+      }
+    }
+    this.named.set(`${x}/${y}`, points);
     for (const rule of this.rules) {
       for (const f of tile.layers.get(rule.sourceLayer) ?? []) {
         if (f.type !== 1 || !f.geometry[0]?.[0] || !rule.filter(f, LABEL_TILE_Z, x, y)) continue;
@@ -181,8 +206,8 @@ export class CesiumLabels {
     return out;
   }
 
-  private async refresh(): Promise<void> {
-    if (!this.on || this.busy) return;
+  private async refresh(force = false): Promise<void> {
+    if ((!this.on && !force) || this.busy) return;
     this.busy = true;
     try {
       const wanted = this.visibleTiles();
@@ -194,7 +219,7 @@ export class CesiumLabels {
           this.tiles.set(key, await this.loadTile(x, y));
         }),
       );
-      this.draw(wanted);
+      if (this.on) this.draw(wanted);
     } finally {
       this.busy = false;
     }

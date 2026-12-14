@@ -27,17 +27,17 @@ const OVERLAY_MIN_TERRAIN_LEVEL = 12;
 export interface FeatureOptions {
   viewer: Viewer;
   hd: HdDem;
-  /** Cambia le fotografie (id dell'insieme di strati); gli strati sopra le foto restano in cima. */
-  setImagery: (id: string) => void;
-  sets: { id: string; label: string }[];
-  currentSet: string;
+  /** Il simulatore del sole è stato chiuso dalla X della timeline. */
+  onSunClosed?: () => void;
+  /** La mesh di Google si è accesa o spenta: gli altri strati si fermano (vedi `setGoogleExclusive`). */
+  onExclusive?: (on: boolean) => void;
 }
 
 /**
  * Pannello e strati della vista Cesium: foto per zona, pendenze, ombre del sole con timeline e sole nel cielo,
  * 3D Tiles di swisstopo. Gli strati calcolati dal DEM sono quelli della vista MapLibre (`SlopeTiles`, `ShadowTiles`).
  */
-export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } {
+export function setupFeatures(o: FeatureOptions) {
   const { viewer, hd } = o;
   const scene = viewer.scene;
   const globe = scene.globe;
@@ -46,9 +46,11 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
   // ---------------------------------------------------------------- pendenze
   const slope = new SlopeTiles(hd);
   let slopeLayer: ImageryLayer | undefined;
+  let slopePalette = DEFAULT_SLOPE_PALETTE;
   const setSlope = (on: boolean): void => {
     if (on && !slopeLayer) {
-      const provider = new DemRasterProvider((z, x, y) => slope.tile(z, x, y, DEFAULT_SLOPE_PALETTE), { minimumLevel: 0, maximumLevel: 16, credit: 'Pendenze calcolate dal DEM' });
+      const palette = slopePalette;
+      const provider = new DemRasterProvider((z, x, y) => slope.tile(z, x, y, palette), { minimumLevel: 0, maximumLevel: 16, credit: 'Pendenze calcolate dal DEM' });
       slopeLayer = new ImageryLayer(provider.asProvider(), { alpha: 0.75, minimumTerrainLevel: OVERLAY_MIN_TERRAIN_LEVEL });
       layers.add(slopeLayer);
     } else if (!on && slopeLayer) {
@@ -163,8 +165,8 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     },
     ready: () => globe.tilesLoaded,
     onClose: () => {
-      sunCheck.checked = false;
       setSun(false);
+      o.onSunClosed?.();
     },
   });
   sunBar.setVisible(false);
@@ -261,6 +263,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
   const others: HTMLInputElement[] = [];
   function setGoogleExclusive(on: boolean): void {
     globe.show = !on;
+    o.onExclusive?.(on);
     for (const input of others) {
       if (on) input.checked = false;
       input.disabled = on;
@@ -271,6 +274,8 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
       if (osm) osm.show = false;
       if (slopeLayer) setSlope(false);
       names.setVisible(false);
+      trailMode = 'off';
+      void applyTrails();
       if (sunOn) {
         sunOn = false;
         sunBar.setVisible(false);
@@ -280,65 +285,54 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     }
   }
 
-  // ---------------------------------------------------------------- pannello
-  const set = h('select', { class: 'cesium-select', 'aria-label': 'Fotografie' }, o.sets.map((s) => h('option', { value: s.id, selected: s.id === o.currentSet }, [s.label])));
-  set.addEventListener('change', () => {
-    o.setImagery(set.value);
-    raiseOverlays();
-  });
-  const check = (label: string, on: (v: boolean) => void): { row: HTMLElement; input: HTMLInputElement } => {
-    const input = h('input', { type: 'checkbox' });
-    input.addEventListener('change', () => on(input.checked));
-    return { row: h('label', { class: 'cesium-check' }, [input, label]), input };
-  };
-  const trailSelect = h('select', { class: 'cesium-select', 'aria-label': 'Sentieri' }, [
-    h('option', { value: 'off' }, ['Sentieri: spenti']),
-    h('option', { value: 'hiking' }, ['Sentieri per l’escursionismo']),
-    h('option', { value: 'mtb' }, ['Sentieri per la mountain bike']),
-  ]);
-  trailSelect.addEventListener('change', () => {
-    trailMode = trailSelect.value as Sport | 'off';
-    void applyTrails();
-  });
-  const roadsCheck = check('Strade asfaltate', (v) => {
-    trailRoads = v;
-    void applyTrails();
-  });
-  roadsCheck.input.checked = true;
-  const namesCheck = check('Nomi (cime, rifugi, località)', (v) => names.setVisible(v));
-  namesCheck.input.checked = true;
-  names.setVisible(true);
-  const slopeCheck = check('Pendenze', setSlope);
-  const sunCheckRow = check('Sole e ombre', setSun);
-  const sunCheck = sunCheckRow.input;
-  const swissCheckBoxes = SWISS_LAYERS.map((l) => check(l.label, (v) => void setSwiss(l.id, v)));
-  const swissChecks = swissCheckBoxes.map((c) => c.row);
-  const ionCheckBoxes = ION_LAYERS.map((l) => ({ id: l.id, ...check(l.label, (v) => void setIon(l.id, v)) }));
-  others.push(namesCheck.input, slopeCheck.input, sunCheck, ...swissCheckBoxes.map((c) => c.input), ...ionCheckBoxes.filter((c) => c.id !== 'google').map((c) => c.input));
-  document.getElementById('app')!.append(
-    h('section', { class: 'cesium-panel', 'aria-label': 'Strati' }, [
-      h('h2', {}, ['Fotografie']),
-      set,
-      h('h2', {}, ['Sul terreno']),
-      trailSelect,
-      roadsCheck.row,
-      namesCheck.row,
-      slopeCheck.row,
-      sunCheckRow.row,
-      h('h2', {}, ['Svizzera in 3D (swisstopo)']),
-      ...swissChecks,
-      swissStatus,
-      ...(ION_TOKEN ? [h('h2', {}, ['Cesium ion']), ...ionCheckBoxes.map((c) => c.row), ionStatus] : []),
-    ]),
-    h('div', { class: 'cesium-bottom' }, [sunBar.root]),
-  );
-
   function raiseOverlays(): void {
     if (slopeLayer) layers.raiseToTop(slopeLayer);
     for (const l of [shown, loading]) if (l) layers.raiseToTop(l);
     if (trailLayer) layers.raiseToTop(trailLayer);
   }
 
+  /** Sezione del Menu con i livelli 3D che non esistono in MapLibre: swisstopo e, con il token, Cesium ion. */
+  function buildExtraSection(): HTMLElement {
+    const check = (label: string, on: (v: boolean) => void): { row: HTMLElement; input: HTMLInputElement } => {
+      const input = h('input', { type: 'checkbox' });
+      input.addEventListener('change', () => on(input.checked));
+      return { row: h('label', { class: 'cesium-check' }, [input, label]), input };
+    };
+    const swissBoxes = SWISS_LAYERS.map((l) => check(l.label, (v) => void setSwiss(l.id, v)));
+    const ionBoxes = ION_LAYERS.map((l) => ({ id: l.id, ...check(l.label, (v) => void setIon(l.id, v)) }));
+    others.push(...swissBoxes.map((c) => c.input), ...ionBoxes.filter((c) => c.id !== 'google').map((c) => c.input));
+    return h('div', { class: 'advanced cesium-extra' }, [
+      h('h2', {}, ['Svizzera in 3D (swisstopo)']),
+      ...swissBoxes.map((c) => c.row),
+      swissStatus,
+      ...(ION_TOKEN ? [h('h2', {}, ['Cesium ion']), ...ionBoxes.map((c) => c.row), ionStatus] : []),
+    ]);
+  }
+
   if (import.meta.env.DEV) Object.assign(window, { __sunClock: clock, __shadow: shadow, __slope: slope });
-  return { raiseOverlays };
+  return {
+    raiseOverlays,
+    names,
+    sunBar,
+    buildExtraSection,
+    setNames: (on: boolean): void => names.setVisible(on),
+    setSlope,
+    /** Cambia la colorazione delle pendenze (le tessere si ricreano se lo strato è acceso). */
+    setSlopePalette: (id: string): void => {
+      slopePalette = id;
+      if (slopeLayer) {
+        setSlope(false);
+        setSlope(true);
+      }
+    },
+    setSun,
+    setRoads: (on: boolean): void => {
+      trailRoads = on;
+      void applyTrails();
+    },
+    setTrails: (mode: Sport | 'off'): void => {
+      trailMode = mode;
+      void applyTrails();
+    },
+  };
 }

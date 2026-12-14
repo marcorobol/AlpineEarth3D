@@ -6,6 +6,7 @@
  * in pixel ammesso), ?terrain=hd|mapterhorn; hash come MapLibre (#zoom/lat/lng/bearing/pitch).
  */
 import {
+  BoundingSphere,
   Cartesian2,
   Cartesian3,
   Cartographic,
@@ -36,6 +37,7 @@ import { lngLatTo3857 } from '../lib/mercator';
 import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
 import { setupFeatures } from './features';
+import { setupCesiumUi } from './ui';
 import { ION_TOKEN } from './ion';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
@@ -165,18 +167,26 @@ async function elevationAt(lng: number, lat: number): Promise<number> {
   return 0;
 }
 
-async function applyHash(): Promise<void> {
-  const v = parseMapLibreHash(location.hash) ?? {
-    zoom: START_PLACE.zoom, lat: START_PLACE.center[1], lng: START_PLACE.center[0], bearing: START_PLACE.bearing, pitch: START_PLACE.pitch,
-  };
+interface View { zoom: number; lat: number; lng: number; bearing: number; pitch: number }
+const startView = (): View => parseMapLibreHash(location.hash) ?? {
+  zoom: START_PLACE.zoom, lat: START_PLACE.center[1], lng: START_PLACE.center[0], bearing: START_PLACE.bearing, pitch: START_PLACE.pitch,
+};
+async function applyView(v: View, fly = 0): Promise<void> {
   const ground = await elevationAt(v.lng, v.lat);
   const target = Cartesian3.fromDegrees(v.lng, v.lat, ground);
   const range = maplibreRange(v.zoom, v.lat, scene.canvas.clientHeight);
-  scene.camera.lookAt(target, new HeadingPitchRange(CMath.toRadians(v.bearing), CMath.toRadians(v.pitch - 90), range));
+  const offset = new HeadingPitchRange(CMath.toRadians(v.bearing), CMath.toRadians(v.pitch - 90), range);
+  if (fly > 0) {
+    await new Promise<void>((done) => scene.camera.flyToBoundingSphere(new BoundingSphere(target, 1), { offset, duration: fly, complete: done, cancel: done }));
+    return;
+  }
+  scene.camera.lookAt(target, offset);
   scene.camera.lookAtTransform(Matrix4.IDENTITY);
 }
+const applyHash = (): Promise<void> => applyView(startView());
 await applyHash();
-setupFeatures({ viewer, hd, setImagery, sets: IMAGERY_SETS.map((s) => ({ id: s.id, label: s.label })), currentSet: set.id });
+const uiHooks: { sunClosed?: () => void; exclusive?: (on: boolean) => void } = {};
+const features = setupFeatures({ viewer, hd, onSunClosed: () => uiHooks.sunClosed?.(), onExclusive: (on) => uiHooks.exclusive?.(on) });
 
 /** Punto del terreno sotto il pixel (x, y) del canvas, o null (cielo). */
 function groundAt(x: number, y: number): Cartographic | null {
@@ -204,12 +214,21 @@ function currentMapLibreView(): string | null {
 // ------------------------------------------------------------------ segnalibro (#zoom/lat/lng/bearing/pitch)
 /** Come in MapLibre (`hash: true`): la vista è nell'indirizzo, e un indirizzo cambiato a mano sposta la camera. */
 let lastHash = location.hash;
-scene.camera.moveEnd.addEventListener(() => {
+/**
+ * Il centro si ricava con un raggio contro il terreno disegnato: finché le tessere non sono tutte arrivate il terreno
+ * è grossolano e il raggio colpisce più lontano (zoom e centro sbagliati), quindi si scrive a caricamento finito.
+ */
+function syncHash(): void {
+  if (!globe.tilesLoaded) return;
   const v = currentMapLibreView();
   if (v && v !== lastHash) {
     lastHash = v;
     history.replaceState(null, '', v);
   }
+}
+scene.camera.moveEnd.addEventListener(syncHash);
+globe.tileLoadProgressEvent.addEventListener((n) => {
+  if (n === 0) syncHash();
 });
 window.addEventListener('hashchange', () => {
   if (location.hash !== lastHash) {
@@ -280,16 +299,24 @@ function stats() {
   };
 }
 
-// ------------------------------------------------------------------ interfaccia minima
-const panel = h('dl', { class: 'stats cesium-stats' });
-const back = h('a', { class: 'cesium-back', href: './' }, ['Torna a MapLibre']);
-document.getElementById('app')!.append(
-  h('header', { class: 'cesium-head' }, [
-    h('h1', {}, ['Prototipo CesiumJS']),
-    h('p', {}, [`Terreno ${TERRAIN === 'hd' ? 'Alta definizione' : 'Mapterhorn'}, heightmap ${M} × ${M}, errore ammesso ${SSE} px`]),
-    back,
-  ]),
-  panel,
+// ------------------------------------------------------------------ interfaccia (stessi componenti di MapLibre)
+const panel = h('dl', { class: 'stats cesium-stats', hidden: true });
+document.getElementById('app')!.append(panel);
+Object.assign(
+  uiHooks,
+  setupCesiumUi({
+    scene,
+    features,
+    imagerySet: set.id,
+    setImagery,
+    flyTo: (v) => void applyView({ zoom: v.zoom, lat: v.lat, lng: v.lng, bearing: v.bearing ?? CMath.toDegrees(scene.camera.heading), pitch: v.pitch ?? Math.max(55, 90 + CMath.toDegrees(scene.camera.pitch)) }, 2.6),
+    centre: () => {
+      const g = groundAt(scene.canvas.clientWidth / 2, scene.canvas.clientHeight / 2);
+      return g ? { lng: CMath.toDegrees(g.longitude), lat: CMath.toDegrees(g.latitude) } : null;
+    },
+    currentView: currentMapLibreView,
+    statsPanel: panel,
+  }),
 );
 const fmtMesh = (m: { level: number; cellM: number } | null) => (m ? `${m.cellM.toFixed(2)} m (livello ${m.level})` : '—');
 setInterval(() => {
@@ -303,7 +330,6 @@ setInterval(() => {
     ['Memoria JS', s.jsHeapMB === null ? 'non disponibile' : `${s.jsHeapMB} MB`],
   ];
   panel.replaceChildren(...rows.flatMap(([k, v]) => [h('dt', {}, [k]), h('dd', { class: 'num' }, [v])]));
-  if (s.view) back.setAttribute('href', `./${s.view}`);
 }, 500);
 
 if (import.meta.env.DEV || q.has('debug')) Object.assign(window, { __viewer: viewer, __hd: hd, __stats: stats });
