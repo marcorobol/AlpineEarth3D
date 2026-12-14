@@ -480,3 +480,14 @@ Misurato 2026-12-14 sull'estratto Geofabrik `europe/alps` (2,3 GB, scaricato il 
 ## Camptocamp: alpinismo (misurato 2026-12-14)
 
 Elenco `GET /routes?act=mountain_climbing&bbox=…` su 9 riquadri (Alpi a fasce e Lyngen): 3.902 itinerari distinti, 858 con `has_geom_detail` (22 %), una richiesta di dettaglio ciascuno con pausa di 1,5 s. Riquadro di prova del Monte Bianco: 539 itinerari, 79 con traccia; le vie classiche per lo più solo come punto. Le uscite non hanno il legame con l'itinerario nell'elenco: per sapere in anticipo quali itinerari hanno uscite con traccia servirebbe una richiesta per itinerario (circa 19.600 su scialpinismo e alpinismo, non fatte). Licenze come per lo scialpinismo (CC BY-SA 3.0, coordinate anche ODbL).
+
+## Mesh fotogrammetriche e 3D Tiles gratuiti nelle Alpi (ricerca 2026-12-14)
+
+Ricerca di sola lettura (una richiesta HTTP leggera a un `tileset.json`, nessun download). **Conclusione: per il Trentino-Alto Adige non risulta nessuna mesh fotogrammetrica né 3D Tiles pubblici con licenza chiara.**
+
+Fatti verificati:
+- **swisstopo, 3D Tiles** (`https://docs.geo.admin.ch/visualize-data/3d-tiles.html`): layer `ch.swisstopo.swissbuildings3d.3d` (edifici, b3dm), `ch.swisstopo.swisstlm3d.3d` (ponti, funivie, altri edifici), `ch.swisstopo.vegetation.3d`, `ch.swisstopo.swissnames3d.3d` (etichette). Nessun terreno né mesh texturizzata. Prova del 2026-12-14 su `https://3d.geo.admin.ch/ch.swisstopo.swissbuildings3d.3d/v1/tileset.json`: risposta 206, 3D Tiles 1.1, `access-control-allow-origin: *`, nessuna chiave. swissBUILDINGS3D 3.0 è ancora «Beta».
+- **Google Photorealistic 3D Tiles**: servono account con fatturazione e chiave per ogni richiesta; la policy vieta prefetch, cache e uso offline. Incompatibile con i vincoli del progetto (nessuna chiave o acquisto senza autorizzazione, cache offline).
+- **Trentino (PAT), Alto Adige, BEV/Tirol, IGN**: solo DEM, DSM, ortofoto, LiDAR o edifici LoD-1; nessuna mesh 3D o 3D Tiles trovati nei cataloghi cercati.
+
+Non verificato (ipotesi o lettura incompleta): testo delle condizioni OGD swisstopo (la gratuità con indicazione della fonte viene solo dai metadati su opendata.swiss); CORS dei layer swisstlm3d e vegetation; **Baviera DOM-Mesh** (mesh texturizzata 2,5D per tutta la Baviera, ma in formato i3s/SLPK da scaricare e convertire, non 3D Tiles; licenza del prodotto non letta, quella generale dell'open data bavarese è CC BY 4.0 o CC BY-ND 4.0); tariffe e copertura alpina di Google; piano gratuito di Cesium ion (serve un token; i limiti citati 5 GB e 15 GB/mese vanno riverificati); regioni italiane, Salisburghese, Vorarlberg, Slovenia (cercati solo in modo generico); l'eventuale prototipo SeNECA della PAT (2017) potrebbe non essere più online.
