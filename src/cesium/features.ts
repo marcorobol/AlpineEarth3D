@@ -213,7 +213,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     const layer = ION_LAYERS.find((l) => l.id === id)!;
     const have = ionTilesets.get(id);
     // La mesh di Google ha già il proprio terreno: con il nostro sotto le due superfici si intersecano (quote diverse).
-    if (id === 'google') globe.show = !on;
+    if (id === 'google') setGoogleExclusive(on);
     if (have) {
       have.show = on;
       return;
@@ -226,8 +226,34 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
       ionTilesets.set(id, ts);
       ionStatus.textContent = layer.note;
     } catch (e) {
-      if (id === 'google') globe.show = true;
+      if (id === 'google') setGoogleExclusive(false);
       ionStatus.textContent = `«${layer.label}» non disponibile (${e instanceof Error ? e.message : e}).`;
+    }
+  }
+
+  /**
+   * I termini di Google (Cesium, Schedule I) vietano di usare la sua mesh «con o vicino a una mappa non Google»:
+   * mentre è accesa si nascondono il terreno e le foto proprie, gli edifici swisstopo e OSM e si bloccano gli altri
+   * interruttori (pendenze e ombre stanno sul nostro terreno).
+   */
+  const others: HTMLInputElement[] = [];
+  function setGoogleExclusive(on: boolean): void {
+    globe.show = !on;
+    for (const input of others) {
+      if (on) input.checked = false;
+      input.disabled = on;
+    }
+    if (on) {
+      for (const ts of swiss.values()) ts.show = false;
+      const osm = ionTilesets.get('osm');
+      if (osm) osm.show = false;
+      if (slopeLayer) setSlope(false);
+      if (sunOn) {
+        sunOn = false;
+        sunBar.setVisible(false);
+        clearShadows();
+        placeSunDisc();
+      }
     }
   }
 
@@ -245,7 +271,10 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
   const slopeCheck = check('Pendenze', setSlope);
   const sunCheckRow = check('Sole e ombre', setSun);
   const sunCheck = sunCheckRow.input;
-  const swissChecks = SWISS_LAYERS.map((l) => check(l.label, (v) => void setSwiss(l.id, v)).row);
+  const swissCheckBoxes = SWISS_LAYERS.map((l) => check(l.label, (v) => void setSwiss(l.id, v)));
+  const swissChecks = swissCheckBoxes.map((c) => c.row);
+  const ionCheckBoxes = ION_LAYERS.map((l) => ({ id: l.id, ...check(l.label, (v) => void setIon(l.id, v)) }));
+  others.push(slopeCheck.input, sunCheck, ...swissCheckBoxes.map((c) => c.input), ...ionCheckBoxes.filter((c) => c.id !== 'google').map((c) => c.input));
   document.getElementById('app')!.append(
     h('section', { class: 'cesium-panel', 'aria-label': 'Strati' }, [
       h('h2', {}, ['Fotografie']),
@@ -256,7 +285,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
       h('h2', {}, ['Svizzera in 3D (swisstopo)']),
       ...swissChecks,
       swissStatus,
-      ...(ION_TOKEN ? [h('h2', {}, ['Cesium ion']), ...ION_LAYERS.map((l) => check(l.label, (v) => void setIon(l.id, v)).row), ionStatus] : []),
+      ...(ION_TOKEN ? [h('h2', {}, ['Cesium ion']), ...ionCheckBoxes.map((c) => c.row), ionStatus] : []),
     ]),
     h('div', { class: 'cesium-bottom' }, [sunBar.root]),
   );

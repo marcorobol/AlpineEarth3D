@@ -15,7 +15,7 @@ export interface IonLayer {
 
 export const ION_LAYERS: IonLayer[] = [
   { id: 'osm', label: 'Edifici OpenStreetMap (mondo)', assetId: 96188, note: 'Cesium OSM Buildings, dati © OpenStreetMap contributors' },
-  { id: 'google', label: 'Mesh fotorealistica Google (sperimentale)', assetId: 2275207, note: 'Google Photorealistic 3D Tiles tramite ion: termini Google, nessuna cache offline. Nasconde il terreno proprio (e quindi pendenze e ombre).' },
+  { id: 'google', label: 'Mesh fotorealistica Google (sperimentale)', assetId: 2275207, note: 'Google Photorealistic 3D Tiles tramite ion (termini Google: solo visualizzazione, nessuna cache, crediti visibili, non affiancare altre mappe). Nasconde terreno, foto e strati propri; il piano Community ammette 1.000 caricamenti iniziali al mese: non ricaricare la pagina di continuo.' },
 ];
 
 export const loadIonLayer = (layer: IonLayer): Promise<Cesium3DTileset> => Cesium3DTileset.fromIonAssetId(layer.assetId, { maximumScreenSpaceError: layer.id === 'google' ? 8 : 16 });
