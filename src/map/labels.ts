@@ -89,8 +89,6 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         'text-font': REGULAR,
         'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 17, 13],
         'symbol-placement': 'line',
-        // Dritto sullo schermo: con 'map' (default per le linee) il testo giace sul suolo e di profilo sparisce.
-        'text-pitch-alignment': 'viewport',
         'text-rotation-alignment': 'map',
         'text-pitch-alignment': 'viewport',
         'text-letter-spacing': 0.04,
