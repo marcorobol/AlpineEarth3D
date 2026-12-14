@@ -1077,8 +1077,17 @@ output,
   display: none;
 }
 .view-btn[data-mode='photo'] > svg > .g-photo,
-.view-btn[data-mode='relief'] > svg > .g-relief {
+.view-btn[data-mode='off'] > svg > .g-relief {
   display: inline;
+}
+
+/* Sulla cartina la luce è fissa (nord-ovest): il pulsante si vede ma non si clicca. */
+.light-btn:disabled,
+.light-btn:disabled[aria-pressed='true'] {
+  pointer-events: none;
+  color: var(--notte-2);
+  background: none;
+  opacity: 0.55;
 }
 
 /* Luce: sole da sud, torcia da nord-ovest, torcia dalla camera; spenta = sole barrato e tenue. */

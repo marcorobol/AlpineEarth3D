@@ -353,6 +353,7 @@ const sheet = new LayersSheet(
         state.slope = on;
         save();
         applySlope();
+        syncShadeButtons();
       },
     },
     onOpen: () => menu.setOpen(false),
@@ -455,17 +456,16 @@ const modeButtons = rail.addToggles([
 ]);
 const railButtons = rail.addToggles([
   {
-    // Un solo pulsante: ortofoto ↔ cartina topografica (l'icona mostra la vista attuale).
+    // Un solo pulsante: acceso con l'ortofoto (icona foto), spento con la sola cartina topografica (icona cartina).
     kind: 'cycle',
     className: 'view-btn',
-    neutral: true,
     icon: ICON.view,
     modes: [
       { id: 'photo', label: 'Ortofoto' },
-      { id: 'relief', label: 'Cartina topografica' },
+      { id: 'off', label: 'Cartina topografica' },
     ],
-    value: shadeMode() === 'relief' ? 'relief' : 'photo',
-    onChange: (mode) => setShadeMode(mode === 'relief' ? 'relief' : state.hillshade ? 'both' : 'photo'),
+    value: shadeMode() === 'relief' ? 'off' : 'photo',
+    onChange: (mode) => setShadeMode(mode === 'off' ? 'relief' : state.hillshade ? 'both' : 'photo'),
   },
   {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
@@ -484,20 +484,23 @@ const railButtons = rail.addToggles([
 ]);
 /** Pulsanti luce, ortofoto e cartina (questi due si escludono): si aggiornano anche quando si sceglie una foto nel pannello Livelli. */
 const [viewButton, treeButton] = railButtons.slice(-2);
-/** Luce dell'ombreggiatura, sotto la bussola: spenta → sole da sud → torcia da nord-ovest → torcia dalla camera. Solo sulle foto. */
+/** Luce dell'ombreggiatura, sotto la bussola: spenta → sole da sud → torcia dalla camera (dall'alto a sinistra, ruota con la vista). Sulla cartina è fissa da nord-ovest e non si cambia. */
 const LIGHT_BUTTON_MODES = [
   { id: 'off', label: 'Luce spenta' },
   { id: 'sun', label: 'Luce da sud (sole)' },
-  { id: 'nw', label: 'Luce da nord-ovest (torcia, come le carte)' },
   { id: 'camera', label: 'Luce dalla camera (torcia dall’alto a sinistra dello schermo, ruota con la vista)' },
 ];
-const lightId = (): string => (state.hillshade ? state.light : 'off');
+// Con le pendenze accese l'ombreggiatura dà il rilievo ai colori: la luce non si spegne (resta la scelta sole/camera).
+const lightId = (): string => (state.hillshade || state.slope ? state.light : 'off');
 const lightButton = rail.addCompassCycle({
   kind: 'cycle',
   className: 'light-btn',
   icon: ICON.light,
   modes: LIGHT_BUTTON_MODES,
+  // Sulla cartina la luce è sempre da nord-ovest e il pulsante non si può cambiare.
+  shown: [{ id: 'nw', label: 'Luce da nord-ovest, come le carte (sulla cartina è fissa)' }],
   value: lightId(),
+  skip: (id) => id === 'off' && state.slope,
   onChange: (mode) => {
     state.hillshade = mode !== 'off';
     if (mode !== 'off') state.light = mode as LightMode;
@@ -508,10 +511,10 @@ const lightButton = rail.addCompassCycle({
 });
 function syncShadeButtons(): void {
   const mode = shadeMode();
-  setCycleMode(lightButton, lightId());
-  // Senza ortofoto (mappa topografica) l'ombreggiatura è sempre accesa, da nord-ovest: il pulsante della luce non serve.
-  lightButton.hidden = mode === 'relief';
-  setCycleMode(viewButton, mode === 'relief' ? 'relief' : 'photo');
+  // Senza ortofoto (cartina) l'ombreggiatura è sempre accesa, da nord-ovest: il pulsante lo mostra e non si può cliccare.
+  setCycleMode(lightButton, mode === 'relief' ? 'nw' : lightId());
+  lightButton.disabled = mode === 'relief';
+  setCycleMode(viewButton, mode === 'relief' ? 'off' : 'photo');
 }
 
 /** Edifici e alberi: il pulsante c'è solo dove esiste un DSM (Trentino e Alto Adige) nella vista. */

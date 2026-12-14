@@ -101,8 +101,10 @@ export interface RailCycle {
   onChange(mode: string): void;
   /** Classe in più sul pulsante (per il CSS dell'icona). */
   className?: string;
-  /** Nessuna evidenziazione: i due (o più) stati sono alternative, non un acceso/spento. */
-  neutral?: boolean;
+  /** Stati solo mostrati (impostati da fuori con `setCycleMode`), fuori dal giro dei clic. */
+  shown?: readonly { id: string; label: string }[];
+  /** Stati da saltare nel giro dei clic al momento (es. «spenta» finché le pendenze sono accese). */
+  skip?: (id: string) => boolean;
 }
 
 const CYCLE_SET = 'rail-cycle-set';
@@ -115,19 +117,24 @@ export function setCycleMode(button: HTMLButtonElement, id: string): void {
 function cycleButton(it: RailCycle): HTMLButtonElement {
   const b = h('button', { type: 'button', class: `rail-btn toggle-btn cycle-btn ${it.className ?? ''}`.trim() }, [svg(it.icon)]);
   const set = (id: string): void => {
-    const i = Math.max(0, it.modes.findIndex((m) => m.id === id));
-    const next = it.modes[(i + 1) % it.modes.length];
-    const label = `${it.modes[i].label} (clic: ${next.label.toLowerCase()})`;
-    b.dataset.mode = it.modes[i].id;
+    const shown = it.shown?.find((m) => m.id === id);
+    const i = it.modes.findIndex((m) => m.id === id);
+    const cur = shown ?? it.modes[Math.max(0, i)];
+    let next = it.modes[(Math.max(0, i) + 1) % it.modes.length];
+    for (let k = 1; k < it.modes.length && it.skip?.(next.id); k++) next = it.modes[(Math.max(0, i) + 1 + k) % it.modes.length];
+    const label = shown ? shown.label : `${cur.label} (clic: ${next.label.toLowerCase()})`;
+    b.dataset.mode = cur.id;
     b.title = label;
     b.setAttribute('aria-label', label);
-    if (!it.neutral) b.setAttribute('aria-pressed', String(it.modes[i].id !== 'off'));
+    b.setAttribute('aria-pressed', String(cur.id !== 'off'));
   };
   set(it.value);
   b.addEventListener(CYCLE_SET, (e) => set((e as CustomEvent<string>).detail));
   b.addEventListener('click', () => {
     const i = Math.max(0, it.modes.findIndex((m) => m.id === b.dataset.mode));
-    const next = it.modes[(i + 1) % it.modes.length].id;
+    let nextMode = it.modes[(i + 1) % it.modes.length];
+    for (let k = 1; k < it.modes.length && it.skip?.(nextMode.id); k++) nextMode = it.modes[(i + 1 + k) % it.modes.length];
+    const next = nextMode.id;
     set(next);
     it.onChange(next);
   });

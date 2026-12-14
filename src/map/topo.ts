@@ -11,14 +11,13 @@ export const PHOTO_BACKGROUND = '#c9ced3';
 export const PHOTO_LIGHT_DIRECTION = 180;
 export const PHOTO_LIGHT_ALTITUDE = 45;
 /**
- * Luce dell'ombreggiatura sulle foto (pulsante accanto alla bussola): sole da sud, torcia da nord-ovest (fissa alla
+ * Luce dell'ombreggiatura sulle foto (pulsante accanto alla bussola): sole da sud (fisso alla
  * geografia) o torcia dalla camera (fissa allo schermo: viene dall'alto a sinistra dello schermo, come nelle carte, e ruota con la camera).
  */
-export type LightMode = 'sun' | 'nw' | 'camera';
-export const LIGHT_MODES: readonly LightMode[] = ['sun', 'nw', 'camera'];
+export type LightMode = 'sun' | 'camera';
+export const LIGHT_MODES: readonly LightMode[] = ['sun', 'camera'];
 const LIGHT_PAINT: Record<LightMode, { anchor: 'map' | 'viewport'; direction: number }> = {
   sun: { anchor: 'map', direction: PHOTO_LIGHT_DIRECTION },
-  nw: { anchor: 'map', direction: 315 } /* come TOPO_LIGHT_DIRECTION */,
   camera: { anchor: 'viewport', direction: 315 },
 };
 /** Luce della mappa topografica: da nord-ovest, la convenzione delle carte. */
