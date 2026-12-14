@@ -89,6 +89,8 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         'text-font': REGULAR,
         'text-size': ['interpolate', ['linear'], ['zoom'], 13, 10, 17, 13],
         'symbol-placement': 'line',
+        // Dritto sullo schermo: con 'map' (default per le linee) il testo giace sul suolo e di profilo sparisce.
+        'text-pitch-alignment': 'viewport',
         'text-rotation-alignment': 'map',
         'text-pitch-alignment': 'viewport',
         'text-letter-spacing': 0.04,
@@ -163,6 +165,8 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         visibility,
         // Il nome corre lungo la cresta (con il terreno 3D segue la quota del suolo).
         'symbol-placement': 'line',
+        // Dritto sullo schermo: con 'map' (default per le linee) il testo giace sul suolo e di profilo sparisce.
+        'text-pitch-alignment': 'viewport',
         'text-field': ['coalesce', ['get', 'name:it'], ['get', 'name']],
         'text-font': ITALIC,
         'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11.5, 15, 15],
