@@ -1,6 +1,7 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
 import { BASE_LOWRES_ID, BASE_WORLD_ID, BASE_WORLD_MAXZOOM, BASE_LOWRES_MAXZOOM, BASE_LOWRES_SOURCE_ID, ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, S2_RECENT_ID, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
+import { SHADOW_MINZOOM, SHADOW_PROTOCOL, shadowTilesUrl } from '../dem/shadowTiles';
 import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
 import { ALPINE_SOURCE_ID, alpineLayers, alpineSource } from './alpine';
@@ -19,6 +20,8 @@ export const HILLSHADE_SOURCE_ID = 'dem-hillshade';
 export const HILLSHADE_LAYER_ID = 'hillshade';
 export const SLOPE_SOURCE_ID = 'dem-slope';
 export const SLOPE_LAYER_ID = 'slope';
+export const SHADOW_SOURCE_ID = 'dem-shadow';
+export const SHADOW_LAYER_ID = 'shadow';
 
 /** hd = terreno nudo (DTM); dsm = superficie con edifici e alberi (solo Alto Adige). */
 export type TerrainMode = 'hd' | 'dsm' | 'mapterhorn';
@@ -58,6 +61,8 @@ export interface StyleOptions {
   highQuality?: boolean;
   /** Pendenze colorate derivate dal DEM HD (slopeTiles.ts): visibilità e colorazione (id in slopePalettes.ts). */
   slope?: { visible: boolean; palette: string };
+  /** Ombre portate del sole derivate dal DEM (shadowTiles.ts): visibilità e posizione del sole (gradi). */
+  sun?: { visible: boolean; azimuth: number; altitude: number };
 }
 
 /**
@@ -245,6 +250,23 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
       'hillshade-accent-color': 'rgba(255, 255, 255, 0)',
     },
   });
+  // Simulatore del sole: ombre portate nette sopra l'ombreggiatura, sotto curve di livello, sentieri e nomi.
+  if (o.terrain !== 'mapterhorn') {
+    sources[SHADOW_SOURCE_ID] = {
+      type: 'raster',
+      tiles: [shadowTilesUrl(SHADOW_PROTOCOL, o.sun?.azimuth ?? 180, o.sun?.altitude ?? 45)],
+      tileSize: (HD_TILE_SIZE / meshFactor) * TERRAIN_DEM_FACTOR,
+      minzoom: SHADOW_MINZOOM,
+      maxzoom: HD_DEM.maxzoom,
+    };
+    layers.push({
+      id: SHADOW_LAYER_ID,
+      type: 'raster',
+      source: SHADOW_SOURCE_ID,
+      layout: { visibility: o.sun?.visible ? 'visible' : 'none' },
+      paint: { 'raster-fade-duration': 0 },
+    });
+  }
   if (o.contours) {
     sources[CONTOURS_SOURCE_ID] = contourSource(o.contours.url);
     layers.push(...contourLayers(o.contours.visible));

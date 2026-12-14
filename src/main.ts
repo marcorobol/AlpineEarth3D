@@ -11,13 +11,13 @@ import { BASE_LOWRES_ID, BASE_LOWRES_SOURCE_ID, BASE_WORLD_ID, HD_DEM, LYNGEN_BO
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, type LightMode } from './map/topo';
+import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, setSimulatedSun, type LightMode } from './map/topo';
 import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
 import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
-import { buildStyle, trailStack, drawRank, isCascaded, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
+import { buildStyle, trailStack, drawRank, isCascaded, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SHADOW_LAYER_ID, SHADOW_SOURCE_ID, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerCascadeProtocol } from './map/cascade';
@@ -36,6 +36,10 @@ import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
+import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
+import { civilMinutes, civilToDate, sunPosition, sunTimes, todayCivil } from './lib/sun';
+import { SunBar } from './ui/sunBar';
+import { projectSun, sunMarker } from './map/sunSky';
 import { DEFAULT_SLOPE_PALETTE, SLOPE_PALETTES } from './config/slopePalettes';
 import { PlaceTitle } from './ui/placeTitle';
 import { PlaceHistory, entryFromPlace } from './search/history';
@@ -108,6 +112,8 @@ interface AppState {
   hillshade: boolean;
   /** Da dove viene la luce quando l'ombreggiatura è accesa: sole da sud, torcia da nord-ovest, torcia dalla camera. */
   light: LightMode;
+  /** Simulatore del sole acceso (data e ora non si salvano: all'avvio oggi, ora attuale). */
+  sun: boolean;
   labels: boolean;
   /** Ultima scelta di foto (non "Solo rilievo"), a cui torna il pulsante terreno/foto. */
   photoSet: string;
@@ -138,6 +144,7 @@ const defaults: AppState = {
   terrain: 'hd',
   hillshade: false,
   light: 'sun',
+  sun: false,
   labels: true,
   trails: true,
   sport: 'hiking',
@@ -179,6 +186,10 @@ const state: AppState = (() => {
 })();
 /** Mappa topografica (relief), ortofoto (photo) oppure ortofoto con l'ombreggiatura del rilievo (both). */
 type ShadeMode = 'relief' | 'both' | 'photo';
+/** Simulatore del sole: giorno e ora scelti (nel fuso Europe/Rome) e punto di cui si calcola il sole (centro della vista). */
+let sunDay = todayCivil();
+let sunMinutes = civilMinutes(new Date());
+let sunAt: [number, number] = [11.1, 46.1];
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
 function browserStorage(): Storage | null {
@@ -221,6 +232,9 @@ const slopeTiles = new SlopeTiles(dtm);
 registerSlopeProtocol(slopeTiles);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
+// Ombre portate del sole dal DEM del terreno visualizzato (DTM o DSM).
+const shadowTiles = new ShadowTiles(activeHd);
+registerShadowProtocol(shadowTiles);
 /** Attribuzioni aggiuntive del terreno HD: le stesse con e senza edifici, perché il cambio non ricostruisce le sorgenti. */
 const demExtra = [...new Set([...dsmExtra, ...dtmExtra])];
 
@@ -355,6 +369,13 @@ const sheet = new LayersSheet(
         applySlope();
         syncShadeButtons();
       },
+      sun: state.sun,
+      onSun: (on) => {
+        state.sun = on;
+        save();
+        if (on && window.matchMedia('(max-width: 760px)').matches) sheet.setOpen(false); // sul telefono la timeline prende il posto di Livelli
+        applySun();
+      },
     },
     onOpen: () => menu.setOpen(false),
     covers,
@@ -479,6 +500,8 @@ const railButtons = rail.addToggles([
       // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente
       // precedente e mescolava i due DEM, misurato 2026-12-06: per questo prima si ricostruiva lo stile.)
       setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
+      shadowTiles.clear(); // le ombre si calcolano dal terreno visualizzato
+      if (state.sun) applySun();
     },
   },
 ]);
@@ -498,7 +521,10 @@ const lightButton = rail.addCompassCycle({
   icon: ICON.light,
   modes: LIGHT_BUTTON_MODES,
   // Sulla cartina la luce è sempre da nord-ovest e il pulsante non si può cambiare.
-  shown: [{ id: 'nw', label: 'Luce da nord-ovest, come le carte (sulla cartina è fissa)' }],
+  shown: [
+    { id: 'nw', label: 'Luce da nord-ovest, come le carte (sulla cartina è fissa)' },
+    { id: 'sim', label: 'La luce segue il sole del simulatore' },
+  ],
   value: lightId(),
   skip: (id) => id === 'off' && state.slope,
   onChange: (mode) => {
@@ -511,9 +537,10 @@ const lightButton = rail.addCompassCycle({
 });
 function syncShadeButtons(): void {
   const mode = shadeMode();
-  // Senza ortofoto (cartina) l'ombreggiatura è sempre accesa, da nord-ovest: il pulsante lo mostra e non si può cliccare.
-  setCycleMode(lightButton, mode === 'relief' ? 'nw' : lightId());
-  lightButton.disabled = mode === 'relief';
+  // Senza ortofoto (cartina) l'ombreggiatura è sempre accesa, da nord-ovest, e con il simulatore del sole segue il sole:
+  // in entrambi i casi il pulsante lo mostra e non si può cliccare.
+  setCycleMode(lightButton, state.sun ? 'sim' : mode === 'relief' ? 'nw' : lightId());
+  lightButton.disabled = mode === 'relief' || state.sun;
   setCycleMode(viewButton, mode === 'relief' ? 'off' : 'photo');
 }
 
@@ -656,6 +683,7 @@ if (import.meta.env.DEV)
       dtm.setSimulation(sim);
       dsm.setSimulation(sim);
       slopeTiles.clear();
+      shadowTiles.clear();
       reloadHdSources();
       applySlopePalette();
     }).root,
@@ -680,10 +708,49 @@ const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
 });
 slopeLegend.setVisible(state.slope);
 
+// Il sole disegnato nel cielo, dove cade la sua direzione nella vista (visibile solo se la camera lo inquadra).
+const sunDisc = h('div', { class: 'sun-disc', 'aria-hidden': 'true', hidden: true });
+map.getContainer().append(sunDisc);
+/** Area utile del segno del sole: a destra c'è la colonna dei pulsanti, in basso la fascia inferiore. */
+const SUN_MARGINS = { left: 30, right: 110, top: 40, bottom: 120 };
+function placeSunDisc(): void {
+  if (!state.sun) {
+    sunDisc.hidden = true;
+    return;
+  }
+  const { azimuth, altitude } = sunNow();
+  const c = map.getCanvas();
+  const s = projectSun(azimuth, altitude, map.getBearing(), map.getPitch(), map.getVerticalFieldOfView(), c.clientWidth, c.clientHeight);
+  sunDisc.hidden = altitude <= 0;
+  if (sunDisc.hidden) return;
+  const m = sunMarker(s, c.clientWidth, c.clientHeight, SUN_MARGINS);
+  sunDisc.classList.toggle('edge', m.clamped);
+  sunDisc.style.transform = `translate(${m.x.toFixed(1)}px, ${m.y.toFixed(1)}px)`;
+  if (m.clamped) sunDisc.style.setProperty('--sun-dir', `${m.angle}rad`);
+}
+map.on('move', placeSunDisc);
+map.on('resize', placeSunDisc);
+
+const sunBar = new SunBar(sunDay, sunMinutes, {
+  onChange: (day, minutes) => {
+    sunDay = day;
+    sunMinutes = minutes;
+    applySun();
+  },
+  ready: () => map.isSourceLoaded(SHADOW_SOURCE_ID),
+  onClose: () => {
+    state.sun = false;
+    save();
+    sheet.setSunChecked(false);
+    applySun();
+  },
+});
+sunBar.setVisible(state.sun);
+
 app.append(
   h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root])]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root, sunBar.root])]),
   stats.root,
 );
 
@@ -722,6 +789,7 @@ function styleNow(): maplibregl.StyleSpecification {
     extraDemAttribution: demExtra,
     highQuality,
     slope: { visible: state.slope, palette: state.slopePalette },
+    sun: { visible: state.sun, ...sunNow() },
   });
 }
 
@@ -785,7 +853,7 @@ function rebuildStyle(): void {
  */
 function applyPhotoDetail(): void {
   if (!highQuality) return;
-  for (const [id, src] of Object.entries(map.getStyle().sources)) if (src.type === 'raster' && id !== SLOPE_SOURCE_ID) map.setSourceTileLodParams(4, 4, id);
+  for (const [id, src] of Object.entries(map.getStyle().sources)) if (src.type === 'raster' && id !== SLOPE_SOURCE_ID && id !== SHADOW_SOURCE_ID) map.setSourceTileLodParams(4, 4, id);
 }
 
 /**
@@ -795,7 +863,7 @@ function applyPhotoDetail(): void {
  * Sassolungo a zoom 15: z17 contro z16). Le pendenze usano sempre il DTM, anche quando il terreno è DSM.
  */
 function demOverlayLevel(): void {
-  for (const id of [HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID]) {
+  for (const id of [HILLSHADE_SOURCE_ID, SLOPE_SOURCE_ID, SHADOW_SOURCE_ID]) {
     const source = map.getSource(id) as maplibregl.RasterTileSource | undefined;
     if (source) source.roundZoom = false;
   }
@@ -824,11 +892,79 @@ function setShadeMode(mode: ShadeMode): void {
 }
 
 function hillshadeOn(): boolean {
-  return state.hillshade || state.slope || currentSet().id === RELIEF_SET_ID;
+  return state.hillshade || state.slope || state.sun || currentSet().id === RELIEF_SET_ID;
 }
 
 function applyHillshade(): void {
   if (map.getLayer(HILLSHADE_LAYER_ID)) map.setLayoutProperty(HILLSHADE_LAYER_ID, 'visibility', hillshadeOn() ? 'visible' : 'none');
+}
+
+/** Posizione del sole nel giorno e all'ora scelti, al centro della vista. */
+function sunNow(): { azimuth: number; altitude: number } {
+  return sunPosition(civilToDate(sunDay, sunMinutes), sunAt[1], sunAt[0]);
+}
+
+/** Ultimi alba/tramonto calcolati: giorno e punto (a 0,1°) per cui valgono. */
+let sunTimesKey = '';
+/** Indirizzo delle tessere d'ombra già impostato: se non cambia (sole arrotondato a 0,5°) non si richiede nulla. */
+let shadowUrlNow = '';
+
+/**
+ * Simulatore del sole: strato delle ombre, timeline in basso, luce dell'ombreggiatura che segue il sole. Con il sole
+ * acceso le tessere d'ombra vengono richieste di nuovo a ogni passo dell'ora (la sorgente cambia indirizzo, MapLibre
+ * tiene le vecchie finché le nuove non sono pronte).
+ */
+/** Al massimo una richiesta di tessere d'ombra ogni 150 ms: muovendo in fretta il cursore dell'ora conta solo l'ultimo valore. */
+const SHADOW_THROTTLE_MS = 150;
+let shadowTimer: ReturnType<typeof setTimeout> | undefined;
+let shadowPending: { azimuth: number; altitude: number } | undefined;
+function requestShadowTiles(azimuth: number, altitude: number): void {
+  shadowPending = { azimuth, altitude };
+  if (shadowTimer) return; // la prossima scadenza userà l'ultimo valore
+  const flush = (): void => {
+    shadowTimer = undefined;
+    const want = shadowPending;
+    shadowPending = undefined;
+    if (!want) return;
+    const url = shadowTilesUrl(SHADOW_PROTOCOL, want.azimuth, want.altitude);
+    if (url === shadowUrlNow) return;
+    shadowUrlNow = url;
+    shadowTiles.setCurrent(want.azimuth, want.altitude);
+    (map.getSource(SHADOW_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([url]);
+    shadowTimer = setTimeout(flush, SHADOW_THROTTLE_MS); // se nel frattempo è arrivato altro, parte alla scadenza
+  };
+  flush();
+}
+
+function applySun(): void {
+  sunBar.setVisible(state.sun);
+  document.body.classList.toggle('sun-on', state.sun);
+  placeSunDisc();
+  if (!state.sun) {
+    setSimulatedSun(null);
+  } else {
+    const c = map.getCenter();
+    // Il punto di riferimento del sole si sposta solo se la vista si allontana di oltre ~0,3° (circa 25 km): spostando
+    // la mappa di poco il sole, e quindi le ombre, restano fermi.
+    const moved = !sunTimesKey || Math.abs(c.lng - sunAt[0]) > 0.3 || Math.abs(c.lat - sunAt[1]) > 0.3;
+    if (moved) sunAt = [c.lng, c.lat];
+    const key = `${sunDay}|${sunAt[0].toFixed(1)}|${sunAt[1].toFixed(1)}`;
+    if (key !== sunTimesKey) {
+      sunTimesKey = key;
+      const t = sunTimes(sunDay, sunAt[1], sunAt[0]);
+      sunBar.setTimes(t.sunrise, t.sunset, t.noon);
+      sunMinutes = sunBar.minutes; // l'ora può essere stata riportata dentro la giornata di luce
+    }
+    const sun = sunNow();
+    sunBar.setSun(sun.azimuth, sun.altitude);
+    setSimulatedSun(sun);
+    placeSunDisc();
+    requestShadowTiles(sun.azimuth, sun.altitude);
+  }
+  if (map.getLayer(SHADOW_LAYER_ID)) map.setLayoutProperty(SHADOW_LAYER_ID, 'visibility', state.sun ? 'visible' : 'none');
+  applyHillshade();
+  applyLight(map, state.imagerySet === RELIEF_SET_ID, state.light);
+  syncShadeButtons();
 }
 
 function applySlope(): void {
@@ -1020,6 +1156,8 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
     notices.report('Curve di livello', 'Non disponibili in quest’area al momento.');
   } else if (sourceId === SLOPE_SOURCE_ID) {
     notices.report('Pendenze', 'Non disponibili in quest’area al momento.');
+  } else if (sourceId === SHADOW_SOURCE_ID) {
+    notices.report('Ombre del sole', 'Non disponibili in quest’area al momento.');
   } else if (sourceId === OSM_TRAILS_SOURCE_ID) {
     // Ripiego esplicito: senza il nostro archivio tornano i sentieri OpenFreeMap anche sulle Alpi.
     if (osmTrailsUrl) {
@@ -1140,6 +1278,13 @@ if (attrib) {
   sync();
 }
 map.on('moveend', scheduleInfo);
+// Simulatore del sole: al caricamento (alba e tramonto del luogo, ora dentro la giornata di luce) e a ogni spostamento.
+map.once('load', () => {
+  if (state.sun) applySun();
+});
+map.on('moveend', () => {
+  if (state.sun) applySun();
+});
 map.on('moveend', () => refreshDated());
 // Prima del primo passaggio noto il layer resta nascosto (niente tessere di una data a caso).
 map.once('style.load', applyImageryVisibility);
@@ -1185,4 +1330,4 @@ void openSharedFromUrl({
 });
 
 // Solo in sviluppo: espone mappa e DEM per lo script di verifica (scripts/smoke.mjs).
-if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: dtm, __dsm: dsm, __slope: slopeTiles, __state: state });
+if (import.meta.env.DEV) Object.assign(window, { __map: map, __hd: dtm, __dsm: dsm, __slope: slopeTiles, __shadow: shadowTiles, __sun: () => ({ sunDay, sunMinutes, ...sunNow() }), __state: state });

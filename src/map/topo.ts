@@ -121,12 +121,27 @@ const photoLabelPaint = new Map<string, [unknown, unknown]>();
  * Passa lo stile tra mappa topografica (sfondo chiaro: nomi scuri con alone chiaro, ombreggiatura più marcata e calda)
  * e foto (come prima).
  */
-/** Direzione e àncora della luce: sulla mappa topografica sempre da nord-ovest, sulle foto quella scelta. */
+/**
+ * Sole simulato (simulatore del sole, sunBar.ts): finché è impostato guida la luce dell'ombreggiatura, sulle foto e
+ * sulla cartina, al posto della luce scelta. `null` = spento.
+ */
+let simulatedSun: { azimuth: number; altitude: number } | null = null;
+export function setSimulatedSun(sun: { azimuth: number; altitude: number } | null): void {
+  simulatedSun = sun;
+}
+
+/** Direzione, altezza e àncora della luce: sole simulato se attivo, altrimenti NW sulla cartina e la scelta sulle foto. */
 export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): void {
   if (!map.getLayer('hillshade')) return;
-  const l = topo ? { anchor: 'map' as const, direction: TOPO_LIGHT_DIRECTION } : LIGHT_PAINT[light];
+  const sun = simulatedSun;
+  const l = sun
+    ? { anchor: 'map' as const, direction: sun.azimuth, altitude: Math.max(1, sun.altitude) }
+    : topo
+      ? { anchor: 'map' as const, direction: TOPO_LIGHT_DIRECTION, altitude: PHOTO_LIGHT_ALTITUDE }
+      : { ...LIGHT_PAINT[light], altitude: PHOTO_LIGHT_ALTITUDE };
   map.setPaintProperty('hillshade', 'hillshade-illumination-anchor', l.anchor);
   map.setPaintProperty('hillshade', 'hillshade-illumination-direction', l.direction);
+  map.setPaintProperty('hillshade', 'hillshade-illumination-altitude', l.altitude);
 }
 
 export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun'): void {

@@ -18,8 +18,11 @@ export interface SheetCallbacks {
   terrain?: {
     contours: boolean;
     slope: boolean;
+    /** Simulatore del sole: ombre portate in una data e a un'ora, con la timeline in basso. */
+    sun: boolean;
     onContours(on: boolean): void;
     onSlope(on: boolean): void;
+    onSun(on: boolean): void;
   };
   /** Il pannello si è aperto (per chiudere il menu accanto). */
   onOpen?(): void;
@@ -97,7 +100,7 @@ export class LayersSheet {
     const card = (label: string, hint: string, image: string, checked: boolean, on: (v: boolean) => void): HTMLElement => {
       const b = h(
         'button',
-        { type: 'button', class: 'set', role: 'checkbox', 'aria-checked': String(checked) },
+        { type: 'button', class: 'set', role: 'checkbox', 'aria-checked': String(checked), 'data-card': image },
         [
           h('span', { class: 'set-thumb', 'aria-hidden': 'true' }, [h('img', { src: `${base}previews/${image}.jpg`, alt: '', width: 256, height: 256, loading: 'lazy' })]),
           h('span', { class: 'set-name' }, [label]),
@@ -116,6 +119,7 @@ export class LayersSheet {
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
         card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours, t.onContours),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
+        card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
       ]),
       h('h3', { class: 'set-group' }, ['Fotografie']),
     ];
@@ -131,6 +135,11 @@ export class LayersSheet {
     this.panel.hidden = !open;
     this.toggle.setAttribute('aria-expanded', String(open));
     if (open) this.drawThumbs();
+  }
+
+  /** Allinea la scheda «Sole e ombre» quando il simulatore si chiude dalla sua timeline. */
+  setSunChecked(on: boolean): void {
+    this.panel.querySelector('[data-card="shadows"]')?.setAttribute('aria-checked', String(on));
   }
 
   setImagerySet(id: string): void {

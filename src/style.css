@@ -1094,6 +1094,7 @@ output,
 .light-btn > svg > g {
   display: none;
 }
+.light-btn[data-mode='sim'] > svg > .g-sun,
 .light-btn[data-mode='sun'] > svg > .g-sun,
 .light-btn[data-mode='sun'] > svg > .g-s,
 .light-btn[data-mode='nw'] > svg > .g-nw,
@@ -1369,6 +1370,184 @@ output,
     visibility: hidden;
   }
 
+}
+
+/* ------------------------------------------------ simulatore del sole */
+.sun-bar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  width: 440px;
+  max-width: calc(100vw - 130px);
+  padding: 8px 12px 8px 8px;
+  border-radius: var(--r-m);
+  background: var(--calcare);
+  backdrop-filter: var(--blur);
+  -webkit-backdrop-filter: var(--blur);
+  box-shadow: var(--shadow);
+}
+
+.sun-bar[hidden] {
+  display: none;
+}
+
+.sun-play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(224, 108, 125, 0.16);
+  color: var(--enrosadira);
+}
+
+.sun-play.playing {
+  background: var(--enrosadira);
+  color: #fff;
+}
+
+.sun-main {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.sun-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.sun-date {
+  border: 0;
+  border-radius: var(--r-s);
+  padding: 3px 6px;
+  background: rgba(29, 42, 54, 0.06);
+  font: inherit;
+  font-size: 13px;
+}
+
+.sun-clock {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-readout {
+  min-width: 0;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--notte-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-scale {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  font-size: 11.5px;
+  color: var(--notte-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.sun-slider {
+  width: 100%;
+  accent-color: var(--enrosadira);
+}
+
+.sun-disc {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.sun-disc[hidden] {
+  display: none;
+}
+
+.sun-disc::before {
+  content: '';
+  position: absolute;
+  left: -18px;
+  top: -18px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fffbe8 0 38%, #ffd54a 48%, rgba(255, 200, 60, 0.45) 62%, rgba(255, 200, 60, 0) 100%);
+  box-shadow: 0 0 26px 10px rgba(255, 210, 80, 0.45);
+}
+
+.sun-disc.edge::before {
+  box-shadow: 0 0 26px 10px rgba(255, 210, 80, 0.45), 0 0 0 2px rgba(29, 42, 54, 0.35);
+}
+
+/* Freccia verso il sole, appena fuori dal disco. */
+.sun-disc.edge::after {
+  content: '';
+  position: absolute;
+  left: -6px;
+  top: -6px;
+  width: 12px;
+  height: 12px;
+  transform: rotate(var(--sun-dir, 0rad)) translateX(28px);
+  background: #ffd54a;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  filter: drop-shadow(0 0 2px rgba(29, 42, 54, 0.7));
+}
+
+.sun-close {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  width: 32px;
+  height: 32px;
+  margin: -2px -4px 0 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--notte-2);
+}
+
+.sun-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+@media (max-width: 760px) {
+  /* Sul telefono la timeline occupa tutta la larghezza e prende il posto del pulsante Livelli. */
+  body.sun-on .layers:not(.menu) {
+    display: none;
+  }
+
+  .bottom-tools {
+    flex: 1;
+  }
+
+  .sun-bar {
+    flex: 1;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .sun-bar {
+    width: auto;
+    max-width: none;
+  }
+
+  .sun-readout {
+    display: none;
+  }
 }
 
 /* ------------------------------------------------ posizione condivisa */

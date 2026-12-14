@@ -65,6 +65,9 @@ export const ICON = {
     '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<g class="g-photo"><rect x="3.5" y="5" width="17" height="14.5" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 4 4"/></g>' +
     '<g class="g-relief"><path d="M3 6.5 9 4l6 2.5 6-2.5v13.5L15 20.5 9 18 3 20.5z"/><path d="M9 4v14M15 6.5v14"/></g></svg>',
+  /** Riproduci / ferma (simulatore del sole). */
+  play: s('<path d="M7 4.5 19 12 7 19.5z" fill="currentColor"/>'),
+  pause: s('<path d="M8 5v14M16 5v14" stroke-width="3"/>'),
   /** Pendenze: piano inclinato con l'angolo alla base. */
   slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),
