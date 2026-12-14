@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
+import { SELECTED_COLOR } from '../ui/skitourCard';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
@@ -70,6 +71,7 @@ export class TrackOverlay {
     const { ids } = this.o;
     const src = this.map.getSource(ids.source) as maplibregl.GeoJSONSource | undefined;
     if (!this.data.features.length) {
+      this.card?.close();
       for (const id of ids.all) if (this.map.getLayer(id)) this.map.removeLayer(id);
       if (src) this.map.removeSource(ids.source);
       return;
@@ -100,6 +102,26 @@ export class TrackOverlay {
     ]);
     // Scheda fissa a sinistra o in basso, come per gli itinerari: il fumetto sul punto del clic copriva la mappa.
     this.card?.close();
-    this.card = openBottomCard(this.map, content, 'Attività scelta', this, () => (this.card = null));
+    this.card = openBottomCard(this.map, content, 'Attività scelta', this, () => {
+      this.card = null;
+      this.clearSelected();
+    });
+    this.select(String((f.properties as { id: number | string }).id));
+  }
+
+  /** Traccia scelta più grossa, in giallo su bordo scuro come per gli itinerari (src/ui/skitourCard.ts, SELECTED_COLOR). */
+  private select(id: string): void {
+    this.clearSelected();
+    const { source } = this.o.ids;
+    const filter: maplibregl.ExpressionSpecification = ['==', ['to-string', ['get', 'id']], id];
+    const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+    const before = this.o.beforeLayer();
+    this.map.addLayer({ id: `${source}-selected-casing`, type: 'line', source, filter, layout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } }, before);
+    this.map.addLayer({ id: `${source}-selected`, type: 'line', source, filter, layout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } }, before);
+  }
+
+  private clearSelected(): void {
+    const { source } = this.o.ids;
+    for (const id of [`${source}-selected`, `${source}-selected-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
   }
 }

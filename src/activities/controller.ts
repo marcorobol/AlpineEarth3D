@@ -1,3 +1,4 @@
+import { normalizeSport } from './sports';
 import type * as maplibregl from 'maplibre-gl';
 import { categoryCounts } from '../strava/activities';
 import type { MyActivitiesPanel } from '../ui/myActivitiesPanel';
@@ -58,7 +59,9 @@ export class MyActivitiesController {
 
   async init(): Promise<void> {
     try {
-      this.list = sortActivities(await this.o.store.all());
+      // Lo sport si normalizza di nuovo alla lettura: le attività salvate prima degli alias nuovi (es. «Sci fuori pista»)
+      // avevano il nome originale e finivano in «Altro».
+      this.list = sortActivities((await this.o.store.all()).map((a) => ({ ...a, sport: normalizeSport(a.sport) })));
     } catch (e) {
       this.message = `Archivio del browser non disponibile: ${e instanceof Error ? e.message : e}. Le attività importate resteranno solo fino alla chiusura della pagina.`;
     }

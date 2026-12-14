@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Attività (Strava e importate): la traccia scelta si ingrossa in giallo su bordo scuro, come per gli itinerari, finché la scheda resta aperta (richiesta dell'utente, 2026-12-14); si toglie alla chiusura della scheda o se le attività vengono eliminate. Provato con un GPX importato.
+- Attività «Sci fuori pista» (e varianti: «Sci fuoripista», Freeride, Off-piste, Ski mountaineering, Skimo, Sci escursionismo) ora sono sci (BackcountrySki, categoria «Sci, ciaspole e pattini»), non più «Altro»; un generico «Sci» è sci alpino (richiesta dell'utente, 2026-12-14). Vale anche per le attività già importate: lo sport si normalizza di nuovo quando si leggono dal browser. Riguarda le attività da file; per l'API Strava BackcountrySki era già in «Sci». Provato con test sui nomi (378 test).
 - Pallini degli itinerari Camptocamp (scialpinismo e alpinismo) più piccoli ai livelli bassi: raggio 1,5 px a z8, 2,2 a z10, 3,6 a z12, 5 a z13, 6,5 da z15 (prima 3 e 6,5 fino a z13) e bordo bianco più sottile, perché a z10 coprivano le loro stesse tracce (richiesta dell'utente, 2026-12-14). Verificato a z10 sul Monte Bianco.
 - Schede delle attività (Strava e importate da file): non più un fumetto sul punto del clic ma la stessa scheda fissa degli itinerari (a sinistra, o foglio in basso sul telefono, con maniglia e Esc), per non coprire la mappa (richiesta dell'utente, 2026-12-14). Codice comune in `src/ui/bottomCard.ts`; ne sta aperta una sola alla volta (aprendone una si chiude l'altra). Provato in Chromium con un GPX importato.
 - Alpinismo: la difficoltà d'insieme è scritta accanto al nome, da zoom 12 (es. «Aiguille Verte – Cresta dei Grands Montets · D»); un solo colore (marrone). Non importato lo snowshoeing (scelta dell'utente).

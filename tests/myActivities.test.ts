@@ -356,3 +356,11 @@ describe('layers', () => {
     expect(STRAVA_LAYER_IDS).toEqual(['strava-heat-glow', 'strava-heat-core', 'strava-casing', 'strava-tracks', 'strava-hit']);
   });
 });
+
+describe('sci fuori pista', () => {
+  it.each(['Sci fuori pista', 'Sci fuoripista', 'sci_fuoripista', 'Freeride', 'Off-piste skiing', 'Ski Mountaineering'])('%s → BackcountrySki → Sci', (raw) => {
+    expect(normalizeSport(raw)).toBe('BackcountrySki');
+    expect(sportCategory(normalizeSport(raw))).toBe('inverno');
+  });
+  it('a generic "Sci" is skiing, not "Altro"', () => expect(sportCategory(normalizeSport('Sci'))).toBe('inverno'));
+});
