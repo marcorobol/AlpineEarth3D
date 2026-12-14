@@ -26,7 +26,10 @@ const OVERLAY_MIN_TERRAIN_LEVEL = 12;
 
 export interface FeatureOptions {
   viewer: Viewer;
+  /** Terreno nudo (pendenze: sempre il DTM). */
   hd: HdDem;
+  /** Terreno visualizzato (DTM o DSM): le ombre si calcolano da questo. */
+  shadowHd?: () => HdDem;
   /** Il simulatore del sole è stato chiuso dalla X della timeline. */
   onSunClosed?: () => void;
   /** La mesh di Google si è accesa o spenta: gli altri strati si fermano (vedi `setGoogleExclusive`). */
@@ -80,7 +83,7 @@ export function setupFeatures(o: FeatureOptions) {
   }
 
   // ---------------------------------------------------------------- sole e ombre
-  const shadow = new ShadowTiles(() => hd);
+  const shadow = new ShadowTiles(o.shadowHd ?? (() => hd));
   const clock = new SunClock();
   let sunOn = false;
   let shown: ImageryLayer | undefined; // ombre già disegnate
@@ -316,6 +319,13 @@ export function setupFeatures(o: FeatureOptions) {
     sunBar,
     buildExtraSection,
     setNames: (on: boolean): void => names.setVisible(on),
+    /** Il terreno visualizzato è cambiato (DTM ↔ DSM): le ombre si ricalcolano. */
+    terrainChanged: (): void => {
+      shadow.clear();
+      lastUrl = '';
+      lastKey = '';
+      applySun();
+    },
     setSlope,
     /** Cambia la colorazione delle pendenze (le tessere si ricreano se lo strato è acceso). */
     setSlopePalette: (id: string): void => {

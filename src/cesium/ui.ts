@@ -31,6 +31,9 @@ export interface CesiumUiOptions {
   currentView(): string | null;
   /** Pannello delle misure (interruttore nel Menu). */
   statsPanel: HTMLElement;
+  /** Terreno con edifici e alberi (DSM) al posto del terreno nudo. */
+  setSurface(on: boolean): void;
+  surfaceAvailable: boolean;
 }
 
 const NO_LOCALITY = { name: '', meta: '' };
@@ -133,6 +136,9 @@ export function setupCesiumUi(o: CesiumUiOptions): { sunClosed(): void; exclusiv
       onChange: (m) => features.setTrails(m as Sport | 'off'),
     },
     { label: 'Strade', icon: ICON.road, on: true, onChange: (on) => features.setRoads(on) },
+    ...(o.surfaceAvailable
+      ? [{ label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)', icon: ICON.tree, on: false, onChange: (on: boolean) => o.setSurface(on) }]
+      : []),
   ]);
 
   // ------------------------------------------------------------ Livelli

@@ -64,8 +64,14 @@ const maxLevel = TERRAIN === 'hd' ? MAX_LEVEL : 15;
  * con childTileMask 0: Cesium smette di raffinare lì.
  */
 class HdTerrainProvider extends CustomHeightmapTerrainProvider {
+  constructor(
+    options: ConstructorParameters<typeof CustomHeightmapTerrainProvider>[0],
+    private readonly source: HdDem,
+  ) {
+    super(options);
+  }
   override requestTileGeometry(x: number, y: number, level: number): Promise<HeightmapTerrainData> {
-    return hd.heights(level, x, y, M).then(
+    return this.source.heights(level, x, y, M).then(
       (buf) =>
         new HeightmapTerrainData({
           buffer: buf ?? new Float32Array(M * M),
@@ -77,13 +83,21 @@ class HdTerrainProvider extends CustomHeightmapTerrainProvider {
   }
 }
 const tilingScheme = new WebMercatorTilingScheme();
-const terrainProvider = new HdTerrainProvider({
-  width: M,
-  height: M,
-  tilingScheme,
-  callback: () => undefined, // non usato: requestTileGeometry è ridefinito
-  credit: new Credit([...setup.extraAttribution, 'DTM Alto Adige (CC0)', 'Mapterhorn'].join(' · '), false),
-});
+const terrainProviderFor = (source: HdDem): HdTerrainProvider =>
+  new HdTerrainProvider(
+    {
+      width: M,
+      height: M,
+      tilingScheme,
+      callback: () => undefined, // non usato: requestTileGeometry è ridefinito
+      credit: new Credit([...setup.extraAttribution, ...(source === setup.dsm ? setup.dsmExtraAttribution : []), 'DTM Alto Adige (CC0)', 'Mapterhorn'].join(' · '), false),
+    },
+    source,
+  );
+const terrainProvider = terrainProviderFor(hd);
+/** Terreno visualizzato: DTM (nudo) o DSM (con edifici e alberi, dove c'è: Trentino e Alto Adige). */
+let showSurface = false;
+const shownHd = (): HdDem => (showSurface && TERRAIN === 'hd' ? setup.dsm : hd);
 
 // ------------------------------------------------------------------ immagini
 const set = IMAGERY_SETS.find((s) => s.id === (q.get('set') ?? 'recenti')) ?? IMAGERY_SETS[0];
@@ -186,7 +200,7 @@ async function applyView(v: View, fly = 0): Promise<void> {
 const applyHash = (): Promise<void> => applyView(startView());
 await applyHash();
 const uiHooks: { sunClosed?: () => void; exclusive?: (on: boolean) => void } = {};
-const features = setupFeatures({ viewer, hd, onSunClosed: () => uiHooks.sunClosed?.(), onExclusive: (on) => uiHooks.exclusive?.(on) });
+const features = setupFeatures({ viewer, hd, shadowHd: shownHd, onSunClosed: () => uiHooks.sunClosed?.(), onExclusive: (on) => uiHooks.exclusive?.(on) });
 
 /** Punto del terreno sotto il pixel (x, y) del canvas, o null (cielo). */
 function groundAt(x: number, y: number): Cartographic | null {
@@ -316,6 +330,12 @@ Object.assign(
     },
     currentView: currentMapLibreView,
     statsPanel: panel,
+    setSurface: (on) => {
+      showSurface = on;
+      viewer.terrainProvider = terrainProviderFor(shownHd());
+      features.terrainChanged();
+    },
+    surfaceAvailable: TERRAIN === 'hd',
   }),
 );
 const fmtMesh = (m: { level: number; cellM: number } | null) => (m ? `${m.cellM.toFixed(2)} m (livello ${m.level})` : '—');
