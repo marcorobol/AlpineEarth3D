@@ -146,6 +146,8 @@ Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del
 
 Con `npm run dev` aperto: http://localhost:5173/cesium.html (anche dal Menu, "Apri questa vista nel prototipo CesiumJS"). Stesso DEM HD e stesse ortofoto; parametri `?m=129|257` (campioni per lato dell'heightmap), `?sse=2` (errore ammesso in pixel), `?terrain=hd|mapterhorn`; l'hash è quello di MapLibre. Misure a confronto: `node scripts/compare-renderers.mjs` (risultati in PROJECT.md).
 
+Pannello «Strati» nella vista Cesium: scelta delle fotografie (stessi insiemi di MapLibre), **Pendenze**, **Sole e ombre** (timeline con data e ora del luogo, sole nel cielo, stessi calcoli dal DEM di MapLibre) e, in Svizzera, i **3D Tiles di swisstopo** (edifici, ponti e funivie, vegetazione: gratuiti e senza chiave, vedi SOURCES.md). Non serve nessun token Cesium ion.
+
 ## Controlli qualità
 
 ```bash
@@ -207,7 +209,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - `src/lib/`: funzioni pure (Web Mercator, UTM 32N con proj4, Terrarium, filtro "nessun dato", cache e limitatore di concorrenza).
 - `src/map/`: stile MapLibre, protocollo per il WMS PAT, copertura reale delle fonti al centro. `src/lib/patUrl.ts`: scelta del proxy PAT (Vite oppure Worker da `VITE_PAT_WMS_PROXY`).
 - `worker/`: Cloudflare Worker (`index.ts` instrada): proxy CORS per il WMS PAT (`patProxy.ts`), tessere Sentinel-2 datate dal CDSE (`s2.ts`), archivi DEM PMTiles dal bucket R2 (`dem.ts`), link brevi di mappe condivise risolti nel link completo (`shortLink.ts`, `/link`) e token Strava (`strava.ts`). `src/activities/`: importazione da file (ZIP, gzip, GPX/TCX, FIT, activities.csv, semplificazione, Web Worker, IndexedDB) e strati/popup comuni delle tracce. `src/strava/`: polilinee, attività → GeoJSON, copia locale, client OAuth/API, strati e controllore. `scripts/lib/pmtiles.ts`: scrittore PMTiles v3. `src/lib/s2.ts`: date dei passaggi dal catalogo STAC.
-- `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
+- `src/cesium/`: prototipo CesiumJS (provider di terreno dal DEM HD, conversione della camera MapLibre, strati derivati dal DEM in `demProvider.ts`, pannello e sole in `features.ts`, 3D Tiles swisstopo in `swisstopo.ts`). `src/dem/setup.ts` crea il DEM HD condiviso dai due renderer.
 - `src/ui/`: componenti dell'interfaccia (titolo/luoghi, controlli, Livelli, foto e terreno al centro, avvisi, misure).
 - `tests/`: test unitari (Vitest). `scripts/smoke.mjs`: verifica visiva con Playwright. `scripts/build-tn-tiles.ts`: tessere Trentino. `scripts/measure-dem.mjs`: confronto tra strati DEM. `scripts/vite/localDem.ts`: server delle tessere locali.
 

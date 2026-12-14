@@ -35,6 +35,7 @@ import { drawRank } from '../map/style';
 import { lngLatTo3857 } from '../lib/mercator';
 import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
+import { setupFeatures } from './features';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
 // Letto da Cesium al primo uso (worker, texture del cielo): servito da scripts/vite/cesiumAssets.ts.
@@ -122,7 +123,18 @@ const viewer = new Viewer('globe', {
   selectionIndicator: false,
   requestRenderMode: false,
 });
-for (const id of [...set.layers].map(imageryById).sort((a, b) => drawRank(a) - drawRank(b))) viewer.imageryLayers.add(imagery(id));
+/** Fotografie dell'insieme scelto: si tolgono quelle attuali e si aggiungono le nuove, nell'ordine di disegno. */
+const photoLayers: ImageryLayer[] = [];
+function setImagery(id: string): void {
+  const s = IMAGERY_SETS.find((x) => x.id === id) ?? IMAGERY_SETS[0];
+  for (const l of photoLayers.splice(0)) viewer.imageryLayers.remove(l);
+  const added = [...s.layers].map(imageryById).sort((a, b) => drawRank(a) - drawRank(b)).map(imagery);
+  added.forEach((l, i) => {
+    viewer.imageryLayers.add(l, i);
+    photoLayers.push(l);
+  });
+}
+setImagery(set.id);
 const scene = viewer.scene;
 const globe = scene.globe;
 globe.maximumScreenSpaceError = SSE;
@@ -163,6 +175,7 @@ async function applyHash(): Promise<void> {
   scene.camera.lookAtTransform(Matrix4.IDENTITY);
 }
 await applyHash();
+setupFeatures({ viewer, hd, setImagery, sets: IMAGERY_SETS.map((s) => ({ id: s.id, label: s.label })), currentSet: set.id });
 
 /** Punto del terreno sotto il pixel (x, y) del canvas, o null (cielo). */
 function groundAt(x: number, y: number): Cartographic | null {
