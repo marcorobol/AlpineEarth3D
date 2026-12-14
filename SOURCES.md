@@ -476,3 +476,7 @@ Fatti:
 - Overpass pubblico: 502 sotto carico, non adatto a richieste dal client; servirebbe un estratto preelaborato (licenza ODbL, attribuzione OSM).
 
 Misurato 2026-12-14 sull'estratto Geofabrik `europe/alps` (2,3 GB, scaricato il 2026-12-09): 2.212 creste con nome (Hörnligrat, Zmuttgrat, Liongrat, Biancograt ciascuna una volta), 15.082 senza nome, 47 con tag di confine; zero relazioni `route=mountaineering`/`alpine`. Copertura dei nomi molto disomogenea (più fitta in Austria e Svizzera tedesca, "grat"/"cresta"/"arête").
+
+## Camptocamp: alpinismo (misurato 2026-12-14)
+
+Elenco `GET /routes?act=mountain_climbing&bbox=…` su 9 riquadri (Alpi a fasce e Lyngen): 3.902 itinerari distinti, 858 con `has_geom_detail` (22 %), una richiesta di dettaglio ciascuno con pausa di 1,5 s. Riquadro di prova del Monte Bianco: 539 itinerari, 79 con traccia; le vie classiche per lo più solo come punto. Le uscite non hanno il legame con l'itinerario nell'elenco: per sapere in anticipo quali itinerari hanno uscite con traccia servirebbe una richiesta per itinerario (circa 19.600 su scialpinismo e alpinismo, non fatte). Licenze come per lo scialpinismo (CC BY-SA 3.0, coordinate anche ODbL).

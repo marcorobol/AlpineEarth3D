@@ -5,6 +5,11 @@ da trasformare in tessere con scripts/build-c2c-tiles.ts. Un punto per itinerari
 traccia, una linea semplificata.
 
     python3 -I scripts/c2c/fetch_skitours.py data/raw/c2c data/work/c2c-skitours.geojsonl [--cache-only]
+    python3 -I scripts/c2c/fetch_skitours.py data/raw/c2c-alpine data/work/c2c-alpine.geojsonl --act mountain_climbing
+
+Con `--act mountain_climbing` (alpinismo, 2026-12-14) gli stessi riquadri e la stessa procedura, con le difficoltà
+alpinistiche al posto di quelle sciistiche; la cache va in una cartella diversa. Solo ciò che Camptocamp ha: punto e,
+dove c'è, la traccia (nessuna geometria inventata).
 
 Con --cache-only non fa richieste: scrive il file con ciò che è già nella cache (utile per un archivio parziale
 mentre lo scarico è in corso, o per rifarlo dopo modifiche allo script).
@@ -73,6 +78,10 @@ def rdp(pts, eps):
     return [p for p, k in zip(pts, keep) if k]
 
 
+ACT = 'skitouring'
+RATINGS = ('global_rating', 'rock_free_rating', 'rock_required_rating', 'ice_rating', 'mixed_rating', 'aid_rating', 'engagement_rating', 'risk_rating', 'equipment_rating', 'exposition_rock_rating')
+
+
 def props(r):
     loc = r['locales'][0] if r.get('locales') else {}
     title = loc.get('title') or ''
@@ -89,6 +98,13 @@ def props(r):
         'exp': r.get('ski_exposition'),
         'q': r.get('quality'),
     }
+    if ACT != 'skitouring':
+        for k in ('ski', 'lab', 'exp'):
+            p.pop(k, None)
+        p['dd'] = r.get('height_diff_difficulties')
+        p['act'] = ' '.join(r.get('activities') or []) or None
+        for k in RATINGS:
+            p[k] = r.get(k)
     return {k: v for k, v in p.items() if v is not None and v != ''}
 
 
@@ -96,7 +112,7 @@ LICENSE = {
     "license": "Testo e dati CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/), coordinate anche ODbL 1.0 (https://opendatacommons.org/licenses/odbl/1-0/). Questa copia ridotta resta sotto le stesse licenze.",
     "authors": "Contributori di Camptocamp.org: autori e cronologia di ogni itinerario su https://www.camptocamp.org/routes/<id> (proprietà id).",
     "licenseInfo": "https://www.camptocamp.org/articles/106728",
-    "changes": "Solo scialpinismo nei riquadri dello script (Alpi e Lyngen); campi scelti; tracce semplificate a 15 m (Douglas-Peucker); coordinate in lon/lat. Script: scripts/c2c/fetch_skitours.py",
+    "changes": "Solo l'attività richiesta (scialpinismo o alpinismo) nei riquadri dello script (Alpi e Lyngen); campi scelti; tracce semplificate a 15 m (Douglas-Peucker); coordinate in lon/lat. Script: scripts/c2c/fetch_skitours.py",
 }
 
 
@@ -110,7 +126,7 @@ def cached_list(cache, name, b, cache_only=False):
         return []
     routes, off = [], 0
     while True:
-        d = get(f'/routes?act=skitouring&bbox={bbox3857(b)}&limit=100&offset={off}&pl=it')
+        d = get(f'/routes?act={ACT}&bbox={bbox3857(b)}&limit=100&offset={off}&pl=it')
         routes += d['documents']
         off += 100
         print(name, 'elenco', len(routes), 'di', d['total'], flush=True)
@@ -125,6 +141,9 @@ def cached_list(cache, name, b, cache_only=False):
 
 
 def main():
+    global ACT
+    if '--act' in sys.argv:
+        ACT = sys.argv[sys.argv.index('--act') + 1]
     cache, out = sys.argv[1], sys.argv[2]
     cache_only = '--cache-only' in sys.argv[3:]
     os.makedirs(cache, exist_ok=True)

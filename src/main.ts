@@ -51,7 +51,8 @@ import { LayersSheet } from './ui/layersSheet';
 import { shareLink } from './ui/share';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
-import { C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
+import { C2C_ALPINE_ARCHIVE, C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
+import { ALPINE_LAYER_IDS, ALPINE_SOURCE_ID, alpineLayers, alpineSource } from './map/alpine';
 import { SkitourCard } from './ui/skitourCard';
 import { centerLine, centerShort, type TerrainInfo } from './ui/centerInfo';
 import { Notices, StatsPanel } from './ui/feedback';
@@ -86,6 +87,9 @@ const localSkitours = import.meta.env.VITE_C2C_SKITOURS_URL?.trim();
 let skitoursUrl = (localSkitours && new URL(localSkitours, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${C2C_SKITOURS_ARCHIVE}.pmtiles` : undefined);
 /** Tracce dei topo skitour.fr dal Worker (R2); VITE_SKITOUR_FR_URL per provare un archivio locale in sviluppo. */
 const localSkitourFr = import.meta.env.VITE_SKITOUR_FR_URL?.trim();
+/** Itinerari di alpinismo Camptocamp dal Worker (R2); VITE_C2C_ALPINE_URL per un archivio locale in sviluppo. */
+const localAlpine = import.meta.env.VITE_C2C_ALPINE_URL?.trim();
+let alpineUrl = (localAlpine && new URL(localAlpine, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${C2C_ALPINE_ARCHIVE}.pmtiles` : undefined);
 /** Nomi delle creste (OSM) dal Worker (R2, `ridges-alps.geojson`); VITE_RIDGES_URL per provare un file locale in sviluppo. */
 const localRidges = import.meta.env.VITE_RIDGES_URL?.trim();
 const ridgesUrl = (localRidges && new URL(localRidges, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/ridges-alps.geojson` : undefined);
@@ -111,6 +115,8 @@ interface AppState {
   roads: boolean;
   /** Scialpinismo: piste e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa (interruttore a parte). */
   ski: boolean;
+  /** Alpinismo: itinerari Camptocamp (punti e, dove esistono, tracce), sopra qualunque mappa. */
+  alpine: boolean;
   contours: boolean;
   stats: boolean;
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
@@ -133,6 +139,7 @@ const defaults: AppState = {
   sport: 'hiking',
   roads: true,
   ski: false,
+  alpine: false,
   contours: false,
   stats: false,
   slope: false,
@@ -153,6 +160,8 @@ const state: AppState = (() => {
     if (saved.roads === undefined && saved.trails === false) s.roads = false;
     // Fino al 2026-12-09 lo scialpinismo era una terza attività: ora è un interruttore a parte.
     if ((s.sport as string) === 'ski') s.ski = true;
+    // Alpinismo e scialpinismo si escludono (2026-12-14): se lo stato salvato li ha entrambi, resta lo scialpinismo.
+    if (s.ski && s.alpine) s.alpine = false;
     delete (s as Record<string, unknown>).routes;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
@@ -362,13 +371,36 @@ const menu = new MenuSheet(
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
 // mappa: contributi delle community (scialpinismo), nomi, sentieri (escursionismo/bici) e strade. Secondo, il terreno: pendenze, curve di
 // livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel Menu in alto a sinistra.
-rail.addToggles([
+const modeButtons = rail.addToggles([
+  {
+    label: 'Alpinismo: itinerari Camptocamp (punti e tracce dove esistono)',
+    icon: ICON.alpine,
+    on: state.alpine,
+    onChange: (on) => {
+      state.alpine = on;
+      // Alpinismo e scialpinismo si escludono: accendere l'uno spegne l'altro.
+      const turnedOffSki = on && state.ski;
+      if (turnedOffSki) {
+        state.ski = false;
+        modeButtons[1].setAttribute('aria-pressed', 'false');
+      }
+      save();
+      applyAlpine();
+      if (turnedOffSki) applyTrails();
+    },
+  },
   {
     label: 'Scialpinismo: itinerari Camptocamp, skitour.fr e OpenStreetMap, piste',
     icon: ICON.ski,
     on: state.ski,
     onChange: (on) => {
       state.ski = on;
+      const turnedOffAlpine = on && state.alpine;
+      if (turnedOffAlpine) {
+        state.alpine = false;
+        modeButtons[0].setAttribute('aria-pressed', 'false');
+        applyAlpine();
+      }
       save();
       applyTrails();
     },
@@ -644,6 +676,8 @@ function styleNow(): maplibregl.StyleSpecification {
     skitoursUrl,
     skitourFrUrl,
     ridgesUrl,
+    alpineUrl,
+    alpine: state.alpine,
     contours: { url: contoursUrl, visible: state.contours },
     extraDemAttribution: demExtra,
     highQuality,
@@ -668,6 +702,16 @@ function applyTrails(): void {
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
   applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
+}
+
+/** Accende o spegne gli itinerari di alpinismo; l'archivio si apre solo la prima volta. */
+function applyAlpine(): void {
+  if (state.alpine && alpineUrl && !map.getSource(ALPINE_SOURCE_ID)) {
+    map.addSource(ALPINE_SOURCE_ID, alpineSource(alpineUrl));
+    const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
+    for (const l of alpineLayers(true)) map.addLayer(l, before);
+  }
+  for (const id of ALPINE_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.alpine ? 'visible' : 'none');
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
@@ -950,6 +994,14 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
       skitoursUrl = undefined;
       rebuildStyle();
       notices.report('Itinerari Camptocamp', 'Itinerari non disponibili al momento.');
+    }
+  } else if (sourceId === ALPINE_SOURCE_ID) {
+    // Ripiego esplicito: senza l'archivio gli itinerari di alpinismo non si vedono, il resto non cambia.
+    if (alpineUrl) {
+      console.warn('[Camptocamp alpinismo]', e.error?.message);
+      alpineUrl = undefined;
+      rebuildStyle();
+      notices.report('Alpinismo Camptocamp', 'Itinerari non disponibili al momento.');
     }
   } else if (sourceId === SKITOUR_FR_SOURCE_ID) {
     // Ripiego esplicito: senza l'archivio restano gli itinerari Camptocamp e OSM.

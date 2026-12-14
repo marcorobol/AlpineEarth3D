@@ -1,5 +1,6 @@
 import * as maplibregl from 'maplibre-gl';
 import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
+import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } from '../map/alpine';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
@@ -35,7 +36,7 @@ export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollec
   };
 }
 
-const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS];
+const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...ALPINE_HIT_LAYERS];
 /** Itinerario della scheda aperta, in grassetto sopra gli altri. */
 export const SELECTED_LAYER_IDS = ['route-selected-casing', 'route-selected', 'route-selected-point'] as const;
 
@@ -108,6 +109,15 @@ export class SkitourCard {
       this.show(skitourFrContent(fp));
       this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
       this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), e.lngLat);
+      return;
+    }
+    if (f.source === ALPINE_SOURCE_ID) {
+      const ap = f.properties as AlpineProps;
+      const outings = h('div', { class: 'skitour-outings' }, []);
+      this.show(alpineContent(ap, outings));
+      this.select(selectedLayers(ALPINE_SOURCE_ID, Number(ap.id), 'point'));
+      this.reveal(ALPINE_SOURCE_ID, Number(ap.id), e.lngLat);
+      if (this.workerUrl) void this.loadOutings(ap.id, outings);
       return;
     }
     const p = f.properties as SkitourProps;
@@ -260,6 +270,23 @@ export function skitourFrContent(p: SkitourFrProps): HTMLElement {
       ', ',
       h('a', { href: LICENSE_CC_BY_SA_4, target: '_blank', rel: 'noopener' }, ['CC BY-SA 4.0']),
       ' (traccia semplificata).',
+    ]),
+  ]);
+}
+
+/** Scheda di un itinerario di alpinismo Camptocamp: difficoltà d'insieme con il colore dei punti, credito e licenza come per lo scialpinismo. */
+export function alpineContent(p: AlpineProps, outings: HTMLElement): HTMLElement {
+  const rows = alpineFacts(p);
+  return h('div', { class: 'strava-pop' }, [
+    h('a', { class: 'route-card-title', href: skitourUrl(p.id), target: '_blank', rel: 'noopener' }, [p.name ?? 'Itinerario']),
+    ...rows.map((row) => h('div', {}, [row])),
+    outings,
+    h('div', { class: 'skitour-credit' }, [
+      '© Camptocamp.org e ',
+      h('a', { href: skitourAuthorsUrl(p.id), target: '_blank', rel: 'noopener' }, ['autori']),
+      ', ',
+      h('a', { href: LICENSE_URL['CC-BY-SA-3.0'], target: '_blank', rel: 'noopener' }, ['CC BY-SA 3.0']),
+      '.',
     ]),
   ]);
 }

@@ -7,6 +7,8 @@ import type { ExpressionSpecification, LayerSpecification, SourceSpecification }
  * partenza né la cima) e, per circa un sesto, la traccia semplificata a ~10 m. Si caricano solo in modalità
  * Scialpinismo.
  */
+/** Arancio di punti e tracce dello scialpinismo Camptocamp. */
+export const SKITOUR_COLOR = '#e0571b';
 export const SKITOURS_SOURCE_ID = 'c2c-skitours';
 export const SKITOUR_HIT_LAYERS = ['c2c-skitour-point', 'c2c-skitour-track'] as const;
 
@@ -67,7 +69,7 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       'source-layer': 'track',
       minzoom: 10,
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#e0571b', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 15, 3] },
+      paint: { 'line-color': SKITOUR_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 1.2, 15, 3] },
     },
     {
       ...base,
@@ -76,9 +78,10 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       'source-layer': 'point',
       minzoom: 8,
       paint: {
-        'circle-color': SKI_COLOR,
+        // Un solo colore per attività (arancio come le tracce); la difficoltà sta nella scheda.
+        'circle-color': SKITOUR_COLOR,
         'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 13, 6.5],
-        'circle-stroke-color': ['case', ['==', ['get', 'track'], 1], '#e0571b', '#ffffff'],
+        'circle-stroke-color': '#ffffff',
         'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 2],
       },
     },

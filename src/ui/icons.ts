@@ -1,3 +1,5 @@
+import { BOOT_ICON_PATHS, SKI_ICON_PATHS, SKI_STROKE_WIDTH } from '../map/routeIcons';
+
 const s = (path: string): string =>
   `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
 
@@ -19,8 +21,10 @@ export const ICON = {
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   /** Edifici e alberi in rilievo. */
   tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
-  /** Scialpinismo: due sci paralleli con la punta rialzata e gli attacchi. */
-  ski: s('<path d="M2.5 16.5 14.5 4.5c1-1 2.7-.8 2.9.6"/><path d="M7.5 21.5 19.5 9.5c1-1 2.7-.8 2.9.6"/><path d="M7.4 9.4l2.2 2.2M12.4 14.4l2.2 2.2" stroke-width="2.6"/>'),
+  /** Alpinismo: scarpone (gambale con i lacci, punta e suola con il tassello). */
+  alpine: s(BOOT_ICON_PATHS.map((d) => `<path d="${d}"${d.startsWith('M14.3') ? ' stroke-width="1.5"' : ''}/>`).join('')),
+  /** Scialpinismo: uno sci verticale e uno inclinato, larghi. */
+  ski: s(SKI_ICON_PATHS.map((d) => `<path d="${d}" stroke-width="${SKI_STROKE_WIDTH}"/>`).join('')),
   /**
    * Sentieri: omino di corsa a sinistra, bici a destra (pulsante a tre stati; il CSS evidenzia `.g-hiking` o
    * `.g-mtb` secondo `data-mode`).

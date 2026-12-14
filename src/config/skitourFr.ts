@@ -11,3 +11,6 @@ export const SKITOUR_FR_ARCHIVE = 'skitour-topos';
  * Testo e dati CC BY-SA 3.0, coordinate anche ODbL.
  */
 export const C2C_SKITOURS_ARCHIVE = 'c2c-skitours';
+
+/** Itinerari di alpinismo di Camptocamp.org, stessa procedura (scripts/c2c/fetch_skitours.py --act mountain_climbing). */
+export const C2C_ALPINE_ARCHIVE = 'c2c-alpine';
