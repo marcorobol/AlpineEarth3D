@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Tracce Strava e importate: blu solo la bici da strada (Ride, e-bike, virtuale), viola mountain bike e gravel (richiesta dell'utente, 2026-12-14); prima il gravel era nel blu. Le categorie sono condivise tra Strava e le attività da file. Le attività già salvate si ricolorano senza riscaricarle (la categoria si ricava dallo sport a ogni disegno).
 - Strava: collegamento OAuth provato dall'utente con un account reale (2026-12-14), funziona; secret `STRAVA_CLIENT_ID`/`STRAVA_CLIENT_SECRET` impostati sul Worker.
 - Pendenze sulla mappa topografica (richiesta dell'utente, 2026-12-14): con lo strato pendenze acceso e senza foto i colori della copertura del suolo (boschi, prati) le rendevano indistinguibili. Ora i riempimenti sono attenuati (landcover al 12 %, landuse al 30 %), lo sfondo è neutro (`#eceeea`), l'ombra delle pendenze forti è spenta e l'ombreggiatura scende da 0,8 a 0,45. Verificato a occhio sulla Cima Brenta (arancio e viola ben distinti); le soglie sono scelte a occhio.
 - Nomi delle creste: corretti di profilo (richiesta dell'utente, 2026-12-14): con l'allineamento «mappa» predefinito per le linee il testo giaceva sul suolo e spariva con la vista molto inclinata; ora `text-pitch-alignment: viewport`. Provato sul Cervino con inclinazione 60° e 80°: «Hörnligrat» resta leggibile lungo la cresta.

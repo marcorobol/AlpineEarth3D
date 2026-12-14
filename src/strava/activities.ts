@@ -38,8 +38,8 @@ export type SportCategory = 'escursione' | 'corsa' | 'mtb' | 'bici' | 'inverno' 
 export const CATEGORIES: { id: SportCategory; label: string; color: string; sports: string[] }[] = [
   { id: 'escursione', label: 'Escursionismo e camminata', color: '#ffd23f', sports: ['Hike', 'Walk', 'Wheelchair'] },
   { id: 'corsa', label: 'Corsa e trail', color: '#ff3b6b', sports: ['Run', 'TrailRun', 'VirtualRun'] },
-  { id: 'mtb', label: 'Mountain bike', color: '#c264ff', sports: ['MountainBikeRide', 'EMountainBikeRide'] },
-  { id: 'bici', label: 'Bici da strada e gravel', color: '#2f8bff', sports: ['Ride', 'GravelRide', 'EBikeRide', 'VirtualRide', 'Velomobile', 'Handcycle'] },
+  { id: 'mtb', label: 'Mountain bike e gravel', color: '#c264ff', sports: ['MountainBikeRide', 'EMountainBikeRide', 'GravelRide'] },
+  { id: 'bici', label: 'Bici da strada', color: '#2f8bff', sports: ['Ride', 'EBikeRide', 'VirtualRide', 'Velomobile', 'Handcycle'] },
   {
     id: 'inverno',
     label: 'Sci, ciaspole e pattini',

@@ -99,7 +99,8 @@ describe('activities', () => {
   it('maps sport types to categories', () => {
     expect(sportCategory('MountainBikeRide')).toBe('mtb');
     expect(sportCategory('EMountainBikeRide')).toBe('mtb');
-    expect(sportCategory('GravelRide')).toBe('bici');
+    expect(sportCategory('GravelRide')).toBe('mtb');
+    expect(sportCategory('Ride')).toBe('bici');
     expect(sportCategory('TrailRun')).toBe('corsa');
     expect(sportCategory('BackcountrySki')).toBe('inverno');
     expect(sportCategory('Hike')).toBe('escursione');
