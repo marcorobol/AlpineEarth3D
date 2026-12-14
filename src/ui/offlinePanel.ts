@@ -35,6 +35,7 @@ export class OfflinePanel {
   private plan?: DownloadPlan;
   private previewUrl: string | null = null;
   private abort?: AbortController;
+  private clearing = false;
 
   constructor(private readonly downloader?: ZoneDownloader) {
     const support = offlineSupport();
@@ -164,15 +165,16 @@ export class OfflinePanel {
     }
   }
 
-  async refresh(): Promise<void> {
+  async refresh(prefix = ''): Promise<void> {
     this.fillZooms();
     void this.renderZones();
     const info = await storageInfo();
     if (!info) {
-      this.usage.textContent = '';
+      this.usage.textContent = prefix;
       return;
     }
     this.usage.textContent =
+      prefix +
       `Spazio usato da questo sito: ${fmtBytes(info.usageB)}` +
       (info.quotaB ? ` (il browser ne concede fino a ${fmtBytes(info.quotaB)})` : '') +
       (info.persisted ? '. Dati protetti dalla pulizia automatica.' : '.');
@@ -185,10 +187,35 @@ export class OfflinePanel {
     else await this.refresh();
   }
 
+  /**
+   * Svuota le tessere e le aree salvate. Il browser libera lo spazio in modo asincrono e il «spazio usato» si aggiorna
+   * dopo qualche secondo (misurato in Chromium con 9 MB: la stima è restata 9 MB per ~5 s e poi è scesa a 3 MB; con
+   * qualche GB ci vuole di più): per questo si dà subito un riscontro e si rilegge la stima finché cambia.
+   */
   private async clear(): Promise<void> {
-    await clearTiles();
-    await clearZones().catch(() => undefined);
-    await this.refresh();
+    if (this.clearing) return;
+    this.clearing = true;
+    this.clearBtn.disabled = true;
+    const label = this.clearBtn.textContent;
+    this.clearBtn.textContent = 'Svuoto…';
+    try {
+      const before = (await storageInfo())?.usageB ?? 0;
+      const removed = await clearTiles().catch(() => 0);
+      await clearZones().catch(() => undefined);
+      const done = `Svuotato: ${num(removed)} tessere rimosse. `;
+      await this.refresh(done);
+      for (const waitMs of removed > 0 ? [2000, 3000, 5000, 10000, 20000, 30000] : []) {
+        const now = (await storageInfo())?.usageB ?? 0;
+        if (now < before) break;
+        this.usage.textContent = `${done}Il browser aggiorna lo spazio usato con qualche secondo di ritardo…`;
+        await new Promise((r) => setTimeout(r, waitMs));
+      }
+      await this.refresh(done);
+    } finally {
+      this.clearBtn.disabled = false;
+      this.clearBtn.textContent = label;
+      this.clearing = false;
+    }
   }
 
   /** Elenco delle aree salvate, ognuna con anteprima, peso e «Elimina». */

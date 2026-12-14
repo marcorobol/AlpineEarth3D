@@ -41,8 +41,12 @@ export async function requestPersist(): Promise<boolean> {
   return (await navigator.storage?.persist?.()) ?? false;
 }
 
-export async function clearTiles(): Promise<void> {
+/** Svuota la cache delle tessere; restituisce quante voci conteneva. */
+export async function clearTiles(): Promise<number> {
+  if (!(await caches.has(TILE_CACHE_NAME))) return 0;
+  const count = (await (await caches.open(TILE_CACHE_NAME)).keys()).length;
   await caches.delete(TILE_CACHE_NAME);
+  return count;
 }
 
 export function fmtBytes(b: number): string {
