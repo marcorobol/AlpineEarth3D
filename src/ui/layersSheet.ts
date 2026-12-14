@@ -14,6 +14,13 @@ export interface SheetCallbacks {
   onS2Date?(d: S2Date): void;
   /** Mese scelto in "Stagioni" (il suo giorno migliore). */
   onSeasonDate?(d: S2Date): void;
+  /** Sul terreno (2026-12-14, prima nella colonna a destra): curve di livello e pendenze. */
+  terrain?: {
+    contours: boolean;
+    slope: boolean;
+    onContours(on: boolean): void;
+    onSlope(on: boolean): void;
+  };
   /** Il pannello si è aperto (per chiudere il menu accanto). */
   onOpen?(): void;
   /** La fonte ha immagini nel punto? (pixel delle tessere: controllo fine dopo il filtro sui riquadri) */
@@ -62,14 +69,14 @@ export class LayersSheet {
     this.seasonsRow = h('div', { class: 's2-row seasons-row', hidden: true });
 
     const head = h('div', { class: 'sheet-head' }, [
-      h('h2', {}, ['Fotografie']),
+      h('h2', {}, ['Livelli']),
       h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi', onclick: () => this.setOpen(false) }, [svg(ICON.close)]),
     ]);
     // Scorre solo il corpo, sotto la testata: la barra di scorrimento resta dentro gli angoli arrotondati.
     this.panel = h('section', { id: 'layers-panel', class: 'sheet', hidden: true, 'aria-label': 'Livelli' }, [
       head,
       // La scelta della data di Satellite live sta nell'elenco, subito sotto il suo set (renderSets).
-      h('div', { class: 'sheet-body' }, [this.setList]),
+      h('div', { class: 'sheet-body' }, [...this.terrainSection(), this.setList]),
     ]);
     this.root = h('div', { class: 'layers' }, [this.panel, this.toggle]);
     // Esc chiude il menu (e riporta il fuoco sul pulsante).
@@ -80,6 +87,38 @@ export class LayersSheet {
     });
     dragToClose(head, this.panel, () => this.setOpen(false));
     this.renderSets();
+  }
+
+  /** «Sul terreno»: curve di livello e pendenze come schede con anteprima fissa (public/previews), in cima al pannello. Si accendono e spengono da sole. */
+  private terrainSection(): HTMLElement[] {
+    const t = this.cb.terrain;
+    if (!t) return [];
+    const base = import.meta.env.BASE_URL;
+    const card = (label: string, hint: string, image: string, checked: boolean, on: (v: boolean) => void): HTMLElement => {
+      const b = h(
+        'button',
+        { type: 'button', class: 'set', role: 'checkbox', 'aria-checked': String(checked) },
+        [
+          h('span', { class: 'set-thumb', 'aria-hidden': 'true' }, [h('img', { src: `${base}previews/${image}.jpg`, alt: '', width: 256, height: 256, loading: 'lazy' })]),
+          h('span', { class: 'set-name' }, [label]),
+          h('span', { class: 'set-date' }, [hint]),
+        ],
+      );
+      b.addEventListener('click', () => {
+        const v = b.getAttribute('aria-checked') !== 'true';
+        b.setAttribute('aria-checked', String(v));
+        on(v);
+      });
+      return b;
+    };
+    return [
+      h('h3', { class: 'set-group' }, ['Sul terreno']),
+      h('div', { class: 'set-list with-thumbs terrain-list' }, [
+        card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours, t.onContours),
+        card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
+      ]),
+      h('h3', { class: 'set-group' }, ['Fotografie']),
+    ];
   }
 
   get isOpen(): boolean {

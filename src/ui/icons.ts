@@ -46,14 +46,10 @@ export const ICON = {
   ),
   /** Strade: carreggiata in prospettiva con la linea di mezzeria. */
   road: s('<path d="M9 3 4 21M15 3l5 18"/><path d="M12 4v2.5M12 10v3M12 17v3.5"/>'),
-  /**
-   * Terreno e foto: rilievo ombreggiato a sinistra, foto a destra (pulsante a tre stati; il CSS evidenzia
-   * `.g-relief`, `.g-photo` o entrambe secondo `data-mode`).
-   */
-  reliefPhoto:
-    '<svg viewBox="0 0 40 24" width="34" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<g class="g-relief"><path d="M1.5 19.5 8 8l4 6.5 2.5-3.5 4.5 8.5z"/><path d="M8 8l1.5 11.5" stroke-width="1.2"/></g>' +
-    '<g class="g-photo"><rect x="22" y="5" width="16" height="14.5" rx="2"/><circle cx="27" cy="10" r="1.6"/><path d="m22.5 18 5-5 3 3 2.5-2.5 4.5 4.5"/></g></svg>',
+  /** Mesh (terreno ombreggiato e cartina): montagne. */
+  mesh: s('<path d="M2.5 19.5 9 7l4.5 7.5 2.5-3.5 5.5 8.5z"/><path d="M9 7l1.5 12.5" stroke-width="1.2"/>'),
+  /** Ortofoto: cornice con sole e colline. */
+  photo: s('<rect x="3.5" y="5" width="17" height="14.5" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 4 4"/>'),
   /** Pendenze: piano inclinato con l'angolo alla base. */
   slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),

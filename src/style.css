@@ -613,7 +613,8 @@ output,
   box-shadow: inset 0 0 0 1px rgba(29, 42, 54, 0.08);
 }
 
-.set-thumb canvas {
+.set-thumb canvas,
+.set-thumb img {
   display: block;
   width: 100%;
   height: 100%;
@@ -1071,17 +1072,6 @@ output,
 .cycle-btn[data-mode='off'] g {
   opacity: 0.55;
 }
-/* Terreno e foto: solo terreno → terreno e foto → solo foto. */
-.cycle-btn .g-relief,
-.cycle-btn .g-photo {
-  transition: opacity 0.15s;
-}
-.cycle-btn[data-mode='relief'] .g-photo,
-.cycle-btn[data-mode='photo'] .g-relief {
-  color: var(--notte-2);
-  opacity: 0.35;
-}
-
 /* ------------------------------------------------ la mia posizione */
 .locate-btn[data-state='on'] {
   color: #2f7fe0;

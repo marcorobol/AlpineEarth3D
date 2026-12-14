@@ -42,7 +42,7 @@ import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { searchNominatim } from './search/nominatim';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
-import { ControlRail, setCycleMode } from './ui/controlRail';
+import { ControlRail } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
@@ -172,13 +172,8 @@ const state: AppState = (() => {
     return { ...defaults };
   }
 })();
-/** Stati del pulsante terreno/foto (setShadeMode). */
+/** Mesh (rilievo ombreggiato, con la cartina se non c'è la foto) e ortofoto: almeno uno dei due è sempre acceso. */
 type ShadeMode = 'relief' | 'both' | 'photo';
-const SHADE_MODES: { id: ShadeMode; label: string }[] = [
-  { id: 'relief', label: 'Solo terreno ombreggiato, senza foto' },
-  { id: 'both', label: 'Terreno ombreggiato e foto' },
-  { id: 'photo', label: 'Solo foto, senza ombreggiatura' },
-];
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
 function browserStorage(): Storage | null {
@@ -334,13 +329,27 @@ const sheet = new LayersSheet(
       state.imagerySet = id;
       if (id !== RELIEF_SET_ID) state.photoSet = id;
       save();
-      setCycleMode(shadeButton, shadeMode());
+      syncShadeButtons();
       applyImageryVisibility();
       refreshDated(true);
       scheduleInfo();
     },
     onS2Date: (d) => applyS2Date(d),
     onSeasonDate: (d) => applySeasonDate(d),
+    terrain: {
+      contours: state.contours,
+      slope: state.slope,
+      onContours: (on) => {
+        state.contours = on;
+        save();
+        for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+      },
+      onSlope: (on) => {
+        state.slope = on;
+        save();
+        applySlope();
+      },
+    },
     onOpen: () => menu.setOpen(false),
     covers,
     preview: { key: previewKey, draw: drawSetPreview },
@@ -441,26 +450,6 @@ const modeButtons = rail.addToggles([
 ]);
 const railButtons = rail.addToggles([
   {
-    label: 'Pendenze (colori per inclinazione del terreno in uso)',
-    icon: ICON.slope,
-    on: state.slope,
-    onChange: (on) => {
-      state.slope = on;
-      save();
-      applySlope();
-    },
-  },
-  {
-    label: 'Curve di livello',
-    icon: ICON.contours,
-    on: state.contours,
-    onChange: (on) => {
-      state.contours = on;
-      save();
-      for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
-    },
-  },
-  {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
     on: state.terrain === 'dsm',
@@ -475,16 +464,25 @@ const railButtons = rail.addToggles([
     },
   },
   {
-    // Solo terreno ("Solo rilievo", senza foto) → terreno ombreggiato sopra le foto → solo foto.
-    kind: 'cycle',
-    icon: ICON.reliefPhoto,
-    modes: SHADE_MODES,
-    value: shadeMode(),
-    onChange: (mode) => setShadeMode(mode as ShadeMode),
+    label: 'Mesh ombreggiata (con la cartina se non c’è l’ortofoto)',
+    icon: ICON.mesh,
+    on: shadeMode() !== 'photo',
+    onChange: (on) => setShadeMode(on ? (shadeMode() === 'photo' ? 'both' : 'relief') : 'photo'),
+  },
+  {
+    label: 'Ortofoto',
+    icon: ICON.photo,
+    on: shadeMode() !== 'relief',
+    onChange: (on) => setShadeMode(on ? (shadeMode() === 'relief' ? 'both' : 'photo') : 'relief'),
   },
 ]);
-/** Pulsante terreno/foto: si aggiorna anche quando si sceglie una foto nel pannello Livelli. */
-const shadeButton = railButtons.find((b) => b.querySelector('.g-relief')) as HTMLButtonElement;
+/** Pulsanti mesh e ortofoto: si aggiornano anche quando si sceglie una foto nel pannello Livelli. */
+const [meshButton, photoButton] = railButtons.slice(-2);
+function syncShadeButtons(): void {
+  const mode = shadeMode();
+  meshButton.setAttribute('aria-pressed', String(mode !== 'photo'));
+  photoButton.setAttribute('aria-pressed', String(mode !== 'relief'));
+}
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
@@ -766,7 +764,7 @@ function demOverlayLevel(): void {
 function shadeMode(): ShadeMode {
   return state.imagerySet === RELIEF_SET_ID ? 'relief' : state.hillshade ? 'both' : 'photo';
 }
-/** Pulsante terreno/foto: "Solo rilievo" o l'ultima scelta di foto (`photoSet`), con o senza ombreggiatura. */
+/** Mesh/ortofoto: "Solo rilievo" o l'ultima scelta di foto (`photoSet`), con o senza ombreggiatura. */
 function setShadeMode(mode: ShadeMode): void {
   if (mode !== 'relief') state.hillshade = mode === 'both';
   const set = mode === 'relief' ? RELIEF_SET_ID : state.imagerySet === RELIEF_SET_ID ? state.photoSet : state.imagerySet;
@@ -780,6 +778,7 @@ function setShadeMode(mode: ShadeMode): void {
     scheduleInfo();
   }
   applyHillshade();
+  syncShadeButtons();
 }
 
 function hillshadeOn(): boolean {
