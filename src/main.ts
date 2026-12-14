@@ -11,7 +11,7 @@ import { BASE_LOWRES_ID, BASE_LOWRES_SOURCE_ID, BASE_WORLD_ID, HD_DEM, LYNGEN_BO
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { applyTopoLook, forgetTopoPaint, registerTopoImages } from './map/topo';
+import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, type LightMode } from './map/topo';
 import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
@@ -42,7 +42,7 @@ import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { searchNominatim } from './search/nominatim';
 import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
-import { ControlRail } from './ui/controlRail';
+import { ControlRail, setCycleMode } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
@@ -104,7 +104,10 @@ const contoursUrl = setupContours(maplibregl as unknown as Parameters<typeof set
 interface AppState {
   imagerySet: string;
   terrain: TerrainMode;
+  /** Ombreggiatura del rilievo sopra le foto (pulsante della luce: spenta o una delle tre luci). */
   hillshade: boolean;
+  /** Da dove viene la luce quando l'ombreggiatura è accesa: sole da sud, torcia da nord-ovest, torcia dalla camera. */
+  light: LightMode;
   labels: boolean;
   /** Ultima scelta di foto (non "Solo rilievo"), a cui torna il pulsante terreno/foto. */
   photoSet: string;
@@ -134,6 +137,7 @@ const defaults: AppState = {
   photoSet: 'recenti',
   terrain: 'hd',
   hillshade: false,
+  light: 'sun',
   labels: true,
   trails: true,
   sport: 'hiking',
@@ -167,12 +171,13 @@ const state: AppState = (() => {
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
     // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
     if (s.terrain !== 'dsm') s.terrain = 'hd';
+    if (!LIGHT_MODES.includes(s.light)) s.light = defaults.light;
     return s;
   } catch {
     return { ...defaults };
   }
 })();
-/** Mesh (rilievo ombreggiato, con la cartina se non c'è la foto) e ortofoto: almeno uno dei due è sempre acceso. */
+/** Mappa topografica (relief), ortofoto (photo) oppure ortofoto con l'ombreggiatura del rilievo (both). */
 type ShadeMode = 'relief' | 'both' | 'photo';
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
@@ -450,6 +455,19 @@ const modeButtons = rail.addToggles([
 ]);
 const railButtons = rail.addToggles([
   {
+    // Un solo pulsante: ortofoto ↔ cartina topografica (l'icona mostra la vista attuale).
+    kind: 'cycle',
+    className: 'view-btn',
+    neutral: true,
+    icon: ICON.view,
+    modes: [
+      { id: 'photo', label: 'Ortofoto' },
+      { id: 'relief', label: 'Cartina topografica' },
+    ],
+    value: shadeMode() === 'relief' ? 'relief' : 'photo',
+    onChange: (mode) => setShadeMode(mode === 'relief' ? 'relief' : state.hillshade ? 'both' : 'photo'),
+  },
+  {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
     icon: ICON.tree,
     on: state.terrain === 'dsm',
@@ -463,26 +481,47 @@ const railButtons = rail.addToggles([
       setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
     },
   },
-  {
-    label: 'Mesh ombreggiata (con la cartina se non c’è l’ortofoto)',
-    icon: ICON.mesh,
-    on: shadeMode() !== 'photo',
-    onChange: (on) => setShadeMode(on ? (shadeMode() === 'photo' ? 'both' : 'relief') : 'photo'),
-  },
-  {
-    label: 'Ortofoto',
-    icon: ICON.photo,
-    on: shadeMode() !== 'relief',
-    onChange: (on) => setShadeMode(on ? (shadeMode() === 'relief' ? 'both' : 'photo') : 'relief'),
-  },
 ]);
-/** Pulsanti mesh e ortofoto: si aggiornano anche quando si sceglie una foto nel pannello Livelli. */
-const [meshButton, photoButton] = railButtons.slice(-2);
+/** Pulsanti luce, ortofoto e cartina (questi due si escludono): si aggiornano anche quando si sceglie una foto nel pannello Livelli. */
+const [viewButton, treeButton] = railButtons.slice(-2);
+/** Luce dell'ombreggiatura, sotto la bussola: spenta → sole da sud → torcia da nord-ovest → torcia dalla camera. Solo sulle foto. */
+const LIGHT_BUTTON_MODES = [
+  { id: 'off', label: 'Luce spenta' },
+  { id: 'sun', label: 'Luce da sud (sole)' },
+  { id: 'nw', label: 'Luce da nord-ovest (torcia, come le carte)' },
+  { id: 'camera', label: 'Luce dalla camera (torcia dall’alto a sinistra dello schermo, ruota con la vista)' },
+];
+const lightId = (): string => (state.hillshade ? state.light : 'off');
+const lightButton = rail.addCompassCycle({
+  kind: 'cycle',
+  className: 'light-btn',
+  icon: ICON.light,
+  modes: LIGHT_BUTTON_MODES,
+  value: lightId(),
+  onChange: (mode) => {
+    state.hillshade = mode !== 'off';
+    if (mode !== 'off') state.light = mode as LightMode;
+    save();
+    applyHillshade();
+    applyLight(map, state.imagerySet === RELIEF_SET_ID, state.light);
+  },
+});
 function syncShadeButtons(): void {
   const mode = shadeMode();
-  meshButton.setAttribute('aria-pressed', String(mode !== 'photo'));
-  photoButton.setAttribute('aria-pressed', String(mode !== 'relief'));
+  setCycleMode(lightButton, lightId());
+  // Senza ortofoto (mappa topografica) l'ombreggiatura è sempre accesa, da nord-ovest: il pulsante della luce non serve.
+  lightButton.hidden = mode === 'relief';
+  setCycleMode(viewButton, mode === 'relief' ? 'relief' : 'photo');
 }
+
+/** Edifici e alberi: il pulsante c'è solo dove esiste un DSM (Trentino e Alto Adige) nella vista. */
+const DSM_AREAS: [number, number, number, number][] = [...TN_DSM_REGION_ARCHIVES.map((a) => a.bbox), [...HD_DEM.bz05.bounds] as [number, number, number, number]];
+function syncTreeButton(): void {
+  const b = map.getBounds();
+  treeButton.hidden = !DSM_AREAS.some(([w, s, e, n]) => b.getWest() <= e && b.getEast() >= w && b.getSouth() <= n && b.getNorth() >= s);
+}
+syncTreeButton();
+map.on('moveend', syncTreeButton);
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
@@ -699,7 +738,7 @@ function applyTrails(): void {
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
 }
 
 /** Accende o spegne gli itinerari di alpinismo; l'archivio si apre solo la prima volta. */
@@ -793,7 +832,7 @@ function applySlope(): void {
   if (map.getLayer(SLOPE_LAYER_ID)) map.setLayoutProperty(SLOPE_LAYER_ID, 'visibility', state.slope ? 'visible' : 'none');
   slopeLegend.setVisible(state.slope);
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
 }
 
 /**
@@ -807,7 +846,7 @@ function applySlopePalette(): void {
 
 function applyImageryVisibility(): void {
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
   const set = currentSet();
   const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
   for (const id of [BASE_WORLD_ID, BASE_LOWRES_ID]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none');

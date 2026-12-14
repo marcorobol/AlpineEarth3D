@@ -46,10 +46,25 @@ export const ICON = {
   ),
   /** Strade: carreggiata in prospettiva con la linea di mezzeria. */
   road: s('<path d="M9 3 4 21M15 3l5 18"/><path d="M12 4v2.5M12 10v3M12 17v3.5"/>'),
-  /** Mesh (terreno ombreggiato e cartina): montagne. */
-  mesh: s('<path d="M2.5 19.5 9 7l4.5 7.5 2.5-3.5 5.5 8.5z"/><path d="M9 7l1.5 12.5" stroke-width="1.2"/>'),
-  /** Ortofoto: cornice con sole e colline. */
-  photo: s('<rect x="3.5" y="5" width="17" height="14.5" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 4 4"/>'),
+  /**
+   * Luce dell'ombreggiatura (pulsante a quattro stati; il CSS mostra il gruppo di `data-mode`): sole da sud,
+   * torcia da nord-ovest, torcia dalla camera (dal basso), spenta (sole barrato).
+   */
+  light:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<g class="g-sun" transform="translate(3.4 0.2) scale(.72)" stroke-width="2.4"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></g>' +
+    '<g class="g-s" fill="currentColor" stroke="none" font-size="7.4" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle"><text x="12" y="22.4">S</text></g>' +
+    '<g class="g-off"><path d="M3.5 3.5l17 17"/></g>' +
+    '<g class="g-cam"><rect x="11.3" y="13.5" width="10.5" height="7.5" rx="1.4"/><circle cx="14.7" cy="16.3" r=".9"/><path d="m11.7 20.2 3.4-2.6 2.4 1.7 1.8-1.4 2.4 2.3"/>' +
+    '<g transform="translate(-1.6 -1.6) scale(.64) rotate(135 12 12)" stroke-width="2.3"><path d="M10 21.5h4v-5h-4zM10 16.5 8.5 11h7L14 16.5z"/><path d="M12 8.5v-4M7 9 5.5 6.5M17 9l1.5-2.5"/></g></g>' +
+    '<g class="g-nw"><g transform="translate(-1.6 -1.6) scale(.64) rotate(135 12 12)" stroke-width="2.3"><path d="M10 21.5h4v-5h-4zM10 16.5 8.5 11h7L14 16.5z"/><path d="M12 8.5v-4M7 9 5.5 6.5M17 9l1.5-2.5"/></g>' +
+    '<g stroke-width="1.3"><path d="M17.5 13.4l.9 2.5 2.5.9-2.5.9-.9 2.5-.9-2.5-2.5-.9 2.5-.9z"/><path d="M17.5 13.4l.9 2.5h-1.8z" fill="currentColor"/></g>' +
+    '<g fill="currentColor" stroke="none" font-size="7.4" font-weight="700" font-family="system-ui, sans-serif" text-anchor="middle"><text x="17.5" y="12.4">N</text><text x="9.6" y="19.2">W</text></g></g></svg>',
+  /** Vista: ortofoto (cornice con colline) o cartina topografica (carta piegata), secondo `data-mode`. */
+  view:
+    '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<g class="g-photo"><rect x="3.5" y="5" width="17" height="14.5" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 18 5.5-5.5 3.5 3.5 3-3 4 4"/></g>' +
+    '<g class="g-relief"><path d="M3 6.5 9 4l6 2.5 6-2.5v13.5L15 20.5 9 18 3 20.5z"/><path d="M9 4v14M15 6.5v14"/></g></svg>',
   /** Pendenze: piano inclinato con l'angolo alla base. */
   slope: s('<path d="M3.5 19.5 16.5 5.5l4 14z"/><path d="M9 19.5a5.5 5.5 0 0 0-1.7-3.9"/>'),
   gauge: s('<path d="M12 14l4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/>'),

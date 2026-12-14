@@ -10,6 +10,17 @@ export const PHOTO_BACKGROUND = '#c9ced3';
 /** Luce dell'ombreggiatura sulle foto: da sud (180°), come il sole che ha fatto le ombre fotografate; altezza 45°. */
 export const PHOTO_LIGHT_DIRECTION = 180;
 export const PHOTO_LIGHT_ALTITUDE = 45;
+/**
+ * Luce dell'ombreggiatura sulle foto (pulsante accanto alla bussola): sole da sud, torcia da nord-ovest (fissa alla
+ * geografia) o torcia dalla camera (fissa allo schermo: viene dall'alto a sinistra dello schermo, come nelle carte, e ruota con la camera).
+ */
+export type LightMode = 'sun' | 'nw' | 'camera';
+export const LIGHT_MODES: readonly LightMode[] = ['sun', 'nw', 'camera'];
+const LIGHT_PAINT: Record<LightMode, { anchor: 'map' | 'viewport'; direction: number }> = {
+  sun: { anchor: 'map', direction: PHOTO_LIGHT_DIRECTION },
+  nw: { anchor: 'map', direction: 315 } /* come TOPO_LIGHT_DIRECTION */,
+  camera: { anchor: 'viewport', direction: 315 },
+};
 /** Luce della mappa topografica: da nord-ovest, la convenzione delle carte. */
 export const TOPO_LIGHT_DIRECTION = 315;
 /** Sfondo neutro chiaro della mappa topografica con le pendenze colorate. */
@@ -111,7 +122,15 @@ const photoLabelPaint = new Map<string, [unknown, unknown]>();
  * Passa lo stile tra mappa topografica (sfondo chiaro: nomi scuri con alone chiaro, ombreggiatura più marcata e calda)
  * e foto (come prima).
  */
-export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false): void {
+/** Direzione e àncora della luce: sulla mappa topografica sempre da nord-ovest, sulle foto quella scelta. */
+export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): void {
+  if (!map.getLayer('hillshade')) return;
+  const l = topo ? { anchor: 'map' as const, direction: TOPO_LIGHT_DIRECTION } : LIGHT_PAINT[light];
+  map.setPaintProperty('hillshade', 'hillshade-illumination-anchor', l.anchor);
+  map.setPaintProperty('hillshade', 'hillshade-illumination-direction', l.direction);
+}
+
+export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun'): void {
   // Con le pendenze colorate sopra la mappa topografica i verdi dei boschi e dei prati le rendono indistinguibili:
   // riempimenti di copertura del suolo molto attenuati, sfondo neutro, niente ombra delle pendenze forti (misurato a occhio, 2026-12-14).
   const muted = topo && slope;
@@ -123,7 +142,7 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false): v
   for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
-    map.setPaintProperty('hillshade', 'hillshade-illumination-direction', topo ? TOPO_LIGHT_DIRECTION : PHOTO_LIGHT_DIRECTION);
+    applyLight(map, topo, light);
     map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.8 : 0.35);
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
     map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');

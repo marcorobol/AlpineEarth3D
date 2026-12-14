@@ -1072,6 +1072,31 @@ output,
 .cycle-btn[data-mode='off'] g {
   opacity: 0.55;
 }
+/* Vista: l'icona mostra ortofoto o cartina secondo lo stato. */
+.view-btn > svg > g {
+  display: none;
+}
+.view-btn[data-mode='photo'] > svg > .g-photo,
+.view-btn[data-mode='relief'] > svg > .g-relief {
+  display: inline;
+}
+
+/* Luce: sole da sud, torcia da nord-ovest, torcia dalla camera; spenta = sole barrato e tenue. */
+.light-btn > svg > g {
+  display: none;
+}
+.light-btn[data-mode='sun'] > svg > .g-sun,
+.light-btn[data-mode='sun'] > svg > .g-s,
+.light-btn[data-mode='nw'] > svg > .g-nw,
+.light-btn[data-mode='camera'] > svg > .g-cam,
+.light-btn[data-mode='off'] > svg > .g-sun,
+.light-btn[data-mode='off'] > svg > .g-off {
+  display: inline;
+}
+.light-btn[data-mode='off'] > svg > g {
+  opacity: 0.55;
+}
+
 /* ------------------------------------------------ la mia posizione */
 .locate-btn[data-state='on'] {
   color: #2f7fe0;

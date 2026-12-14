@@ -15,6 +15,7 @@ export class ControlRail {
   readonly root: HTMLElement;
   private readonly needle: HTMLElement;
   private readonly locateBtn: HTMLButtonElement;
+  private readonly compassGroup: HTMLElement;
 
   constructor(cb: RailCallbacks) {
     const btn = (label: string, icon: string, onclick: () => void): HTMLButtonElement =>
@@ -28,9 +29,10 @@ export class ControlRail {
     this.locateBtn.classList.add('locate-btn');
     this.locateBtn.setAttribute('aria-pressed', 'false');
 
+    this.compassGroup = h('div', { class: 'rail-group' }, [this.needle]);
     this.root = h('nav', { class: 'rail', 'aria-label': 'Navigazione' }, [
       h('div', { class: 'rail-group' }, [this.locateBtn, btn('Condividi questa vista', ICON.share, cb.share)]),
-      h('div', { class: 'rail-group' }, [this.needle]),
+      this.compassGroup,
     ]);
   }
 
@@ -54,6 +56,13 @@ export class ControlRail {
     }));
     this.root.append(group);
     return [...group.querySelectorAll('button')] as HTMLButtonElement[];
+  }
+
+  /** Pulsante a più stati sotto la bussola (la luce dell'ombreggiatura). */
+  addCompassCycle(it: RailCycle): HTMLButtonElement {
+    const b = cycleButton(it);
+    this.compassGroup.append(b);
+    return b;
   }
 
   /** Stato del pulsante posizione: spento, in attesa del dispositivo, attivo. */
@@ -90,6 +99,10 @@ export interface RailCycle {
   modes: readonly { id: string; label: string }[];
   value: string;
   onChange(mode: string): void;
+  /** Classe in più sul pulsante (per il CSS dell'icona). */
+  className?: string;
+  /** Nessuna evidenziazione: i due (o più) stati sono alternative, non un acceso/spento. */
+  neutral?: boolean;
 }
 
 const CYCLE_SET = 'rail-cycle-set';
@@ -100,7 +113,7 @@ export function setCycleMode(button: HTMLButtonElement, id: string): void {
 }
 
 function cycleButton(it: RailCycle): HTMLButtonElement {
-  const b = h('button', { type: 'button', class: 'rail-btn toggle-btn cycle-btn' }, [svg(it.icon)]);
+  const b = h('button', { type: 'button', class: `rail-btn toggle-btn cycle-btn ${it.className ?? ''}`.trim() }, [svg(it.icon)]);
   const set = (id: string): void => {
     const i = Math.max(0, it.modes.findIndex((m) => m.id === id));
     const next = it.modes[(i + 1) % it.modes.length];
@@ -108,7 +121,7 @@ function cycleButton(it: RailCycle): HTMLButtonElement {
     b.dataset.mode = it.modes[i].id;
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.setAttribute('aria-pressed', String(i < it.modes.length - 1));
+    if (!it.neutral) b.setAttribute('aria-pressed', String(it.modes[i].id !== 'off'));
   };
   set(it.value);
   b.addEventListener(CYCLE_SET, (e) => set((e as CustomEvent<string>).detail));
