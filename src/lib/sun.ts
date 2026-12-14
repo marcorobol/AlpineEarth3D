@@ -14,6 +14,24 @@ export const SUNRISE_ALTITUDE_DEG = -0.833;
 /** Fuso usato per l'ora civile dell'interfaccia: priorità Trentino-Alto Adige, con l'ora legale. */
 export const SUN_TIME_ZONE = 'Europe/Rome';
 
+/**
+ * Fuso orario (con l'ora legale) del punto: senza un database dei fusi, per riquadri approssimati. Europa continentale
+ * (priorità Alpi, Norvegia compresa) → Europe/Rome; Nord America a ovest di 67° O → i quattro fusi continentali
+ * (confini a meridiani approssimati, Alaska e Hawaii non distinti); altrove l'ora solare media del meridiano
+ * (`Etc/GMT±N`, senza ora legale). Un luogo vicino a un confine di fuso può avere l'ora sbagliata di un'ora.
+ */
+export function timeZoneAt(lat: number, lng: number): string {
+  if (lat >= 35 && lat <= 72 && lng >= -10 && lng <= 25) return SUN_TIME_ZONE;
+  if (lat >= 15 && lat <= 72 && lng >= -125 && lng < -67) {
+    if (lng < -114) return 'America/Los_Angeles';
+    if (lng < -102) return 'America/Denver';
+    if (lng < -87) return 'America/Chicago';
+    return 'America/New_York';
+  }
+  const h = Math.max(-12, Math.min(14, Math.round(lng / 15)));
+  return h === 0 ? 'Etc/GMT' : `Etc/GMT${h > 0 ? '-' : '+'}${Math.abs(h)}`;
+}
+
 export interface SunPosition {
   /** Gradi da nord in senso orario (0 = nord, 90 = est, 180 = sud). */
   azimuth: number;
@@ -87,6 +105,33 @@ export function civilMinutes(at: Date, timeZone = SUN_TIME_ZONE): number {
   const parts = formatter(timeZone).formatToParts(at);
   const get = (t: string): number => Number(parts.find((p) => p.type === t)?.value);
   return get('hour') * 60 + get('minute');
+}
+
+/** Nome breve del fuso per l'interfaccia: «Los Angeles (UTC−8)», «UTC+10»; lo scarto è quello valido nell'istante `at`. */
+export function zoneLabel(timeZone: string, at: Date): string {
+  const off = zoneOffsetMinutes(at, timeZone);
+  const sign = off < 0 ? '−' : '+';
+  const abs = Math.abs(off);
+  const utc = `UTC${sign}${Math.floor(abs / 60)}${abs % 60 ? `:${String(abs % 60).padStart(2, '0')}` : ''}`;
+  if (timeZone.startsWith('Etc/')) return off === 0 ? 'UTC' : utc;
+  const city = (timeZone.split('/').pop() ?? timeZone).replace(/_/g, ' ');
+  return `${city === 'Rome' ? 'Italia' : city} (${utc})`;
+}
+
+/** Fuso del browser (quello dell'utente). */
+export const browserTimeZone = (): string => Intl.DateTimeFormat().resolvedOptions().timeZone || SUN_TIME_ZONE;
+
+/**
+ * Stesso istante nel fuso dell'utente: `{ text: '21:30', dayShift: 0 | 1 | −1 }`; null se i due fusi hanno lo stesso
+ * scarto in quell'istante (niente da aggiungere).
+ */
+export function inUserZone(at: Date, zone: string, userZone = browserTimeZone()): { text: string; dayShift: number; label: string } | null {
+  if (zoneOffsetMinutes(at, zone) === zoneOffsetMinutes(at, userZone)) return null;
+  const m = civilMinutes(at, userZone);
+  const d1 = todayCivil(at, userZone);
+  const d0 = todayCivil(at, zone);
+  const dayShift = Math.round((Date.parse(d1) - Date.parse(d0)) / 86400000);
+  return { text: `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`, dayShift, label: zoneLabel(userZone, at) };
 }
 
 export interface SunTimes {

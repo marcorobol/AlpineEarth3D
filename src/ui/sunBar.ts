@@ -32,6 +32,7 @@ export class SunBar {
   private readonly readout: HTMLElement;
   private readonly rise: HTMLElement;
   private readonly set: HTMLElement;
+  private readonly zone: HTMLElement;
   private readonly play: HTMLButtonElement;
   private timer: ReturnType<typeof setInterval> | undefined;
   private sunrise = 0;
@@ -57,6 +58,7 @@ export class SunBar {
     this.readout = h('span', { class: 'sun-readout' });
     this.rise = h('span', { class: 'sun-rise' });
     this.set = h('span', { class: 'sun-set' });
+    this.zone = h('div', { class: 'sun-zone' });
     this.play = h('button', { type: 'button', class: 'sun-play', 'aria-label': 'Riproduci la giornata', title: 'Riproduci la giornata' }, [svg(ICON.play)]);
     this.play.addEventListener('click', () => (this.timer ? this.stop() : this.start()));
     const close = h('button', { type: 'button', class: 'sun-close', 'aria-label': 'Chiudi il simulatore del sole', title: 'Chiudi' }, [svg(ICON.close)]);
@@ -66,6 +68,7 @@ export class SunBar {
       h('div', { class: 'sun-main' }, [
         h('div', { class: 'sun-row' }, [this.date, this.clock, this.readout]),
         h('div', { class: 'sun-scale' }, [this.rise, this.slider, this.set]),
+        this.zone,
       ]),
       close,
     ]);
@@ -101,9 +104,18 @@ export class SunBar {
     this.setMinutes(current >= lo && current <= hi ? current : Math.min(hi, Math.max(lo, Math.round(noon / SUN_STEP_MIN) * SUN_STEP_MIN)));
   }
 
+  setDay(day: string): void {
+    this.date.value = day;
+  }
+
   setMinutes(minutes: number): void {
     this.slider.value = String(minutes);
     this.clock.textContent = fmtClock(this.minutes);
+  }
+
+  /** Riga sul fuso: l'ora della timeline è quella del luogo; se diversa, accanto l'ora equivalente dell'utente. */
+  setZone(text: string): void {
+    this.zone.textContent = text;
   }
 
   /** Posizione del sole nell'istante scelto. */

@@ -37,7 +37,7 @@ import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
-import { civilMinutes, civilToDate, sunPosition, sunTimes, todayCivil } from './lib/sun';
+import { civilMinutes, civilToDate, inUserZone, sunPosition, sunTimes, timeZoneAt, todayCivil, zoneLabel } from './lib/sun';
 import { SunBar } from './ui/sunBar';
 import { projectSun, sunMarker } from './map/sunSky';
 import { DEFAULT_SLOPE_PALETTE, SLOPE_PALETTES } from './config/slopePalettes';
@@ -190,6 +190,10 @@ type ShadeMode = 'relief' | 'both' | 'photo';
 let sunDay = todayCivil();
 let sunMinutes = civilMinutes(new Date());
 let sunAt: [number, number] = [11.1, 46.1];
+/** Fuso del luogo del sole; l'ora della timeline è l'ora civile di quel luogo. */
+let sunZone = timeZoneAt(46.1, 11.1);
+/** L'utente ha scelto data o ora: allora non si riportano più all'«adesso» del luogo. */
+let sunTouched = false;
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
 function browserStorage(): Storage | null {
@@ -735,6 +739,7 @@ const sunBar = new SunBar(sunDay, sunMinutes, {
   onChange: (day, minutes) => {
     sunDay = day;
     sunMinutes = minutes;
+    sunTouched = true;
     applySun();
   },
   ready: () => map.isSourceLoaded(SHADOW_SOURCE_ID),
@@ -901,7 +906,7 @@ function applyHillshade(): void {
 
 /** Posizione del sole nel giorno e all'ora scelti, al centro della vista. */
 function sunNow(): { azimuth: number; altitude: number } {
-  return sunPosition(civilToDate(sunDay, sunMinutes), sunAt[1], sunAt[0]);
+  return sunPosition(civilToDate(sunDay, sunMinutes, sunZone), sunAt[1], sunAt[0]);
 }
 
 /** Ultimi alba/tramonto calcolati: giorno e punto (a 0,1°) per cui valgono. */
@@ -947,16 +952,33 @@ function applySun(): void {
     // Il punto di riferimento del sole si sposta solo se la vista si allontana di oltre ~0,3° (circa 25 km): spostando
     // la mappa di poco il sole, e quindi le ombre, restano fermi.
     const moved = !sunTimesKey || Math.abs(c.lng - sunAt[0]) > 0.3 || Math.abs(c.lat - sunAt[1]) > 0.3;
-    if (moved) sunAt = [c.lng, c.lat];
+    if (moved) {
+      sunAt = [c.lng, c.lat];
+      const zone = timeZoneAt(c.lat, c.lng);
+      if (zone !== sunZone) {
+        sunZone = zone;
+        // Mai toccata, la timeline parte da «adesso» nel luogo: ora e giorno si riportano al fuso nuovo.
+        if (!sunTouched) {
+          const now = new Date();
+          sunDay = todayCivil(now, zone);
+          sunMinutes = civilMinutes(now, zone);
+          sunBar.setDay(sunDay);
+          sunBar.setMinutes(sunMinutes);
+        }
+      }
+    }
     const key = `${sunDay}|${sunAt[0].toFixed(1)}|${sunAt[1].toFixed(1)}`;
     if (key !== sunTimesKey) {
       sunTimesKey = key;
-      const t = sunTimes(sunDay, sunAt[1], sunAt[0]);
+      const t = sunTimes(sunDay, sunAt[1], sunAt[0], sunZone);
       sunBar.setTimes(t.sunrise, t.sunset, t.noon);
       sunMinutes = sunBar.minutes; // l'ora può essere stata riportata dentro la giornata di luce
     }
     const sun = sunNow();
     sunBar.setSun(sun.azimuth, sun.altitude);
+    const at = civilToDate(sunDay, sunMinutes, sunZone);
+    const mine = inUserZone(at, sunZone);
+    sunBar.setZone(`Ora locale: ${zoneLabel(sunZone, at)}${mine ? ` · da te ${mine.text}${mine.dayShift ? (mine.dayShift > 0 ? ' (giorno dopo)' : ' (giorno prima)') : ''} (${mine.label})` : ''}`);
     setSimulatedSun(sun);
     placeSunDisc();
     requestShadowTiles(sun.azimuth, sun.altitude);

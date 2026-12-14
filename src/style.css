@@ -1445,6 +1445,12 @@ output,
   font-variant-numeric: tabular-nums;
 }
 
+.sun-zone {
+  font-size: 11.5px;
+  color: var(--notte-2);
+  line-height: 1.25;
+}
+
 .sun-scale {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;

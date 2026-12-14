@@ -82,3 +82,46 @@ describe('ora civile', () => {
     expect(todayCivil(new Date('2026-06-21T12:00:00Z'))).toBe('2026-06-21');
   });
 });
+
+describe('timeZoneAt', () => {
+  it('Alpi → Roma, Yosemite → Los Angeles, altrove fuso solare del meridiano', async () => {
+    const { timeZoneAt } = await import('../src/lib/sun');
+    expect(timeZoneAt(46.1, 11.1)).toBe('Europe/Rome');
+    expect(timeZoneAt(69.6, 20.0)).toBe('Europe/Rome');
+    expect(timeZoneAt(37.74, -119.6)).toBe('America/Los_Angeles');
+    expect(timeZoneAt(40.0, -105.3)).toBe('America/Denver');
+    expect(timeZoneAt(-33.9, 151.2)).toBe('Etc/GMT-10');
+    expect(timeZoneAt(35.7, 139.7)).toBe('Etc/GMT-9');
+  });
+  it('a Yosemite l\'alba di giugno cade alle ~5:40 locali, non nel mezzo della notte', async () => {
+    const { sunTimes, timeZoneAt } = await import('../src/lib/sun');
+    const t = sunTimes('2026-06-21', 37.74, -119.6, timeZoneAt(37.74, -119.6));
+    expect(t.sunrise! / 60).toBeGreaterThan(5);
+    expect(t.sunrise! / 60).toBeLessThan(6.2);
+    expect(t.sunset! / 60).toBeGreaterThan(20);
+    expect(t.sunset! / 60).toBeLessThan(21.2);
+  });
+});
+
+describe('zoneLabel e inUserZone', () => {
+  it('etichette dei fusi', async () => {
+    const { zoneLabel } = await import('../src/lib/sun');
+    const inverno = new Date('2026-12-14T12:00:00Z');
+    expect(zoneLabel('America/Los_Angeles', inverno)).toBe('Los Angeles (UTC−8)');
+    expect(zoneLabel('Europe/Rome', inverno)).toBe('Italia (UTC+1)');
+    expect(zoneLabel('Europe/Rome', new Date('2026-07-01T12:00:00Z'))).toBe('Italia (UTC+2)');
+    expect(zoneLabel('Etc/GMT-10', inverno)).toBe('UTC+10');
+  });
+  it('ora equivalente nel fuso dell\'utente, con il cambio di giorno', async () => {
+    const { inUserZone } = await import('../src/lib/sun');
+    const at = new Date('2026-12-14T20:30:00Z'); // 12:30 a Los Angeles
+    const r = inUserZone(at, 'America/Los_Angeles', 'Europe/Rome')!;
+    expect(r.text).toBe('21:30');
+    expect(r.dayShift).toBe(0);
+    const tardi = new Date('2026-12-14T23:30:00Z'); // 15:30 a Los Angeles, 00:30 del giorno dopo a Roma
+    const r2 = inUserZone(tardi, 'America/Los_Angeles', 'Europe/Rome')!;
+    expect(r2.text).toBe('0:30');
+    expect(r2.dayShift).toBe(1);
+    expect(inUserZone(at, 'Europe/Rome', 'Europe/Rome')).toBeNull();
+  });
+});
