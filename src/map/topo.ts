@@ -7,6 +7,11 @@ import { HUT_LAYER_IDS, LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
  */
 export const TOPO_BACKGROUND = '#dfe5c8';
 export const PHOTO_BACKGROUND = '#c9ced3';
+/** Luce dell'ombreggiatura sulle foto: da sud (180°), come il sole che ha fatto le ombre fotografate; altezza 45°. */
+export const PHOTO_LIGHT_DIRECTION = 180;
+export const PHOTO_LIGHT_ALTITUDE = 45;
+/** Luce della mappa topografica: da nord-ovest, la convenzione delle carte. */
+export const TOPO_LIGHT_DIRECTION = 315;
 /** Sfondo neutro chiaro della mappa topografica con le pendenze colorate. */
 export const TOPO_SLOPE_BACKGROUND = '#eceeea';
 
@@ -118,6 +123,7 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false): v
   for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
+    map.setPaintProperty('hillshade', 'hillshade-illumination-direction', topo ? TOPO_LIGHT_DIRECTION : PHOTO_LIGHT_DIRECTION);
     map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.8 : 0.35);
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
     map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');

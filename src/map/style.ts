@@ -9,7 +9,7 @@ import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID } from './skitourFr';
 import { osmPisteLayers, osmSkiRouteLayers, osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
-import { topoLayers, TOPO_SLOPE_LAYER_ID } from './topo';
+import { PHOTO_LIGHT_ALTITUDE, PHOTO_LIGHT_DIRECTION, topoLayers, TOPO_SLOPE_LAYER_ID } from './topo';
 import { contourLayers, contourSource, CONTOURS_SOURCE_ID } from './contours';
 import { cascadeUrl } from './cascade';
 import { coverageLayer, coverageSource, COVERAGE_SOURCE_ID } from './terrainCoverage';
@@ -219,7 +219,15 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     type: 'hillshade',
     source: HILLSHADE_SOURCE_ID,
     layout: { visibility: o.hillshade ? 'visible' : 'none' },
-    paint: { 'hillshade-exaggeration': 0.35, 'hillshade-shadow-color': '#1d2a36' },
+    paint: {
+      'hillshade-exaggeration': 0.35,
+      'hillshade-shadow-color': '#1d2a36',
+      // Luce fissa alla geografia (non allo schermo: ruotando la vista i versanti non cambiano) e da sud, come il sole
+      // nelle ortofoto (le ombre fotografate cadono a nord). Nella mappa topografica NW, come nelle carte (topo.ts).
+      'hillshade-illumination-anchor': 'map',
+      'hillshade-illumination-direction': PHOTO_LIGHT_DIRECTION,
+      'hillshade-illumination-altitude': PHOTO_LIGHT_ALTITUDE,
+    },
   });
   // Solo mappa topografica: luce dall'alto, le pendenze forti diventano grigie (pareti e pietraie come nelle carte).
   layers.push({
