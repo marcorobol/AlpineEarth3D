@@ -578,6 +578,14 @@ output,
   color: var(--notte-2);
 }
 
+/* «In uso qui»: la fonte di «Migliore per zona» nel centro della vista. */
+.set-inuse {
+  grid-column: 1 / -1;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1f6f4a;
+}
+
 /* Anteprime: la tessera al centro della vista, a sinistra di nome e data. */
 .with-thumbs .set {
   grid-template-columns: 52px 1fr auto;

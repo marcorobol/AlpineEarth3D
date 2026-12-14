@@ -179,6 +179,8 @@ export class LayersSheet {
   private absent = new Set<string>();
   private refineToken = 0;
   private refined = -1;
+  /** Fonte che «Migliore per zona» usa nel centro della vista (la più in alto che ha immagini lì). */
+  private inUse: ImagerySource | null = null;
 
   /** Controllo fine (solo a pannello aperto: scarica una tessera per fonte candidata). */
   private async refine(): Promise<void> {
@@ -191,7 +193,12 @@ export class LayersSheet {
     const results = await Promise.all(
       candidates.map(async (s) => [s.id, (await Promise.all(ownSources(s).map((o) => this.cb.covers!(o, lng, lat).catch(() => true)))).some(Boolean)] as const),
     );
+    // «Migliore per zona»: le fonti dall'alto in basso (l'ultima di `layers` è la più in alto); la prima con immagini qui è quella in uso.
+    const best = IMAGERY_SETS.find((x) => x.id === 'recenti');
+    const stack = best ? [...best.layers].reverse().map(imageryById) : [];
+    const have = await Promise.all(stack.map((o) => this.cb.covers!(o, lng, lat).catch(() => false)));
     if (token !== this.refineToken) return;
+    this.inUse = stack[have.findIndex(Boolean)] ?? null;
     this.absent = new Set(results.filter(([, ok]) => !ok).map(([id]) => id));
     this.renderSets();
   }
@@ -218,7 +225,7 @@ export class LayersSheet {
         const title = GROUP_TITLE[set.group];
         const head = title && (i === 0 || GROUP_TITLE[sets[i - 1].group] !== title) ? [h('h3', { class: 'set-group' }, [title])] : [];
         const meta = set.summary
-          ? [h('span', { class: 'set-date' }, [set.summary])]
+          ? [h('span', { class: 'set-date' }, [set.summary]), ...(set.id === 'recenti' && this.inUse ? [h('span', { class: 'set-inuse' }, [`In uso qui: ${this.inUse.label}`])] : [])]
           : [
               h('span', { class: 'set-res' }, [fmt.res(src.resolutionM)]),
               h('span', { class: 'set-date' }, [here(set) ? (src.date ?? 'Data non indicata') : 'Nessuna immagine in questa zona']),
