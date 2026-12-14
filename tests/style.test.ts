@@ -46,6 +46,20 @@ describe('buildStyle', () => {
     expect(st.layers.find((l) => l.id === 'topo-slope')?.layout?.visibility).toBe('visible');
   });
 
+  it('strati fissi a bassa risoluzione: sotto le foto, visibili solo con lo sfondo Sentinel-2', () => {
+    for (const set of IMAGERY_SETS) {
+      const st = buildStyle({ terrain: 'hd', imagerySet: set, hillshade: true, labels: true });
+      expect(validateStyleMin(st)).toEqual([]);
+      const ids = st.layers.map((l) => l.id);
+      const vis = (id: string) => st.layers.find((l) => l.id === id)?.layout?.visibility;
+      const expected = set.layers.includes('s2cloudless-2024') ? 'visible' : 'none';
+      expect(vis('base-world')).toBe(expected);
+      expect(vis('base-lowres')).toBe(expected);
+      expect(ids.indexOf('base-world')).toBeLessThan(ids.indexOf('base-lowres'));
+      expect(ids.indexOf('base-lowres')).toBeLessThan(ids.indexOf('img-s2cloudless-2024'));
+    }
+  });
+
   it('contours: valid style, below the labels, following the toggle, never closer than 20 m', () => {
     const url = 'dem-contour://{z}/{x}/{y}?thresholds=x';
     for (const visible of [true, false]) {

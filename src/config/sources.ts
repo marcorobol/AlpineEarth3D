@@ -411,6 +411,17 @@ export function esriWorld(key: string): ImagerySource {
   };
 }
 
+/**
+ * Strato fisso a bassa risoluzione sotto le foto (stesse tessere di Sentinel-2 senza nubi, solo fino a z6): sempre
+ * caricato, quindi zoomando indietro c'è sempre qualcosa da scalare in attesa delle tessere nuove (src/map/style.ts).
+ */
+export const BASE_LOWRES_ID = 'base-lowres';
+export const BASE_LOWRES_MAXZOOM = 6;
+/** Sotto a questo, ancora, tutto il mondo (precaricato in idle, src/map/worldPrefetch.ts): non ha buchi ai bordi. */
+export const BASE_WORLD_ID = 'base-world';
+export const BASE_WORLD_MAXZOOM = 4;
+export const BASE_LOWRES_SOURCE_ID = 's2cloudless-2024';
+
 export const IMAGERY: ImagerySource[] = [
   bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
   bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),

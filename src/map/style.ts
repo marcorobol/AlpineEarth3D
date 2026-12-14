@@ -1,5 +1,5 @@
 import type { StyleSpecification, SourceSpecification, LayerSpecification } from 'maplibre-gl';
-import { ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, S2_RECENT_ID, type ImagerySet, type ImagerySource } from '../config/sources';
+import { BASE_LOWRES_ID, BASE_WORLD_ID, BASE_WORLD_MAXZOOM, BASE_LOWRES_MAXZOOM, BASE_LOWRES_SOURCE_ID, ESRI_WORLD_ID, HD_DEM, IMAGERY, LABELS, MAPTERHORN, S2_RECENT_ID, type ImagerySet, type ImagerySource } from '../config/sources';
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
@@ -169,6 +169,16 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     // Mappa topografica: riempimenti sotto le foto, visibili solo con "Solo rilievo" (src/map/topo.ts).
     ...topoLayers(o.imagerySet.id === 'rilievo'),
   ];
+  // Strato fisso a bassa risoluzione sotto le foto: visibile quando lo è lo sfondo Sentinel-2 (applyImageryVisibility).
+  const baseSource = IMAGERY.find((s) => s.id === BASE_LOWRES_SOURCE_ID);
+  if (baseSource) {
+    const visibility = o.imagerySet.layers.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none';
+    // Due strati: il mondo a z4 (sempre completo grazie al precarico) e sopra z6 (più nitido dove le tessere ci sono già).
+    for (const [id, maxzoom] of [[BASE_WORLD_ID, BASE_WORLD_MAXZOOM], [BASE_LOWRES_ID, BASE_LOWRES_MAXZOOM]] as const) {
+      sources[id] = { type: 'raster', tiles: baseSource.tiles, tileSize: baseSource.tileSize, maxzoom, attribution: baseSource.attribution };
+      layers.push({ id, type: 'raster', source: id, layout: { visibility }, paint: { 'raster-fade-duration': 0 } });
+    }
+  }
   for (const s of drawOrder()) {
     sources[s.id] = rasterSource(s, o.imagerySet.layers);
     layers.push({

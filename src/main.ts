@@ -7,11 +7,12 @@ import './style.css';
 // MapLibre 6 cerca il worker accanto al proprio modulo: con il pre-bundling di Vite
 // quel file non esiste (504). Il worker è autonomo, quindi lo serviamo come asset.
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIEF_SET_ID, S2_RECENT, S2_RECENT_ID, S2_SEASONS_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
+import { BASE_LOWRES_ID, BASE_LOWRES_SOURCE_ID, BASE_WORLD_ID, HD_DEM, LYNGEN_BOUNDS, IMAGERY, IMAGERY_SETS, MAPTERHORN, PLACES, RELIEF_SET_ID, S2_RECENT, S2_RECENT_ID, S2_SEASONS_ID, SEARCH, START_PLACE, WORKER_URL, imageryById, setS2Date, type Place } from './config/sources';
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
 import { applyTopoLook, forgetTopoPaint, registerTopoImages } from './map/topo';
+import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
@@ -761,6 +762,7 @@ function applyImageryVisibility(): void {
   applyTopoLook(map, state.imagerySet === RELIEF_SET_ID);
   const set = currentSet();
   const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
+  for (const id of [BASE_WORLD_ID, BASE_LOWRES_ID]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none');
   for (const s of IMAGERY) {
     const on = visible.includes(s.id);
     if (!map.getLayer(imageryLayerId(s.id))) continue;
@@ -1052,6 +1054,9 @@ map.on('idle', scheduleInfo);
 map.once('idle', () => {
   firstIdleMs = performance.now() - t0;
   updateStats();
+  // Tessere mondiali z0–4 dello sfondo, in idle e una volta sola (src/map/worldPrefetch.ts).
+  const base = IMAGERY.find((s) => s.id === BASE_LOWRES_SOURCE_ID);
+  if (base && import.meta.env.PROD) void prefetchWorld(base.tiles[0]);
 });
 rail.update(map.getBearing());
 
