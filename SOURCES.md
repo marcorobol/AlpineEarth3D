@@ -501,3 +501,12 @@ Fatti (pagine ufficiali lette):
 Non verificato / ambiguo: definizione di «non commerciale» (la FAQ del piano dava 404); lettura esatta di «con o vicino a una mappa non Google»; screenshot personali; Google Maps Platform Service Specific Terms e Terms of Service di Cesium non letti per intero. Per i dubbi: support@cesium.com.
 
 Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un interruttore a parte, spento di default; accesa nasconde terreno, foto, pendenze, ombre, edifici swisstopo e OSM e blocca gli altri interruttori, così non sta affiancata ad altre mappe. Non si campionano quote dalla mesh, non si salvano tessere, non si pubblica con questa funzione senza ricontrollare i termini.
+
+## DSM Svizzera — swissSURFACE3D Raster (verificato 2026-12-15, solo fattibilità; nessuna integrazione)
+| Voce | Esito |
+|---|---|
+| Catalogo | FATTO: STAC `https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swisstopo.swisssurface3d-raster`, «digital surface model … including woods and constructive works», tessere da 1 km², rilievi 2010–2026 (la data varia per zona), bbox Svizzera. |
+| Formato | FATTO (header letto su una tessera): GeoTIFF ottimizzato per il web (COG), 2000 × 2000 a 0,5 m, float32, compressione LZW, blocchi 512 × 512, EPSG:2056 (LV95). File di prova: 130 KB. |
+| Accesso dal browser | FATTO: `access-control-allow-origin: *`, richieste `Range` risposte 206. Servono quindi un lettore TIFF (es. geotiff.js, non ancora aggiunto) e la riproiezione 2056 → 3857 (non ancora scritta). |
+| Licenza | FATTO (pagina `swisstopo.admin.ch/ogd-conditions`, pubblicata 26/08/2022): uso, diffusione ed elaborazione liberi, anche commerciali; fonte obbligatoria («©swisstopo»); nessuna regola su cache o conversione nella pagina; accesso limitabile in caso di uso eccessivo. IPOTESI da verificare: le condizioni generali FSDI (geo.admin.ch/terms-of-use) citate dalla pagina non sono state lette. |
+| Stato | Nessun codice. Una lettura a richiesta per tessera (~130 KB per km²) sembra praticabile; non misurata la latenza né il costo della riproiezione. |
