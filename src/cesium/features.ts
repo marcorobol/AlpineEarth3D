@@ -9,6 +9,7 @@ import { SunBar } from '../ui/sunBar';
 import { MAPLIBRE_FOV_DEG } from './camera';
 import { DemRasterProvider } from './demProvider';
 import { SunClock } from './sunClock';
+import { ION_LAYERS, ION_TOKEN, loadIonLayer } from './ion';
 import { loadSwissLayer, SWISS_ATTRIBUTION, SWISS_LAYERS } from './swisstopo';
 
 /** Margini del segno del sole fuori schermo (i pulsanti stanno a sinistra: qui basta la fascia in basso). */
@@ -205,6 +206,31 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     }
   }
 
+  // ---------------------------------------------------------------- Cesium ion (solo con il token)
+  const ionTilesets = new Map<string, Cesium3DTileset>();
+  const ionStatus = h('p', { class: 'cesium-note' });
+  async function setIon(id: string, on: boolean): Promise<void> {
+    const layer = ION_LAYERS.find((l) => l.id === id)!;
+    const have = ionTilesets.get(id);
+    // La mesh di Google ha già il proprio terreno: con il nostro sotto le due superfici si intersecano (quote diverse).
+    if (id === 'google') globe.show = !on;
+    if (have) {
+      have.show = on;
+      return;
+    }
+    if (!on) return;
+    ionStatus.textContent = `Carico «${layer.label}»…`;
+    try {
+      const ts = await loadIonLayer(layer);
+      scene.primitives.add(ts);
+      ionTilesets.set(id, ts);
+      ionStatus.textContent = layer.note;
+    } catch (e) {
+      if (id === 'google') globe.show = true;
+      ionStatus.textContent = `«${layer.label}» non disponibile (${e instanceof Error ? e.message : e}).`;
+    }
+  }
+
   // ---------------------------------------------------------------- pannello
   const set = h('select', { class: 'cesium-select', 'aria-label': 'Fotografie' }, o.sets.map((s) => h('option', { value: s.id, selected: s.id === o.currentSet }, [s.label])));
   set.addEventListener('change', () => {
@@ -230,6 +256,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
       h('h2', {}, ['Svizzera in 3D (swisstopo)']),
       ...swissChecks,
       swissStatus,
+      ...(ION_TOKEN ? [h('h2', {}, ['Cesium ion']), ...ION_LAYERS.map((l) => check(l.label, (v) => void setIon(l.id, v)).row), ionStatus] : []),
     ]),
     h('div', { class: 'cesium-bottom' }, [sunBar.root]),
   );

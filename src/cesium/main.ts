@@ -36,11 +36,12 @@ import { lngLatTo3857 } from '../lib/mercator';
 import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
 import { setupFeatures } from './features';
+import { ION_TOKEN } from './ion';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
 // Letto da Cesium al primo uso (worker, texture del cielo): servito da scripts/vite/cesiumAssets.ts.
 (window as unknown as { CESIUM_BASE_URL: string }).CESIUM_BASE_URL = `${import.meta.env.BASE_URL}cesium/`;
-Ion.defaultAccessToken = '';
+Ion.defaultAccessToken = ION_TOKEN; // vuoto se non impostato: nessuna richiesta a ion
 
 const q = new URLSearchParams(location.search);
 const M = [65, 129, 257].includes(Number(q.get('m'))) ? Number(q.get('m')) : 129;

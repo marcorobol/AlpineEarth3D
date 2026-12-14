@@ -146,7 +146,7 @@ Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del
 
 Con `npm run dev` aperto: http://localhost:5173/cesium.html (anche dal Menu, "Apri questa vista nel prototipo CesiumJS"). Stesso DEM HD e stesse ortofoto; parametri `?m=129|257` (campioni per lato dell'heightmap), `?sse=2` (errore ammesso in pixel), `?terrain=hd|mapterhorn`; l'hash è quello di MapLibre. Misure a confronto: `node scripts/compare-renderers.mjs` (risultati in PROJECT.md).
 
-Pannello «Strati» nella vista Cesium: scelta delle fotografie (stessi insiemi di MapLibre), **Pendenze**, **Sole e ombre** (timeline con data e ora del luogo, sole nel cielo, stessi calcoli dal DEM di MapLibre) e, in Svizzera, i **3D Tiles di swisstopo** (edifici, ponti e funivie, vegetazione: gratuiti e senza chiave, vedi SOURCES.md). Non serve nessun token Cesium ion.
+Pannello «Strati» nella vista Cesium: scelta delle fotografie (stessi insiemi di MapLibre), **Pendenze**, **Sole e ombre** (timeline con data e ora del luogo, sole nel cielo, stessi calcoli dal DEM di MapLibre) e, in Svizzera, i **3D Tiles di swisstopo** (edifici, ponti e funivie, vegetazione: gratuiti e senza chiave, vedi SOURCES.md). Non serve nessun token Cesium ion; con `VITE_CESIUM_ION_TOKEN` in `.env.local` (solo sviluppo locale, piano Community per uso personale non commerciale) compaiono anche gli edifici OSM e la mesh fotorealistica di Google tramite ion.
 
 ## Controlli qualità
 

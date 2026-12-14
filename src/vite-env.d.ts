@@ -3,6 +3,8 @@
 interface ImportMetaEnv {
   /** URL del Cloudflare Worker per il WMS PAT (build statiche, es. GitHub Pages). Vuota: proxy Vite. */
   readonly VITE_PAT_WMS_PROXY?: string;
+  /** Token Cesium ion (solo vista Cesium, solo sviluppo locale: mai nel repository né nella build pubblicata). */
+  readonly VITE_CESIUM_ION_TOKEN?: string;
   /** Archivio dei sentieri OSM alternativo (sviluppo), es. /@fs/…/osm-trails.pmtiles. */
   readonly VITE_OSM_TRAILS_URL?: string;
   /** Archivio delle tracce skitour.fr alternativo (sviluppo), es. /local-dem/skitour-topos.pmtiles. */
