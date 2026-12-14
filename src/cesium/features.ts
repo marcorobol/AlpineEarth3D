@@ -7,6 +7,9 @@ import { projectSun, sunMarker } from '../map/sunSky';
 import { h } from '../ui/dom';
 import { SunBar } from '../ui/sunBar';
 import { MAPLIBRE_FOV_DEG } from './camera';
+import { CesiumLabels } from './labels';
+import { createTrailProvider } from './trails';
+import type { Sport } from '../map/osmTrails';
 import { DemRasterProvider } from './demProvider';
 import { SunClock } from './sunClock';
 import { ION_LAYERS, ION_TOKEN, loadIonLayer } from './ion';
@@ -54,6 +57,25 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     }
     raiseOverlays();
   };
+
+  // ---------------------------------------------------------------- nomi
+  const names = new CesiumLabels(scene);
+
+  // ---------------------------------------------------------------- sentieri
+  let trailLayer: ImageryLayer | undefined;
+  let trailMode: Sport | 'off' = 'off';
+  let trailRoads = true;
+  async function applyTrails(): Promise<void> {
+    if (trailLayer) layers.remove(trailLayer);
+    trailLayer = undefined;
+    if (trailMode === 'off') return;
+    const mode = trailMode;
+    const provider = await createTrailProvider({ sport: mode, roads: trailRoads });
+    if (mode !== trailMode) return; // nel frattempo cambiato
+    trailLayer = new ImageryLayer(provider.asProvider(), { minimumTerrainLevel: 10 });
+    layers.add(trailLayer);
+    raiseOverlays();
+  }
 
   // ---------------------------------------------------------------- sole e ombre
   const shadow = new ShadowTiles(() => hd);
@@ -248,6 +270,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
       const osm = ionTilesets.get('osm');
       if (osm) osm.show = false;
       if (slopeLayer) setSlope(false);
+      names.setVisible(false);
       if (sunOn) {
         sunOn = false;
         sunBar.setVisible(false);
@@ -268,18 +291,38 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
     input.addEventListener('change', () => on(input.checked));
     return { row: h('label', { class: 'cesium-check' }, [input, label]), input };
   };
+  const trailSelect = h('select', { class: 'cesium-select', 'aria-label': 'Sentieri' }, [
+    h('option', { value: 'off' }, ['Sentieri: spenti']),
+    h('option', { value: 'hiking' }, ['Sentieri per l’escursionismo']),
+    h('option', { value: 'mtb' }, ['Sentieri per la mountain bike']),
+  ]);
+  trailSelect.addEventListener('change', () => {
+    trailMode = trailSelect.value as Sport | 'off';
+    void applyTrails();
+  });
+  const roadsCheck = check('Strade asfaltate', (v) => {
+    trailRoads = v;
+    void applyTrails();
+  });
+  roadsCheck.input.checked = true;
+  const namesCheck = check('Nomi (cime, rifugi, località)', (v) => names.setVisible(v));
+  namesCheck.input.checked = true;
+  names.setVisible(true);
   const slopeCheck = check('Pendenze', setSlope);
   const sunCheckRow = check('Sole e ombre', setSun);
   const sunCheck = sunCheckRow.input;
   const swissCheckBoxes = SWISS_LAYERS.map((l) => check(l.label, (v) => void setSwiss(l.id, v)));
   const swissChecks = swissCheckBoxes.map((c) => c.row);
   const ionCheckBoxes = ION_LAYERS.map((l) => ({ id: l.id, ...check(l.label, (v) => void setIon(l.id, v)) }));
-  others.push(slopeCheck.input, sunCheck, ...swissCheckBoxes.map((c) => c.input), ...ionCheckBoxes.filter((c) => c.id !== 'google').map((c) => c.input));
+  others.push(namesCheck.input, slopeCheck.input, sunCheck, ...swissCheckBoxes.map((c) => c.input), ...ionCheckBoxes.filter((c) => c.id !== 'google').map((c) => c.input));
   document.getElementById('app')!.append(
     h('section', { class: 'cesium-panel', 'aria-label': 'Strati' }, [
       h('h2', {}, ['Fotografie']),
       set,
       h('h2', {}, ['Sul terreno']),
+      trailSelect,
+      roadsCheck.row,
+      namesCheck.row,
       slopeCheck.row,
       sunCheckRow.row,
       h('h2', {}, ['Svizzera in 3D (swisstopo)']),
@@ -293,6 +336,7 @@ export function setupFeatures(o: FeatureOptions): { raiseOverlays: () => void } 
   function raiseOverlays(): void {
     if (slopeLayer) layers.raiseToTop(slopeLayer);
     for (const l of [shown, loading]) if (l) layers.raiseToTop(l);
+    if (trailLayer) layers.raiseToTop(trailLayer);
   }
 
   if (import.meta.env.DEV) Object.assign(window, { __sunClock: clock, __shadow: shadow, __slope: slope });

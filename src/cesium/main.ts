@@ -201,6 +201,23 @@ function currentMapLibreView(): string | null {
   });
 }
 
+// ------------------------------------------------------------------ segnalibro (#zoom/lat/lng/bearing/pitch)
+/** Come in MapLibre (`hash: true`): la vista è nell'indirizzo, e un indirizzo cambiato a mano sposta la camera. */
+let lastHash = location.hash;
+scene.camera.moveEnd.addEventListener(() => {
+  const v = currentMapLibreView();
+  if (v && v !== lastHash) {
+    lastHash = v;
+    history.replaceState(null, '', v);
+  }
+});
+window.addEventListener('hashchange', () => {
+  if (location.hash !== lastHash) {
+    lastHash = location.hash;
+    void applyHash();
+  }
+});
+
 // ------------------------------------------------------------------ misure
 /** Campi interni di Cesium (non API pubblica): solo per misure. */
 interface QuadtreeTile {

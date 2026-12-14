@@ -11,8 +11,8 @@ import { HD_TILE_SIZE } from '../dem/hdDem';
 export class DemRasterProvider {
   readonly tilingScheme = new WebMercatorTilingScheme();
   readonly rectangle: Rectangle = this.tilingScheme.rectangle;
-  readonly tileWidth = HD_TILE_SIZE;
-  readonly tileHeight = HD_TILE_SIZE;
+  readonly tileWidth: number;
+  readonly tileHeight: number;
   readonly maximumLevel: number | undefined;
   readonly minimumLevel: number;
   readonly tileDiscardPolicy = undefined as never;
@@ -25,9 +25,10 @@ export class DemRasterProvider {
   private readonly gate = new Semaphore(2);
 
   constructor(
-    private readonly build: (z: number, x: number, y: number) => Promise<ArrayBuffer>,
-    opts: { minimumLevel: number; maximumLevel?: number; credit?: string },
+    private readonly build: (z: number, x: number, y: number) => Promise<ArrayBuffer | OffscreenCanvas>,
+    opts: { minimumLevel: number; maximumLevel?: number; credit?: string; tileSize?: number },
   ) {
+    this.tileWidth = this.tileHeight = opts.tileSize ?? HD_TILE_SIZE;
     this.minimumLevel = opts.minimumLevel;
     this.maximumLevel = opts.maximumLevel;
     this.credit = new Credit(opts.credit ?? '', false);
@@ -41,8 +42,10 @@ export class DemRasterProvider {
     if (level < this.minimumLevel) return undefined;
     return this.gate.run(async () => {
       await new Promise<void>((r) => setTimeout(r, 0));
-      const buf = await this.build(level, x, y);
-      return createImageBitmap(new Blob([buf], { type: 'image/png' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); // come le immagini che Cesium carica da sé
+      const out = await this.build(level, x, y);
+      // Come le immagini che Cesium carica da sé: capovolte, perché la texture si legge dal basso.
+      if (out instanceof OffscreenCanvas) return createImageBitmap(out, { imageOrientation: 'flipY', premultiplyAlpha: 'none' });
+      return createImageBitmap(new Blob([out], { type: 'image/png' }), { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
     });
   }
 
