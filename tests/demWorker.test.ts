@@ -71,3 +71,18 @@ describe('handleDem', () => {
     expect(res.headers.get('Access-Control-Allow-Headers')).toContain('Range');
   });
 });
+
+describe('ridges geojson', () => {
+  it('serves only the ridges file as geojson', async () => {
+    const bucket: R2Like = {
+      head: async () => ({ size: 3 }) as never,
+      get: async () => ({ size: 3, httpEtag: '"e"', body: 'abc' }) as never,
+    };
+    const mk = (path: string) => new Request(`https://w.dev${path}`, { headers: { Origin: 'https://marcorobol.github.io' } });
+    const env = { ALLOWED_ORIGINS: 'https://marcorobol.github.io', DEM_BUCKET: bucket };
+    const ok = await handleDem(mk('/dem/ridges-alps.geojson'), env);
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('Content-Type')).toBe('application/geo+json');
+    expect((await handleDem(mk('/dem/other.geojson'), env)).status).toBe(404);
+  });
+});

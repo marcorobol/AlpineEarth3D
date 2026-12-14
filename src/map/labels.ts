@@ -4,9 +4,20 @@ import { LABELS } from '../config/sources';
 
 export const LABELS_SOURCE_ID = 'labels';
 /** Livelli delle etichette, dal basso verso l'alto (le cime per ultime: hanno la priorità nelle collisioni). */
-export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'hut-dot', 'hut-name', 'label-peak'] as const;
+export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'hut-dot', 'hut-name', 'ridge-name', 'label-peak'] as const;
 /** Rifugi e bivacchi (poi di OpenFreeMap): cerchio arancione e nome, con i nomi; colori propri anche sulle foto. */
 export const HUT_LAYER_IDS: readonly string[] = ['hut-dot', 'hut-name'];
+
+/**
+ * Nomi delle creste (OSM `natural=arete` e `natural=ridge` con nome, estratto Geofabrik delle Alpi: scripts/osm/extract_ridges.py).
+ * GeoJSON piccolo (~1 MB); senza URL la sorgente è vuota e lo strato non disegna nulla.
+ */
+export const RIDGES_SOURCE_ID = 'ridges';
+export const ridgeSource = (url?: string): SourceSpecification => ({
+  type: 'geojson',
+  data: url ?? { type: 'FeatureCollection', features: [] },
+  attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap</a> (creste)',
+});
 
 export const labelSource = (): SourceSpecification => ({ type: 'vector', url: LABELS.tilejson });
 
@@ -142,6 +153,25 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         'text-max-width': 8,
       },
       paint: { 'text-color': '#b34d00', 'text-halo-color': 'rgba(255, 255, 255, 0.9)', 'text-halo-width': 1.6 },
+    },
+    {
+      id: 'ridge-name',
+      type: 'symbol',
+      source: RIDGES_SOURCE_ID,
+      minzoom: 11,
+      layout: {
+        visibility,
+        // Il nome corre lungo la cresta (con il terreno 3D segue la quota del suolo).
+        'symbol-placement': 'line',
+        'text-field': ['coalesce', ['get', 'name:it'], ['get', 'name']],
+        'text-font': ITALIC,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 11, 11.5, 15, 15],
+        'text-letter-spacing': 0.06,
+        'symbol-spacing': 400,
+        'text-max-angle': 75,
+        'text-padding': 2,
+      },
+      paint: { 'text-color': '#f0e6c8', ...HALO },
     },
     {
       id: 'label-peak',

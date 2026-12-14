@@ -86,6 +86,9 @@ const localSkitours = import.meta.env.VITE_C2C_SKITOURS_URL?.trim();
 let skitoursUrl = (localSkitours && new URL(localSkitours, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${C2C_SKITOURS_ARCHIVE}.pmtiles` : undefined);
 /** Tracce dei topo skitour.fr dal Worker (R2); VITE_SKITOUR_FR_URL per provare un archivio locale in sviluppo. */
 const localSkitourFr = import.meta.env.VITE_SKITOUR_FR_URL?.trim();
+/** Nomi delle creste (OSM) dal Worker (R2, `ridges-alps.geojson`); VITE_RIDGES_URL per provare un file locale in sviluppo. */
+const localRidges = import.meta.env.VITE_RIDGES_URL?.trim();
+const ridgesUrl = (localRidges && new URL(localRidges, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/ridges-alps.geojson` : undefined);
 let skitourFrUrl = (localSkitourFr && new URL(localSkitourFr, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${SKITOUR_FR_ARCHIVE}.pmtiles` : undefined);
 registerPatProtocol();
 registerWhiteMaskProtocol();
@@ -640,6 +643,7 @@ function styleNow(): maplibregl.StyleSpecification {
     sport: state.sport,
     skitoursUrl,
     skitourFrUrl,
+    ridgesUrl,
     contours: { url: contoursUrl, visible: state.contours },
     extraDemAttribution: demExtra,
     highQuality,
@@ -663,7 +667,7 @@ function applyTrails(): void {
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
@@ -746,6 +750,7 @@ function applySlope(): void {
   if (map.getLayer(SLOPE_LAYER_ID)) map.setLayoutProperty(SLOPE_LAYER_ID, 'visibility', state.slope ? 'visible' : 'none');
   slopeLegend.setVisible(state.slope);
   applyHillshade();
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
 }
 
 /**
@@ -759,7 +764,7 @@ function applySlopePalette(): void {
 
 function applyImageryVisibility(): void {
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope);
   const set = currentSet();
   const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
   for (const id of [BASE_WORLD_ID, BASE_LOWRES_ID]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none');

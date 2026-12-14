@@ -3,7 +3,7 @@ import { BASE_LOWRES_ID, BASE_WORLD_ID, BASE_WORLD_MAXZOOM, BASE_LOWRES_MAXZOOM,
 import { DSM_PROTOCOL, HD_PROTOCOL, HD_TILE_SIZE } from '../dem/hdProtocol';
 import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 import { DEFAULT_SLOPE_PALETTE } from '../config/slopePalettes';
-import { labelLayers, labelSource, LABELS_SOURCE_ID } from './labels';
+import { labelLayers, labelSource, LABELS_SOURCE_ID, ridgeSource, RIDGES_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
 import { skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID } from './skitourFr';
@@ -40,6 +40,8 @@ export interface StyleOptions {
   skitoursUrl?: string;
   /** Archivio delle tracce dei topo skitour.fr (skitourFr.ts): solo con lo scialpinismo acceso. */
   skitourFrUrl?: string;
+  /** GeoJSON dei nomi delle creste (labels.ts); senza, nessun nome di cresta. */
+  ridgesUrl?: string;
   /** Scialpinismo (interruttore a parte): piste OSM e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa. */
   ski?: boolean;
   /** Strade asfaltate (interruttore a parte dai sentieri); senza valore come `trails`. */
@@ -239,6 +241,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   sources[COVERAGE_SOURCE_ID] = coverageSource();
   layers.push(coverageLayer());
   sources[LABELS_SOURCE_ID] = labelSource();
+  sources[RIDGES_SOURCE_ID] = ridgeSource(o.ridgesUrl);
   if (o.osmTrailsUrl) sources[OSM_TRAILS_SOURCE_ID] = osmTrailsSource(o.osmTrailsUrl);
   const skitours = Boolean(o.ski && o.skitoursUrl);
   if (skitours && o.skitoursUrl) sources[SKITOURS_SOURCE_ID] = skitoursSource(o.skitoursUrl);

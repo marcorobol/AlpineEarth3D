@@ -14,6 +14,8 @@ import { corsHeaders, type Env as PatEnv } from './patProxy';
  * (scripts/build-skitour-tiles.ts, CC BY-SA 4.0).
  */
 export const DEM_ARCHIVES: readonly string[] = [...TN_DSM_ARCHIVES, OSM_TRAILS_ARCHIVE, SKITOUR_FR_ARCHIVE, C2C_SKITOURS_ARCHIVE];
+/** Nomi delle creste OSM (GeoJSON piccolo, ~1 MB) servito dallo stesso bucket: `GET /dem/ridges-alps.geojson`. */
+export const RIDGES_FILE = 'ridges-alps';
 
 /** Sottoinsieme dell'API R2 usato qui (evita la dipendenza da @cloudflare/workers-types). */
 export interface R2Like {
@@ -61,9 +63,10 @@ export async function handleDem(req: Request, env: Env): Promise<Response> {
   if (!cors['Access-Control-Allow-Origin']) return new Response('origine non ammessa', { status: 403, headers: cors });
   if (!env.DEM_BUCKET) return new Response('bucket DEM non configurato', { status: 503, headers: cors });
 
-  const m = /^\/dem\/([a-z0-9-]+)\.pmtiles$/.exec(new URL(req.url).pathname);
-  if (!m || !DEM_ARCHIVES.includes(m[1])) return new Response('archivio non ammesso', { status: 404, headers: cors });
-  const key = `${m[1]}.pmtiles`;
+  const m = /^\/dem\/([a-z0-9-]+)\.(pmtiles|geojson)$/.exec(new URL(req.url).pathname);
+  const geojson = m?.[2] === 'geojson';
+  if (!m || (geojson ? m[1] !== RIDGES_FILE : !DEM_ARCHIVES.includes(m[1]))) return new Response('archivio non ammesso', { status: 404, headers: cors });
+  const key = `${m[1]}.${m[2]}`;
 
   const range = parseRange(req.headers.get('Range'));
   if (range === 'invalid') return new Response('Range non valido', { status: 416, headers: cors });
@@ -76,7 +79,7 @@ export async function handleDem(req: Request, env: Env): Promise<Response> {
   if (!obj) return new Response('archivio non caricato', { status: 404, headers: cors });
   const headers = new Headers({
     ...cors,
-    'Content-Type': 'application/vnd.pmtiles',
+    'Content-Type': geojson ? 'application/geo+json' : 'application/vnd.pmtiles',
     ETag: obj.httpEtag,
     'Accept-Ranges': 'bytes',
     // L'archivio si sostituisce di rado; l'ETag permette al lettore di accorgersene.

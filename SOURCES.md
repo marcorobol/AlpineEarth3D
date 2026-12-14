@@ -474,3 +474,5 @@ Fatti:
 - OSM ha `natural=arete`/`natural=ridge` ma con nomi solo in alcune zone: sull'Everest ci sono Nordostgrat/Southeast Ridge/North-Northwest Ridge (nomi `name:en`/`name:de`), sull'Ortles pochissime (Rocca delle Lame, Catena rossa; molte senza nome). Alcuni way hanno tag sbagliati (boundary administrative).
 - Le salite alpinistiche non sono quasi mai relazioni `route=mountaineering` complete; le linee famose richiederebbero Camptocamp/Wikidata o tracciamento manuale.
 - Overpass pubblico: 502 sotto carico, non adatto a richieste dal client; servirebbe un estratto preelaborato (licenza ODbL, attribuzione OSM).
+
+Misurato 2026-12-14 sull'estratto Geofabrik `europe/alps` (2,3 GB, scaricato il 2026-12-09): 2.212 creste con nome (Hörnligrat, Zmuttgrat, Liongrat, Biancograt ciascuna una volta), 15.082 senza nome, 47 con tag di confine; zero relazioni `route=mountaineering`/`alpine`. Copertura dei nomi molto disomogenea (più fitta in Austria e Svizzera tedesca, "grat"/"cresta"/"arête").

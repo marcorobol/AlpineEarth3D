@@ -7,6 +7,8 @@ import { HUT_LAYER_IDS, LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
  */
 export const TOPO_BACKGROUND = '#dfe5c8';
 export const PHOTO_BACKGROUND = '#c9ced3';
+/** Sfondo neutro chiaro della mappa topografica con le pendenze colorate. */
+export const TOPO_SLOPE_BACKGROUND = '#eceeea';
 
 /** Colori di copertura del suolo (IPOTESI di stile, da affinare a occhio contro i riferimenti). */
 const LANDCOVER: ExpressionSpecification = [
@@ -104,14 +106,19 @@ const photoLabelPaint = new Map<string, [unknown, unknown]>();
  * Passa lo stile tra mappa topografica (sfondo chiaro: nomi scuri con alone chiaro, ombreggiatura più marcata e calda)
  * e foto (come prima).
  */
-export function applyTopoLook(map: MapLibreMap, topo: boolean): void {
-  if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', topo ? 'visible' : 'none');
+export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false): void {
+  // Con le pendenze colorate sopra la mappa topografica i verdi dei boschi e dei prati le rendono indistinguibili:
+  // riempimenti di copertura del suolo molto attenuati, sfondo neutro, niente ombra delle pendenze forti (misurato a occhio, 2026-12-14).
+  const muted = topo && slope;
+  if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', topo && !slope ? 'visible' : 'none');
+  if (map.getLayer('topo-landcover')) map.setPaintProperty('topo-landcover', 'fill-opacity', muted ? 0.12 : 1);
+  if (map.getLayer('topo-landuse')) map.setPaintProperty('topo-landuse', 'fill-opacity', muted ? 0.3 : 1);
   if (map.getLayer('label-peak')) map.setLayoutProperty('label-peak', 'text-size', topo ? 15.5 : 12.5);
   if (map.getLayer('hut-name')) map.setLayoutProperty('hut-name', 'text-size', topo ? 12.5 : 11.5);
   for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
-  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
+  if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
-    map.setPaintProperty('hillshade', 'hillshade-exaggeration', topo ? 0.8 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.8 : 0.35);
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
     map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');
   }

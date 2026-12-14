@@ -13,7 +13,7 @@ export function localDem(dir = 'data/tiles', base = '/local-dem/'): Plugin {
     const url = (req.url ?? '').split('?')[0];
     if (!url.startsWith(base)) return next();
     const file = resolve(root, decodeURIComponent(url.slice(base.length)));
-    const type = file.endsWith('.png') ? 'image/png' : file.endsWith('.json') ? 'application/json' : file.endsWith('.pmtiles') ? 'application/vnd.pmtiles' : null;
+    const type = file.endsWith('.png') ? 'image/png' : file.endsWith('.json') ? 'application/json' : file.endsWith('.geojson') ? 'application/geo+json' : file.endsWith('.pmtiles') ? 'application/vnd.pmtiles' : null;
     if (!type || !file.startsWith(root + sep)) {
       res.statusCode = 403;
       return res.end();
