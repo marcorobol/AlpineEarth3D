@@ -141,7 +141,7 @@ describe('source catalogue', () => {
   it('unique ids; tile URLs are https or the local PAT proxy', () => {
     const ids = IMAGERY.map((s) => s.id);
     expect(new Set(ids).size).toBe(ids.length);
-    for (const s of IMAGERY) for (const t of s.tiles) expect(t).toMatch(/^(https:\/\/|patmask:\/\/\/proxy\/)/);
+    for (const s of IMAGERY) for (const t of s.tiles) expect(t).toMatch(/^(https:\/\/|patmask:\/\/\/proxy\/|\/fvg\/wms)/);
   });
 
   it('every set references existing sources and ends with its primary source', () => {

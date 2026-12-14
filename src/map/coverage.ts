@@ -25,8 +25,8 @@ export function tileUrl(s: ImagerySource, z: number, x: number, y: number): stri
     .replace('{bbox-epsg-3857}', `${b.minX},${b.minY},${b.maxX},${b.maxY}`);
 }
 
-async function loadTile(url: string, whiteNoData = false): Promise<ImageData | null> {
-  if (whiteNoData) return (await fetchMaskedImage(url))?.img ?? null; // 404 = fuori copertura
+async function loadTile(url: string, whiteNoData = false, black = false): Promise<ImageData | null> {
+  if (whiteNoData) return (await fetchMaskedImage(url, undefined, fetch, black))?.img ?? null; // 404 = fuori copertura
   const res = await fetch(url);
   if (!res.ok) return null;
   const bmp = await createImageBitmap(await res.blob());
@@ -48,7 +48,7 @@ export async function covers(s: ImagerySource, lng: number, lat: number): Promis
   const url = tileUrl(s, z, x, y);
   let p = pixelCache.get(url);
   if (!p) {
-    p = loadTile(url, s.whiteNoData).catch(() => null);
+    p = loadTile(url, s.whiteNoData, s.blackNoData).catch(() => null);
     pixelCache.set(url, p);
   }
   const img = await p;

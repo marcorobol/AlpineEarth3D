@@ -148,7 +148,7 @@ async function loadRecord(s: ImagerySource, z: number, x: number, y: number, sig
   }
   const url = expandTemplate(tpl, z, x, y);
   if (s.whiteNoData) {
-    const r = await fetchMaskedImage(url, signal, fetchFn);
+    const r = await fetchMaskedImage(url, signal, fetchFn, s.blackNoData);
     if (!r) return EMPTY_RECORD;
     return fromImage(r.cleared ? await pngFrom(r.img) : await r.blob.arrayBuffer(), r.img);
   }

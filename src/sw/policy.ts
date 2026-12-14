@@ -40,6 +40,7 @@ const HOSTS: { test: (u: URL) => boolean; rule?: Partial<TileRule> }[] = [
   // Non /strava/: configurazione e token non si salvano mai (e le attività arrivano da www.strava.com, non in elenco).
   { test: (u) => u.hostname.endsWith('.workers.dev') && !u.pathname.startsWith('/strava/') },
   { test: (u) => u.pathname.startsWith('/proxy/pat-wms/') },
+  { test: (u) => u.pathname === '/proxy/fvg/wms' || u.pathname === '/cf-worker/fvg/wms' },
 ];
 
 /**

@@ -48,6 +48,8 @@ export interface ImagerySource extends SourceBase {
    * `whitemask://` (src/map/whiteMaskProtocol.ts) rende trasparente il bianco piatto.
    */
   whiteNoData?: boolean;
+  /** Come `whiteNoData`, ma il riempimento è nero piatto (WMS IRDAT Friuli Venezia Giulia). Si usa insieme a `whiteNoData`. */
+  blackNoData?: boolean;
   /**
    * Primo livello usato. Sotto, alcuni servizi mostrano immagini anche fuori dal proprio paese
    * (panoramiche satellitari) che coprirebbero le fonti sottostanti.
@@ -422,6 +424,12 @@ export const BASE_WORLD_ID = 'base-world';
 export const BASE_WORLD_MAXZOOM = 4;
 export const BASE_LOWRES_SOURCE_ID = 's2cloudless-2024';
 
+/** URL del Cloudflare Worker (proxy PAT e Sentinel-2 datato); assente in locale senza .env. */
+export const WORKER_URL = absoluteUrl(import.meta.env.VITE_PAT_WMS_PROXY?.trim().replace(/\/+$/, ''));
+
+/** Base delle tessere del WMS IRDAT del Friuli (il servizio non ha CORS): Worker, altrimenti proxy di Vite (src/lib/fvgUrl.ts). */
+const FVG_BASE = WORKER_URL ?? (typeof location === 'undefined' ? '' : `${location.origin}/proxy`);
+
 export const IMAGERY: ImagerySource[] = [
   bz('bz-2023', 'Aerial-2023-RGB', 'Ortofoto Alto Adige 2023', 0.2, '2023, mesi non indicati', 'non-nota'),
   bz('bz-2020', 'Aerial-2020-RGB', 'Ortofoto Alto Adige 2020', 0.2, '2020, mesi non indicati', 'non-nota'),
@@ -440,6 +448,33 @@ export const IMAGERY: ImagerySource[] = [
   agea(2023, 'Trentino-Alto Adige, Friuli Venezia Giulia (e regioni non alpine)'),
   ...ALPINE_NEIGHBOURS,
   ...(ESRI_API_KEY ? [esriWorld(ESRI_API_KEY)] : []),
+  {
+    id: 'fvg-2020',
+    label: 'Ortofoto Friuli Venezia Giulia 2017–2020',
+    provider: 'Regione autonoma Friuli Venezia Giulia (IRDAT)',
+    // WMS senza CORS: Worker (/fvg/wms) o proxy di Vite; fuori dal Friuli risponde nero piatto, tolto dal filtro (blackNoData).
+    tiles: [
+      `${FVG_BASE}/fvg/wms?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=trueorto_FVG_1720&STYLES=` +
+        '&CRS=EPSG:3857&BBOX={bbox-epsg-3857}&WIDTH=256&HEIGHT=256&FORMAT=image/png&TRANSPARENT=true',
+    ],
+    tileSize: 256,
+    maxzoom: 19,
+    bounds: [12.293, 45.554, 13.927, 46.668],
+    resolutionM: 0.2,
+    date: 'Voli 2017–2020, mesi non indicati',
+    season: 'non-nota',
+    whiteNoData: true,
+    blackNoData: true,
+    attribution:
+      '<a href="https://irdat.regione.fvg.it/consultatore-dati-ambientali-territoriali/home?language=it" target="_blank" rel="noopener">' +
+      'True ortofoto 2017–2020 © Regione autonoma Friuli Venezia Giulia</a> (CC BY 4.0)',
+    license: 'CC BY 4.0 (metadati del dataset; il catalogo IRDAT indica in generale IODL 2.0)',
+    licenseUrl: 'https://creativecommons.org/licenses/by/4.0/',
+    status: 'partial',
+    verifiedOn: '2026-12-14',
+    notes:
+      'WMS senza CORS: serve il Worker. Risoluzione 0,2 m dichiarata ma non misurata; licenza da riconfermare sulla scheda IRDAT.',
+  },
   {
     id: 'tn-2015',
     label: 'Ortofoto Trentino 2015',
@@ -488,9 +523,6 @@ export const IMAGERY: ImagerySource[] = [
     notes: 'Licenza dati verificata; termini dell’endpoint WMTS pubblico non trovati.',
   },
 ];
-
-/** URL del Cloudflare Worker (proxy PAT e Sentinel-2 datato); assente in locale senza .env. */
-export const WORKER_URL = absoluteUrl(import.meta.env.VITE_PAT_WMS_PROXY?.trim().replace(/\/+$/, ''));
 
 /** Un percorso relativo (proxy di sviluppo "/cf-worker") diventa assoluto: MapLibre scarica le tessere in un web worker. */
 function absoluteUrl(u: string | undefined): string | undefined {
@@ -587,7 +619,7 @@ export const IMAGERY_SETS: ImagerySet[] = [
     // Nome scelto il 2026-12-08: "Più recenti" si confondeva con il satellite di un giorno a scelta (oggi "Satellite live").
     label: 'Migliore per zona',
     primary: 'bz-2023',
-    layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'bz-2023'],
+    layers: ['s2cloudless-2024', ...ESRI, ...ALPINE_NEIGHBOURS.map((s) => s.id), 'agea-2024', 'agea-2023', 'fvg-2020', 'bz-2023'],
     group: 'migliore',
     summary: 'In ogni zona la foto aerea più dettagliata; dove manca Esri, poi Sentinel-2',
   },
@@ -604,6 +636,7 @@ export const IMAGERY_SETS: ImagerySet[] = [
   bzSet('bz-2023', 'Alto Adige 2023'),
   bzSet('bz-2020', 'Alto Adige 2020'),
   bzSet('bz-2015', 'Alto Adige 2015'),
+  { id: 'fvg-2020', label: 'Friuli Venezia Giulia 2017–2020', primary: 'fvg-2020', layers: ['fvg-2020'], group: 'archivio' },
   { id: 'tn-2015', label: 'Trentino 2015', primary: 'tn-2015', layers: ['tn-2015'], group: 'archivio' },
   bzSet('bz-2014-agea', 'Alto Adige 2014 (AGEA)'),
   bzSet('bz-2011-agea', 'Alto Adige 2011 (AGEA)'),

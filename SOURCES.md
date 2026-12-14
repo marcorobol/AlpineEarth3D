@@ -464,7 +464,9 @@ Fatti:
 - Licenza della true ortofoto 2017-2020 nei metadati (dati.gov.it / geodati.gov.it): CC BY 4.0; la regola generale del catalogo IRDAT è IODL 2.0. Da riconfermare sulla scheda IRDAT prima di pubblicare.
 - LiDAR 2017-2020 (DTM/DSM 0,5 m): sul servizio WMS compaiono solo i quadri d'unione `QU_DTM_LIDAR_FVG` e `QU_LAS_LIDAR_FVG`, non il raster. I file si ordinano dalla piattaforma Eagle.fvg (conferma via mail): nessun servizio tile/WCS trovato. Non integrabile senza scaricare blocchi di dati (serve autorizzazione).
 
-Ipotesi: tramite un Worker proxy la true ortofoto si potrebbe aggiungere come set «Ortofoto FVG»; per il rilievo resterebbe Mapterhorn/Copernicus.
+Implementato 2026-12-14: fonte `fvg-2020` con Worker `/fvg/wms`; fuori dal Friuli il WMS risponde nero piatto opaco (misurato a Vittorio Veneto: tessera tutta 0,0,0; con png8, BGCOLOR e layer 2012 uguale) e il client lo toglie. Misurato in Chromium: 29 richieste a Tolmezzo, nessuna in errore; sul confine la maschera funziona (resta nero un lago, probabilmente Sauris, che l'ortofoto rende nero piatto).
+
+Ipotesi (superata): tramite un Worker proxy la true ortofoto si potrebbe aggiungere come set «Ortofoto FVG»; per il rilievo resterebbe Mapterhorn/Copernicus.
 
 ## Creste e salite famose (verificato 2026-12-14, Overpass)
 

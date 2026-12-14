@@ -9,13 +9,14 @@ import { maskFlatNearWhite } from '../lib/nodataMask';
 export const WHITE_MASK_PROTOCOL = 'whitemask';
 
 /**
- * Pixel RGBA con il bianco piatto di "nessun dato" già reso trasparente.
+ * Pixel RGBA con il bianco piatto (o, con `black`, il nero piatto) di "nessun dato" già reso trasparente.
  * null se la tessera non esiste (404, anche senza CORS): è "fuori copertura". Errore per gli altri stati HTTP.
  */
 export async function fetchMaskedImage(
   url: string,
   signal?: AbortSignal,
   fetchFn: typeof fetch = fetch,
+  black = false,
 ): Promise<{ img: ImageData; cleared: number; blob: Blob } | null> {
   let res: Response;
   try {
@@ -34,7 +35,7 @@ export async function fetchMaskedImage(
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bmp, 0, 0);
   const img = ctx.getImageData(0, 0, bmp.width, bmp.height);
-  return { img, cleared: maskFlatNearWhite(img.data, bmp.width, bmp.height), blob };
+  return { img, cleared: maskFlatNearWhite(img.data, bmp.width, bmp.height, { black }), blob };
 }
 
 let empty: Promise<ArrayBuffer> | null = null;

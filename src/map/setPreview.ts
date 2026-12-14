@@ -38,7 +38,7 @@ const tiles = new LruCache<string, Promise<ImageBitmap | null>>(64);
 
 async function loadBitmap(s: ImagerySource, url: string): Promise<ImageBitmap | null> {
   if (s.whiteNoData) {
-    const r = await fetchMaskedImage(url);
+    const r = await fetchMaskedImage(url, undefined, fetch, s.blackNoData);
     return r ? createImageBitmap(r.img) : null;
   }
   const res = await fetch(url);

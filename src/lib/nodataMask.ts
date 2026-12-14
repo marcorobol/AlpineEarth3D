@@ -65,6 +65,8 @@ export interface FlatFillOptions {
   tolerance?: number;
   /** Area minima (px) perché una regione sia trattata come riempimento (default 512: sul ghiacciaio della Marmolada a z18 una macchia di neve sovraesposta piatta misura ~260 px). */
   minArea?: number;
+  /** Il riempimento è nero piatto invece che bianco (WMS IRDAT del Friuli Venezia Giulia: soglia `threshold` = massimo per canale, default 8). */
+  black?: boolean;
 }
 
 /**
@@ -81,11 +83,13 @@ export interface FlatFillOptions {
  * @returns numero di pixel resi trasparenti
  */
 export function maskFlatNearWhite(rgba: Uint8ClampedArray, width: number, height: number, options: FlatFillOptions = {}): number {
-  const { threshold = 246, tolerance = 3, minArea = 512 } = options;
+  const { black = false, tolerance = 3, minArea = 512 } = options;
+  const threshold = options.threshold ?? (black ? 8 : 246);
   const n = width * height;
   const isNearWhite = (p: number): boolean => {
     const i = p * 4;
-    return rgba[i + 3] !== 0 && rgba[i] >= threshold && rgba[i + 1] >= threshold && rgba[i + 2] >= threshold;
+    if (rgba[i + 3] === 0) return false;
+    return black ? rgba[i] <= threshold && rgba[i + 1] <= threshold && rgba[i + 2] <= threshold : rgba[i] >= threshold && rgba[i + 1] >= threshold && rgba[i + 2] >= threshold;
   };
   const close = (a: number, b: number): boolean => {
     const i = a * 4;

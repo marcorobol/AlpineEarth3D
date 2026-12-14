@@ -21,6 +21,12 @@ const patProxy = {
     changeOrigin: true,
     rewrite: (p: string) => p.replace(/^\/proxy\/pat-wms/, '/geoserver/stem'),
   },
+  // WMS ortofoto Friuli Venezia Giulia (IRDAT), anch'esso senza CORS.
+  '/proxy/fvg/wms': {
+    target: 'https://irdat-ortofoto.regione.fvg.it',
+    changeOrigin: true,
+    rewrite: (p: string) => p.replace(/^\/proxy\/fvg\/wms/, '/geoserver/ortofoto/ows'),
+  },
 };
 
 /**
@@ -45,8 +51,17 @@ function workerTarget(target: string): { target: string; origin: string } {
   return { target: u.origin, origin: u.origin };
 }
 const worker = workerDevTarget ? workerTarget(workerDevTarget) : null;
+/** Ortofoto Friuli in sviluppo: direttamente a IRDAT, così funziona anche prima di ridistribuire il Worker (va per primo: vince sul prefisso /cf-worker). */
+const fvgDevProxy: Record<string, ProxyOptions> = {
+  '/cf-worker/fvg/wms': {
+    target: 'https://irdat-ortofoto.regione.fvg.it',
+    changeOrigin: true,
+    rewrite: (p: string) => p.replace(/^\/cf-worker\/fvg\/wms/, '/geoserver/ortofoto/ows'),
+  },
+};
 const workerProxy: Record<string, ProxyOptions> = worker
   ? {
+      ...fvgDevProxy,
       '/cf-worker': {
         target: worker.target,
         changeOrigin: true,
@@ -55,6 +70,7 @@ const workerProxy: Record<string, ProxyOptions> = worker
       },
     }
   : {
+      ...fvgDevProxy,
       // Ripiego senza WORKER_DEV_TARGET (es. vuota in .env.local con VITE_PAT_WMS_PROXY=/cf-worker): il WMS PAT va
       // direttamente alla Provincia, come /proxy/pat-wms. Le altre funzioni del Worker (Sentinel-2 live, DEM, Strava)
       // restano senza destinazione e rispondono con la pagina dell'app.

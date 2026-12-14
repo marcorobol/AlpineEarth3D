@@ -1,10 +1,11 @@
 /**
  * Router del Worker: /s2/... → Sentinel-2 datato (CDSE), /dem/... → archivi PMTiles (R2), /link → link brevi di
  * mappe condivise risolti nel link completo, /strava/... → token Strava, /c2c/... → uscite
- * con traccia degli itinerari Camptocamp, il resto → proxy WMS PAT.
+ * con traccia degli itinerari Camptocamp, /fvg/wms → ortofoto Friuli Venezia Giulia, il resto → proxy WMS PAT.
  */
 import { handleC2c } from './c2c';
 import { handleDem, type Env as DemEnv } from './dem';
+import { handleFvg } from './fvgProxy';
 import { handle as handlePat } from './patProxy';
 import { handleS2, type Env as S2Env } from './s2';
 import { handleShortLink } from './shortLink';
@@ -19,6 +20,7 @@ export default {
     if (path.startsWith('/dem/')) return handleDem(req, env);
     if (path === '/link') return handleShortLink(req, env);
     if (path.startsWith('/strava/')) return handleStrava(req, env);
+    if (path.startsWith('/fvg/')) return handleFvg(req, env);
     if (path.startsWith('/c2c/')) return handleC2c(req, env);
     return handlePat(req, env);
   },
