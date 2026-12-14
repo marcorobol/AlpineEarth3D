@@ -1,4 +1,5 @@
 import { FetchSource, PMTiles } from 'pmtiles';
+import { swissDsmLayer, SWISS_DSM_ATTRIBUTION } from './swissDsm';
 import { dtmArchiveIds, TN_DSM_REGION_ARCHIVES, TN_DSM_ZONES, TN_DTM_REGION_ARCHIVES, zoneArchiveIds, type DsmZone } from '../config/demArchives';
 import { HD_DEM, MAPTERHORN, WORKER_URL } from '../config/sources';
 import { groundPixelM } from '../lib/mercator';
@@ -162,6 +163,7 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     ...tnDsm,
     wcsLayer({ ...HD_DEM.bzDsm05, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm05.label) }),
     wcsLayer({ ...HD_DEM.bzDsm25, semaphore: wcsLimit, onError: err(HD_DEM.bzDsm25.label) }),
+    swissDsmLayer(err('DSM Svizzera')),
     ...dtmLayers,
   ]);
   const extraAttribution = [...(tnDtm.length ? [HD_DEM.tn05.attribution] : []), HD_DEM.no05.attribution];
@@ -170,6 +172,6 @@ export async function createHdDem(onError: (label: string, id: string, err: unkn
     dsm,
     tnMeta,
     extraAttribution,
-    dsmExtraAttribution: [...(tnDsm.length ? [HD_DEM.tnDsm05.attribution] : []), ...extraAttribution],
+    dsmExtraAttribution: [SWISS_DSM_ATTRIBUTION, ...(tnDsm.length ? [HD_DEM.tnDsm05.attribution] : []), ...extraAttribution],
   };
 }

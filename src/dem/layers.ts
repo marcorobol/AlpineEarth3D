@@ -36,7 +36,7 @@ export function boxIntersects(t: Bbox, b: [number, number, number, number]): boo
 export const tileIntersects = (z: number, x: number, y: number, b: [number, number, number, number]): boolean =>
   boxIntersects(tileBounds3857(z, x, y), b);
 
-async function decodeGeoTiff(buf: ArrayBuffer): Promise<Grid> {
+export async function decodeGeoTiff(buf: ArrayBuffer): Promise<Grid> {
   const tiff = await fromArrayBuffer(buf);
   const img = await tiff.getImage();
   const rasters = (await img.readRasters({ interleave: true })) as unknown as ArrayLike<number>;
