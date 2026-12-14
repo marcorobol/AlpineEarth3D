@@ -78,9 +78,10 @@ export function alpineLayers(visible: boolean): LayerSpecification[] {
       layout: { visibility },
       paint: {
         'circle-color': ALPINE_COLOR,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 13, 6.5],
+        // Piccoli ai livelli bassi (a z10 coprivano le loro stesse tracce), come prima da z13.
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 10, 2.2, 12, 3.6, 13, 5, 15, 6.5],
         'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 2],
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 10, 0.8, 13, 1.6, 15, 2],
       },
     },
     {
@@ -88,10 +89,11 @@ export function alpineLayers(visible: boolean): LayerSpecification[] {
       id: 'c2c-alpine-name',
       type: 'symbol',
       'source-layer': 'point',
-      minzoom: 11.5,
+      minzoom: 12,
       layout: {
         visibility,
-        'text-field': ['get', 'name'],
+        // Difficoltà d'insieme scritta accanto al nome (es. «Arête W · AD»): i colori per grado confondevano.
+        'text-field': ['case', ['has', 'global_rating'], ['concat', ['get', 'name'], ' · ', ['get', 'global_rating']], ['get', 'name']],
         'text-font': ['Noto Sans Italic'],
         'text-size': 11,
         'text-offset': [0, 0.9],

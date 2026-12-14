@@ -80,9 +80,10 @@ export function skitourLayers(visible: boolean): LayerSpecification[] {
       paint: {
         // Un solo colore per attività (arancio come le tracce); la difficoltà sta nella scheda.
         'circle-color': SKITOUR_COLOR,
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 3, 13, 6.5],
+        // Piccoli ai livelli bassi (a z10 coprivano le loro stesse tracce), come prima da z13.
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 8, 1.5, 10, 2.2, 12, 3.6, 13, 5, 15, 6.5],
         'circle-stroke-color': '#ffffff',
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 1, 13, 2],
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 8, 0.5, 10, 0.8, 13, 1.6, 15, 2],
       },
     },
     {

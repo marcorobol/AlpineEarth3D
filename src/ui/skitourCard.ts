@@ -4,7 +4,7 @@ import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } fr
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
-import { dragToClose } from './dragToClose';
+import { closeOnOtherCard, openBottomCard, type OpenCard } from './bottomCard';
 
 /** Tracce delle uscite dell'itinerario aperto nella scheda (dal Worker, /c2c/...). */
 export const OUTINGS_SOURCE_ID = 'c2c-outings';
@@ -78,7 +78,7 @@ export function freePadding(map: { width: number; height: number }, card: { left
  * punto del clic: la mappa si sposta perché l'itinerario scelto resti visibile accanto.
  */
 export class SkitourCard {
-  private card: HTMLElement | null = null;
+  private card: OpenCard | null = null;
   private request = 0;
 
   constructor(
@@ -86,6 +86,7 @@ export class SkitourCard {
     private readonly workerUrl: string | undefined,
   ) {
     map.on('click', (e) => this.open(e));
+    closeOnOtherCard(this, () => this.close());
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.card) this.close();
     });
@@ -143,19 +144,16 @@ export class SkitourCard {
 
   private show(content: HTMLElement): void {
     this.close();
-    const close = h('button', { class: 'route-card-close', type: 'button', 'aria-label': 'Chiudi la scheda' }, ['×']);
-    close.addEventListener('click', () => this.close());
-    // Maniglia: sui telefoni la scheda è un foglio in basso come il menu Livelli, e trascinarla giù la chiude.
-    const grip = h('div', { class: 'route-card-grip', 'aria-hidden': 'true' });
-    this.card = h('aside', { class: 'route-card', 'aria-label': 'Itinerario scelto' }, [grip, close, content]);
-    dragToClose(grip, this.card, () => this.close());
-    this.map.getContainer().appendChild(this.card);
+    // Sui telefoni la scheda è un foglio in basso come il menu Livelli, e trascinarla giù la chiude.
+    this.card = openBottomCard(this.map, content, 'Itinerario scelto', this, () => {
+      this.card = null;
+      this.clearTracks();
+    });
   }
 
   close(): void {
-    this.card?.remove();
-    this.card = null;
-    this.clearTracks();
+    if (this.card) this.card.close();
+    else this.clearTracks();
   }
 
   /**
@@ -172,7 +170,7 @@ export class SkitourCard {
       for (const l of lines) for (const c of l) coords.push([c[0], c[1]]);
     }
     const box = this.map.getContainer().getBoundingClientRect();
-    const r = this.card.getBoundingClientRect();
+    const r = this.card.el.getBoundingClientRect();
     const pad = freePadding({ width: box.width, height: box.height }, { left: r.left - box.left, top: r.top - box.top, right: r.right - box.left, bottom: r.bottom - box.top });
     if (pad.left + pad.right > box.width - 80 || pad.top + pad.bottom > box.height - 80) return;
     const inside = coords.every((c) => {

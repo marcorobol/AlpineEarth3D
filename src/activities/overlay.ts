@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl';
+import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
 import { trackLayers, trackSource, type TrackLayerIds } from './layers';
@@ -19,10 +20,15 @@ export interface TrackOverlayOptions {
 export class TrackOverlay {
   private data: GeoJSON.FeatureCollection<GeoJSON.LineString, TrackProps> = { type: 'FeatureCollection', features: [] };
   private readonly map: maplibregl.Map;
+  private card: OpenCard | null = null;
 
   constructor(private readonly o: TrackOverlayOptions) {
     this.map = o.map;
     this.map.on('click', o.ids.hit, (e) => this.popup(e));
+    closeOnOtherCard(this, () => this.card?.close());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') this.card?.close();
+    });
     this.map.on('mouseenter', o.ids.hit, () => (this.map.getCanvas().style.cursor = 'pointer'));
     this.map.on('mouseleave', o.ids.hit, () => (this.map.getCanvas().style.cursor = ''));
   }
@@ -92,6 +98,8 @@ export class TrackOverlay {
         ? h('a', { class: 'strava-view', href: `https://www.strava.com/activities/${stravaId}`, target: '_blank', rel: 'noopener' }, ['View on Strava'])
         : null,
     ]);
-    new maplibregl.Popup({ closeButton: true, maxWidth: '280px', className: 'strava-popup' }).setLngLat(e.lngLat).setDOMContent(content).addTo(this.map);
+    // Scheda fissa a sinistra o in basso, come per gli itinerari: il fumetto sul punto del clic copriva la mappa.
+    this.card?.close();
+    this.card = openBottomCard(this.map, content, 'Attività scelta', this, () => (this.card = null));
   }
 }
