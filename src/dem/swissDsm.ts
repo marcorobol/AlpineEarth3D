@@ -1,4 +1,4 @@
-import { fromArrayBuffer, Pool } from 'geotiff';
+import { fromUrl, Pool, type GeoTIFF } from 'geotiff';
 import { boxIntersects, type DemLayer } from './layers';
 import { sampleBilinear, type Grid } from './grid';
 import { LruCache, Semaphore } from '../lib/async';
@@ -11,8 +11,11 @@ const STAC_ITEMS = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swiss
 export const SWISS_BOUNDS: [number, number, number, number] = [5.95, 45.72, 10.5, 47.82];
 export const SWISS_DSM_ATTRIBUTION =
   '<a href="https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster" target="_blank" rel="noopener">© swisstopo – swissSURFACE3D Raster 0,5 m</a> (OGD)';
-/** Prime tessere: sotto questo livello una tessera tocca troppi chilometri quadrati (130 KB l'uno) e si resta sul terreno nudo. */
-const MIN_ZOOM = 14;
+/**
+ * Sotto z16 si resta sul terreno nudo: i COG di swisstopo pesano ~16 MB a km² (float32, LZW quasi inutile) e anche la
+ * panoramica a 2 m costa ~1 MB a km²; una vista a z14–15 ne tocca decine (misurato: 97 MB per 6 km² a Zermatt a 0,5 m).
+ */
+const MIN_ZOOM = 16;
 
 interface StacItem {
   id: string;
@@ -47,60 +50,38 @@ export function lv95Cells(b: Bbox, n: number): { e0: number; e1: number; n0: num
   };
 }
 
-/** Passo della griglia tenuta in memoria per zoom: una tessera z14–15 ha pixel da 3–6 m, non servono 0,5 m (16 MB a km²). */
-export const tierFor = (z: number): 1 | 2 | 4 => (z >= 18 ? 1 : z >= 16 ? 2 : 4);
+/**
+ * Livello del COG (0 = 0,5 m, 1 = 1 m, 2 = 2 m) per zoom: il passo più grossolano che non perde dettaglio visibile
+ * (pixel di tessera a 46°: z16 1,7 m, z17 0,8 m, z18 0,4 m).
+ */
+export const overviewFor = (z: number): 0 | 1 | 2 => (z >= 18 ? 0 : z >= 17 ? 1 : 2);
 
-/** Riduce di un fattore `f` (media dei valori validi, NaN se nessuno): 2000² → 1000² o 500². */
-export function downsample(g: Grid, f: number): Grid {
-  if (f === 1) return g;
-  const w = Math.floor(g.width / f);
-  const h = Math.floor(g.height / f);
-  const data = new Float32Array(w * h);
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      let sum = 0;
-      let k = 0;
-      for (let dy = 0; dy < f; dy++)
-        for (let dx = 0; dx < f; dx++) {
-          const v = g.data[(j * f + dy) * g.width + i * f + dx];
-          if (Number.isFinite(v) && v !== g.nodata && v > -1000 && v < 9000) {
-            sum += v;
-            k++;
-          }
-        }
-      data[j * w + i] = k ? sum / k : NaN;
-    }
-  return { ...g, data, width: w, height: h, resX: g.resX * f, resY: g.resY * f, nodata: null };
-}
+/** Blocchi del COG (512 × 512) letti a richiesta con richieste Range: si scarica solo ciò che la tessera tocca. */
+const BLOCK = 512;
 
-/** Lettura del TIFF fuori dal thread principale (decompressione LZW di 4 milioni di campioni per km²). */
 let pool: Pool | undefined;
-async function decode(buf: ArrayBuffer): Promise<Grid> {
-  pool ??= new Pool(2);
-  const img = await (await fromArrayBuffer(buf)).getImage();
-  const r = (await img.readRasters({ interleave: true, pool })) as unknown as ArrayLike<number>;
-  const [ox, oy] = img.getOrigin();
-  const [rx, ry] = img.getResolution();
-  return { data: r instanceof Float32Array ? r : Float32Array.from(r), width: img.getWidth(), height: img.getHeight(), originX: ox, originY: oy, resX: rx, resY: Math.abs(ry), nodata: img.getGDALNoData() };
+
+/** Parametri di un livello del COG (origine, passo, dimensioni): servono a scegliere i blocchi. */
+interface Level {
+  idx: number;
+  ox: number;
+  oy: number;
+  rx: number;
+  ry: number;
+  w: number;
+  h: number;
 }
 
 /**
- * DSM della Svizzera (edifici, alberi): swissSURFACE3D Raster a 0,5 m, COG da 1 km² in EPSG:2056 letti per intero
- * (~130 KB) solo dove serve a una tessera. L'indice (anno e indirizzo di ogni km²) viene dal catalogo STAC di
- * swisstopo con una richiesta per riquadro. Nessun download preventivo, nessuna cache su disco.
+ * DSM della Svizzera (edifici, alberi): swissSURFACE3D Raster a 0,5 m, COG da 1 km² in EPSG:2056 con panoramiche a 1 e
+ * 2 m. L'indice (anno e indirizzo di ogni km²) viene dal catalogo STAC di swisstopo, una richiesta per riquadro. Di ogni
+ * file si leggono (Range) solo i blocchi da 512 px che la tessera tocca, nel livello adatto allo zoom: ~1 MB per blocco
+ * (float32), niente download dell'intero file (16 MB), nessuna cache su disco.
  */
 export function swissDsmLayer(onError?: (id: string, err: unknown) => void): DemLayer {
   const id = 'ch-dsm-05';
   const gate = new Semaphore(4);
   const index = new Map<string, Promise<string | null>>(); // `E-N` → URL
-  /** File compressi (~130 KB): rivederli non costa rete. */
-  const files = new LruCache<string, Promise<ArrayBuffer>>(250);
-  /** Griglie decodificate per passo (0,5 / 1 / 2 m): 6 × 16 MB, 30 × 4 MB, 120 × 1 MB al massimo. */
-  const grids = {
-    1: new LruCache<string, Promise<Grid | null>>(6),
-    2: new LruCache<string, Promise<Grid | null>>(30),
-    4: new LruCache<string, Promise<Grid | null>>(120),
-  };
 
   /** Un'unica richiesta STAC per i chilometri non ancora noti nel riquadro. */
   function hrefs(b: Bbox, c: ReturnType<typeof lv95Cells>): Promise<Map<string, string | null>> {
@@ -125,34 +106,70 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
     return Promise.all(keys.map(async (k) => [k, await index.get(k)!] as const)).then((a) => new Map(a));
   }
 
-  function file(key: string, href: string): Promise<ArrayBuffer> {
-    let p = files.get(key);
+  /** Intestazione del COG (IFD, 64 KB): una per km², con i livelli. */
+  const tiffs = new LruCache<string, Promise<{ tiff: GeoTIFF; levels: Level[] } | null>>(80);
+  function open(key: string, href: string): Promise<{ tiff: GeoTIFF; levels: Level[] } | null> {
+    let p = tiffs.get(key);
     if (!p) {
-      p = gate.run(async () => {
-        const res = await fetch(href);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        return res.arrayBuffer();
-      });
-      p.catch(() => files.delete(key));
-      files.set(key, p);
+      p = gate
+        .run(async () => {
+          const tiff = await fromUrl(href, { allowFullFile: false });
+          const n = await tiff.getImageCount();
+          const levels: Level[] = [];
+          // Le panoramiche non hanno i tag geografici (getOrigin lancia): origine e passo si ricavano dal livello 0.
+          const base = await tiff.getImage(0);
+          const [ox, oy] = base.getOrigin();
+          const [rx, ry] = base.getResolution();
+          for (let i = 0; i < n; i++) {
+            const img = i === 0 ? base : await tiff.getImage(i);
+            const k = base.getWidth() / img.getWidth();
+            levels.push({ idx: i, ox, oy, rx: rx * k, ry: Math.abs(ry) * k, w: img.getWidth(), h: img.getHeight() });
+          }
+          return { tiff, levels };
+        })
+        .catch((err) => {
+          tiffs.delete(key);
+          onError?.(id, err);
+          return null;
+        });
+      tiffs.set(key, p);
     }
     return p;
   }
 
-  function grid(key: string, href: string, tier: 1 | 2 | 4): Promise<Grid | null> {
-    const cache = grids[tier];
-    let p = cache.get(key);
+  /** Blocchi decodificati (≤ 1 MB l'uno): `E-N|livello|bx,by`. */
+  const blocks = new LruCache<string, Promise<Grid | null>>(60);
+  function block(key: string, f: { tiff: GeoTIFF; levels: Level[] }, lv: Level, bx: number, by: number): Promise<Grid | null> {
+    const k = `${key}|${lv.idx}|${bx},${by}`;
+    let p = blocks.get(k);
     if (!p) {
-      p = file(key, href)
-        // `decode` stacca il buffer (worker): se ne passa una copia
-        .then((buf) => decode(buf.slice(0)))
-        .then((g) => downsample(g, tier))
+      p = gate
+        .run(async () => {
+          pool ??= new Pool(2);
+          const img = await f.tiff.getImage(lv.idx);
+          const x0 = bx * BLOCK;
+          const y0 = by * BLOCK;
+          const x1 = Math.min(x0 + BLOCK, lv.w);
+          const y1 = Math.min(y0 + BLOCK, lv.h);
+          const r = (await img.readRasters({ window: [x0, y0, x1, y1], interleave: true, pool })) as unknown as ArrayLike<number>;
+          const grid: Grid = {
+            data: r instanceof Float32Array ? r : Float32Array.from(r),
+            width: x1 - x0,
+            height: y1 - y0,
+            originX: lv.ox + x0 * lv.rx,
+            originY: lv.oy - y0 * lv.ry,
+            resX: lv.rx,
+            resY: lv.ry,
+            nodata: img.getGDALNoData(),
+          };
+          return grid;
+        })
         .catch((err) => {
-          cache.delete(key);
+          blocks.delete(k);
           onError?.(id, err);
           return null;
         });
-      cache.set(key, p);
+      blocks.set(k, p);
     }
     return p;
   }
@@ -168,21 +185,51 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
       try {
         const c = lv95Cells(b, n);
         const found = await hrefs(b, c);
-        const loaded = new Map<string, Grid>();
+        const files = new Map<string, { tiff: GeoTIFF; levels: Level[] }>();
         await Promise.all(
           [...found].map(async ([k, href]) => {
-            const g = href ? await grid(k, href, tierFor(z)) : null;
-            if (g) loaded.set(k, g);
+            const f = href ? await open(k, href) : null;
+            if (f) files.set(k, f);
           }),
         );
-        if (!loaded.size) return null;
+        if (!files.size) return null;
         const proj = utmLattice(b, n, 16, m3857ToLv95);
+        // Livello di ogni file e blocchi toccati dai centri pixel della tessera.
+        const want = overviewFor(z);
+        const levelOf = (f: { levels: Level[] }): Level => f.levels[Math.min(want, f.levels.length - 1)];
+        const needed = new Map<string, { k: string; f: { tiff: GeoTIFF; levels: Level[] }; lv: Level; bx: number; by: number }>();
+        const cellOf = (e: number, nn: number): string => `${Math.floor(e / 1000)}-${Math.floor(nn / 1000)}`;
+        const blockOf = (lv: Level, e: number, nn: number): [number, number] => [Math.floor((e - lv.ox) / lv.rx / BLOCK), Math.floor((lv.oy - nn) / lv.ry / BLOCK)];
+        const step = 4; // abbastanza fitto da non perdere un blocco toccato solo di striscio
+        for (let j = 0; j < n + step; j += step)
+          for (let i = 0; i < n + step; i += step) {
+            const [e, nn] = proj(Math.min(i, n - 1), Math.min(j, n - 1));
+            const k = cellOf(e, nn);
+            const f = files.get(k);
+            if (!f) continue;
+            const lv = levelOf(f);
+            const [bx, by] = blockOf(lv, e, nn);
+            needed.set(`${k}|${bx},${by}`, { k, f, lv, bx, by });
+          }
+        const grids = new Map<string, Grid>();
+        await Promise.all(
+          [...needed].map(async ([key, v]) => {
+            const g = await block(v.k, v.f, v.lv, v.bx, v.by);
+            if (g) grids.set(key, g);
+          }),
+        );
+        if (!grids.size) return null;
         const out = new Float32Array(n * n).fill(NaN);
         let valid = 0;
         for (let j = 0; j < n; j++)
           for (let i = 0; i < n; i++) {
             const [e, nn] = proj(i, j);
-            const g = loaded.get(`${Math.floor(e / 1000)}-${Math.floor(nn / 1000)}`);
+            const k = cellOf(e, nn);
+            const f = files.get(k);
+            if (!f) continue;
+            const lv = levelOf(f);
+            const [bx, by] = blockOf(lv, e, nn);
+            const g = grids.get(`${k}|${bx},${by}`);
             if (!g) continue;
             const v = sampleBilinear(g, e, nn);
             out[j * n + i] = v;

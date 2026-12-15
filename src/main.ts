@@ -558,14 +558,14 @@ function syncTreeButton(): void {
 syncTreeButton();
 map.on('moveend', syncTreeButton);
 
-/** In Svizzera il DSM c'è solo da z14 (un km² per file): più lontano si vede il terreno nudo e sembra che non funzioni. */
+/** In Svizzera il DSM c'è solo da z16 (file da 16 MB a km²): più lontano si vede il terreno nudo e sembra che non funzioni. */
 function syncSwissDsmHint(): void {
-  if (state.terrain !== 'dsm' || map.getZoom() >= 14) return;
+  if (state.terrain !== 'dsm' || map.getZoom() >= 16) return;
   const c = map.getCenter();
   const [w, s, e, n] = SWISS_BOUNDS;
   const swiss = c.lng >= w && c.lng <= e && c.lat >= s && c.lat <= n;
   const covered = [...TN_DSM_REGION_ARCHIVES.map((a) => a.bbox), [...HD_DEM.bz05.bounds] as [number, number, number, number]].some(([bw, bs, be, bn]) => c.lng >= bw && c.lng <= be && c.lat >= bs && c.lat <= bn);
-  if (swiss && !covered) notices.message('dsm-ch', 'Edifici e alberi in Svizzera: avvicinati (zoom 14 o più) per vedere il modello di superficie.', 6000);
+  if (swiss && !covered) notices.message('dsm-ch', 'Edifici e alberi in Svizzera: avvicinati (zoom 16 o più) per vedere il modello di superficie.', 6000);
 }
 map.on('moveend', syncSwissDsmHint);
 

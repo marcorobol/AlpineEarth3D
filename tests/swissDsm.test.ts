@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { downsample, lv95Cells, newestByCell, tierFor } from '../src/dem/swissDsm';
+import { lv95Cells, newestByCell, overviewFor } from '../src/dem/swissDsm';
 import { lngLatTo3857 } from '../src/lib/mercator';
 import { m3857ToLv95 } from '../src/lib/proj';
 
@@ -33,11 +33,7 @@ describe('swissDsm', () => {
     expect(c.e0).toBeLessThan(2630);
   });
 
-  it('passo della griglia per zoom e riduzione con media dei validi', () => {
-    expect([14, 15, 16, 17, 18, 19].map(tierFor)).toEqual([4, 4, 2, 2, 1, 1]);
-    const g = { data: new Float32Array([1, 3, NaN, -9999, 5, 7, 9, 11, 2, 2, 2, 2, 4, 4, 4, 4]), width: 4, height: 4, originX: 0, originY: 4, resX: 0.5, resY: 0.5, nodata: -9999 };
-    const d = downsample(g, 2);
-    expect([d.width, d.height, d.resX]).toEqual([2, 2, 1]);
-    expect(Array.from(d.data)).toEqual([4, 10, 3, 3]);
+  it('livello del COG per zoom: 2 m a z16, 1 m a z17, 0,5 m da z18', () => {
+    expect([16, 17, 18, 19].map(overviewFor)).toEqual([2, 1, 0, 0]);
   });
 });
