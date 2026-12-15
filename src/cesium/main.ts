@@ -29,7 +29,7 @@ import 'cesium/Build/Cesium/Widgets/widgets.css';
 import '@fontsource-variable/instrument-sans';
 import '../style.css';
 import './cesium.css';
-import { IMAGERY_SETS, imageryById, START_PLACE, type ImagerySource } from '../config/sources';
+import { HD_DEM, IMAGERY, IMAGERY_SETS, imageryById, LYNGEN_BOUNDS, START_PLACE, type ImagerySource } from '../config/sources';
 import { createHdDem } from '../dem/setup';
 import { HdDem } from '../dem/hdDem';
 import { drawRank } from '../map/style';
@@ -38,7 +38,10 @@ import { resolvePatUrl } from '../lib/patUrl';
 import { h } from '../ui/dom';
 import { setupFeatures } from './features';
 import { setupCesiumUi } from './ui';
-import { CesiumCredits } from './credits';
+import { CesiumCredits, TERRAIN_CREDIT_PREFIX } from './credits';
+import { TN_DSM_REGION_ARCHIVES } from '../config/demArchives';
+import { SWISS_BOUNDS } from '../dem/swissDsm';
+import type { LngLatBox } from '../map/credits';
 import { ION_TOKEN } from './ion';
 import { formatMapLibreHash, horizontalFov, MAPLIBRE_FOV_DEG, maplibreRange, maplibreZoom, parseMapLibreHash } from './camera';
 
@@ -91,7 +94,8 @@ const terrainProviderFor = (source: HdDem): HdTerrainProvider =>
       height: M,
       tilingScheme,
       callback: () => undefined, // non usato: requestTileGeometry è ridefinito
-      credit: new Credit([...setup.extraAttribution, ...(source === setup.dsm ? setup.dsmExtraAttribution : []), 'DTM Alto Adige (CC0)', 'Mapterhorn'].join(' · '), false),
+      // Parti separate da «; »: CesiumCredits le divide e cita Bolzano, Trento ecc. solo dove la vista le copre.
+      credit: new Credit(`${TERRAIN_CREDIT_PREFIX}${[...setup.extraAttribution, ...(source === setup.dsm ? setup.dsmExtraAttribution : []), 'DTM Provincia autonoma di Bolzano (CC0)', 'Mapterhorn'].join('; ')}</span>`, false),
     },
     source,
   );
@@ -319,7 +323,20 @@ function stats() {
 const panel = h('dl', { class: 'stats cesium-stats', hidden: true });
 document.getElementById('app')!.append(panel);
 // Attribuzioni compatte come in MapLibre; la fascia inferiore sta sopra la loro altezza.
-const credits = new CesiumCredits(scene);
+const tnBounds = TN_DSM_REGION_ARCHIVES.reduce<LngLatBox>(
+  (b, a) => [Math.min(b[0], a.bbox[0]), Math.min(b[1], a.bbox[1]), Math.max(b[2], a.bbox[2]), Math.max(b[3], a.bbox[3])],
+  [180, 90, -180, -90],
+);
+const credits = new CesiumCredits(
+  scene,
+  [
+    { test: /Bolzano/, bounds: [...HD_DEM.bz05.bounds] as LngLatBox },
+    { test: /Trento/, bounds: tnBounds },
+    { test: /Kartverket/, bounds: [...LYNGEN_BOUNDS] as LngLatBox },
+    { test: /swissSURFACE3D/, bounds: SWISS_BOUNDS },
+  ],
+  new Map(IMAGERY.filter((i) => i.bounds).map((i) => [i.attribution, [...i.bounds!] as LngLatBox])),
+);
 document.getElementById('app')!.append(credits.root);
 new ResizeObserver(() => document.getElementById('app')!.style.setProperty('--attrib-h', `${credits.root.offsetHeight + 12}px`)).observe(credits.root);
 Object.assign(

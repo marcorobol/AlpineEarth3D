@@ -1,5 +1,5 @@
 import type { Credit, Scene } from 'cesium';
-import { shortCredits } from '../map/credits';
+import { shortCredits, splitCredit, type LngLatBox } from '../map/credits';
 import { h } from '../ui/dom';
 
 /** Campi interni di Cesium: i crediti raccolti nel fotogramma (non API pubblica, come per le misure in main.ts). */
@@ -15,6 +15,11 @@ interface FrameCredits {
  * raccoglie a ogni fotogramma (fonti davvero disegnate: terreno, foto, 3D Tiles); il contenitore predefinito di Cesium
  * resta nascosto. I loghi (Cesium ion, Google Maps) restano sempre in vista a sinistra: i termini li chiedono.
  */
+/** Il credito del terreno è una voce sola con le parti separate da «; » (come in MapLibre): si divide per zona. */
+export const TERRAIN_CREDIT_PREFIX = '<span class="ae3d-terrain">';
+
+const touches = (a: LngLatBox, b: LngLatBox): boolean => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+
 export class CesiumCredits {
   /** Contenitore nascosto da passare a `Viewer({ creditContainer })`. */
   static readonly hiddenContainer = (): HTMLElement => h('div', { hidden: true });
@@ -26,7 +31,15 @@ export class CesiumCredits {
   private readonly line: HTMLButtonElement;
   private last = '';
 
-  constructor(private readonly scene: Scene) {
+  /**
+   * @param areas riquadri delle parti del credito del terreno (come MapLibre): Bolzano e Trento solo dove si vedono
+   * @param sourceBounds riquadro delle fonti di foto per attribuzione esatta (swisstopo solo in Svizzera, ecc.)
+   */
+  constructor(
+    private readonly scene: Scene,
+    private readonly areas: { test: RegExp; bounds: LngLatBox }[] = [],
+    private readonly sourceBounds: Map<string, LngLatBox> = new Map(),
+  ) {
     this.line = h('button', { type: 'button', class: 'credits-short', 'aria-expanded': 'false', 'aria-controls': 'credits-full', title: 'Elenco completo delle fonti e delle licenze' }, [this.owners]);
     this.line.addEventListener('click', () => this.setOpen(this.full.hidden !== false));
     this.root = h('div', { class: 'ae3d-credits cesium-attrib' }, [this.full, h('div', { class: 'credits-row' }, [this.logos, this.line])]);
@@ -52,14 +65,32 @@ export class CesiumCredits {
     };
   }
 
+  /** Rettangolo visibile in gradi (null se la camera inquadra il cielo: allora non si filtra). */
+  private viewBox(): LngLatBox | null {
+    const r = this.scene.camera.computeViewRectangle(this.scene.globe.ellipsoid);
+    if (!r) return null;
+    const d = 180 / Math.PI;
+    return [r.west * d, r.south * d, r.east * d, r.north * d];
+  }
+
   private update(): void {
     const display = (this.scene as unknown as { frameState: { creditDisplay: FrameCredits } }).frameState.creditDisplay;
     const c = display._currentFrameCredits;
     const all = [...(display._currentCesiumCredit ? [display._currentCesiumCredit] : []), ...[...c.screenCredits.values, ...c.lightboxCredits.values].map((e) => e.credit)];
     const logos = all.filter((x) => /<img/i.test(x.html));
-    const text = all.filter((x) => !/<img/i.test(x.html)).map((x) => x.html);
+    const view = this.viewBox();
+    const text = all
+      .filter((x) => !/<img/i.test(x.html))
+      .flatMap((x) => {
+        if (x.html.startsWith(TERRAIN_CREDIT_PREFIX))
+          return splitCredit({ id: 'terrain', type: 'raster-dem', attribution: x.html.slice(TERRAIN_CREDIT_PREFIX.length, -'</span>'.length) }, this.areas)
+            .filter((p) => !view || !p.bounds || touches(p.bounds, view))
+            .map((p) => p.attribution!);
+        const b = this.sourceBounds.get(x.html);
+        return !view || !b || touches(b, view) ? [x.html] : [];
+      });
     const list = [...new Set(text)];
-    const key = `${logos.map((l) => l.html).join('|')}\n${list.join('\n')}`;
+    const key = `${view ? 'v' : 'n'}|${logos.map((l) => l.html).join('|')}\n${list.join('\n')}`;
     if (key === this.last) return;
     this.last = key;
     this.logos.replaceChildren(
