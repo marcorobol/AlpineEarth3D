@@ -1,4 +1,5 @@
-import { decodeGeoTiff, boxIntersects, type DemLayer } from './layers';
+import { fromArrayBuffer, Pool } from 'geotiff';
+import { boxIntersects, type DemLayer } from './layers';
 import { sampleBilinear, type Grid } from './grid';
 import { LruCache, Semaphore } from '../lib/async';
 import { utmLattice } from '../lib/lattice';
@@ -46,6 +47,43 @@ export function lv95Cells(b: Bbox, n: number): { e0: number; e1: number; n0: num
   };
 }
 
+/** Passo della griglia tenuta in memoria per zoom: una tessera z14–15 ha pixel da 3–6 m, non servono 0,5 m (16 MB a km²). */
+export const tierFor = (z: number): 1 | 2 | 4 => (z >= 18 ? 1 : z >= 16 ? 2 : 4);
+
+/** Riduce di un fattore `f` (media dei valori validi, NaN se nessuno): 2000² → 1000² o 500². */
+export function downsample(g: Grid, f: number): Grid {
+  if (f === 1) return g;
+  const w = Math.floor(g.width / f);
+  const h = Math.floor(g.height / f);
+  const data = new Float32Array(w * h);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      let sum = 0;
+      let k = 0;
+      for (let dy = 0; dy < f; dy++)
+        for (let dx = 0; dx < f; dx++) {
+          const v = g.data[(j * f + dy) * g.width + i * f + dx];
+          if (Number.isFinite(v) && v !== g.nodata && v > -1000 && v < 9000) {
+            sum += v;
+            k++;
+          }
+        }
+      data[j * w + i] = k ? sum / k : NaN;
+    }
+  return { ...g, data, width: w, height: h, resX: g.resX * f, resY: g.resY * f, nodata: null };
+}
+
+/** Lettura del TIFF fuori dal thread principale (decompressione LZW di 4 milioni di campioni per km²). */
+let pool: Pool | undefined;
+async function decode(buf: ArrayBuffer): Promise<Grid> {
+  pool ??= new Pool(2);
+  const img = await (await fromArrayBuffer(buf)).getImage();
+  const r = (await img.readRasters({ interleave: true, pool })) as unknown as ArrayLike<number>;
+  const [ox, oy] = img.getOrigin();
+  const [rx, ry] = img.getResolution();
+  return { data: r instanceof Float32Array ? r : Float32Array.from(r), width: img.getWidth(), height: img.getHeight(), originX: ox, originY: oy, resX: rx, resY: Math.abs(ry), nodata: img.getGDALNoData() };
+}
+
 /**
  * DSM della Svizzera (edifici, alberi): swissSURFACE3D Raster a 0,5 m, COG da 1 km² in EPSG:2056 letti per intero
  * (~130 KB) solo dove serve a una tessera. L'indice (anno e indirizzo di ogni km²) viene dal catalogo STAC di
@@ -55,7 +93,14 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
   const id = 'ch-dsm-05';
   const gate = new Semaphore(4);
   const index = new Map<string, Promise<string | null>>(); // `E-N` → URL
-  const grids = new LruCache<string, Promise<Grid | null>>(8); // 8 × 16 MB
+  /** File compressi (~130 KB): rivederli non costa rete. */
+  const files = new LruCache<string, Promise<ArrayBuffer>>(250);
+  /** Griglie decodificate per passo (0,5 / 1 / 2 m): 6 × 16 MB, 30 × 4 MB, 120 × 1 MB al massimo. */
+  const grids = {
+    1: new LruCache<string, Promise<Grid | null>>(6),
+    2: new LruCache<string, Promise<Grid | null>>(30),
+    4: new LruCache<string, Promise<Grid | null>>(120),
+  };
 
   /** Un'unica richiesta STAC per i chilometri non ancora noti nel riquadro. */
   function hrefs(b: Bbox, c: ReturnType<typeof lv95Cells>): Promise<Map<string, string | null>> {
@@ -80,21 +125,34 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
     return Promise.all(keys.map(async (k) => [k, await index.get(k)!] as const)).then((a) => new Map(a));
   }
 
-  function grid(key: string, href: string): Promise<Grid | null> {
-    let p = grids.get(key);
+  function file(key: string, href: string): Promise<ArrayBuffer> {
+    let p = files.get(key);
     if (!p) {
-      p = gate
-        .run(async () => {
-          const res = await fetch(href);
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          return decodeGeoTiff(await res.arrayBuffer());
-        })
+      p = gate.run(async () => {
+        const res = await fetch(href);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.arrayBuffer();
+      });
+      p.catch(() => files.delete(key));
+      files.set(key, p);
+    }
+    return p;
+  }
+
+  function grid(key: string, href: string, tier: 1 | 2 | 4): Promise<Grid | null> {
+    const cache = grids[tier];
+    let p = cache.get(key);
+    if (!p) {
+      p = file(key, href)
+        // `decode` stacca il buffer (worker): se ne passa una copia
+        .then((buf) => decode(buf.slice(0)))
+        .then((g) => downsample(g, tier))
         .catch((err) => {
-          grids.delete(key);
+          cache.delete(key);
           onError?.(id, err);
           return null;
         });
-      grids.set(key, p);
+      cache.set(key, p);
     }
     return p;
   }
@@ -113,7 +171,7 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
         const loaded = new Map<string, Grid>();
         await Promise.all(
           [...found].map(async ([k, href]) => {
-            const g = href ? await grid(k, href) : null;
+            const g = href ? await grid(k, href, tierFor(z)) : null;
             if (g) loaded.set(k, g);
           }),
         );
