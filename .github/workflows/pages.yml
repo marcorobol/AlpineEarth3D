@@ -39,6 +39,10 @@ jobs:
           # Chiave ArcGIS Location Platform (secret ESRI_API_KEY, impostato dall'utente; privilegio
           # Basemaps, limitata al dominio del sito). Se manca, fuori dalle ortofoto ufficiali resta Sentinel-2 10 m.
           VITE_ESRI_API_KEY: ${{ secrets.ESRI_API_KEY }}
+          # Token Cesium ion (secret CESIUM_ION_TOKEN, impostato dall'utente, ristretto alla pagina del sito e agli asset
+          # 96188 e 2275207). Finisce nel JS pubblico di cesium.html: la restrizione lato ion è l'unica protezione.
+          # Se manca, nella vista Cesium non compaiono gli strati ion (edifici OSM, mesh Google).
+          VITE_CESIUM_ION_TOKEN: ${{ secrets.CESIUM_ION_TOKEN }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
