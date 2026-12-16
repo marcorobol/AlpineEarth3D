@@ -146,7 +146,7 @@ Il bucket (`npx wrangler r2 bucket create alpine-earth-dem`) va creato prima del
 
 Con `npm run dev` aperto: http://localhost:5173/cesium.html (anche dal Menu, "Apri questa vista nel prototipo CesiumJS"). Stesso DEM HD e stesse ortofoto; parametri `?m=129|257` (campioni per lato dell'heightmap), `?sse=2` (errore ammesso in pixel), `?terrain=hd|mapterhorn`; l'hash è quello di MapLibre. Misure a confronto: `node scripts/compare-renderers.mjs` (risultati in PROJECT.md).
 
-Pannello «Strati» nella vista Cesium: scelta delle fotografie (stessi insiemi di MapLibre), **Pendenze**, **Sole e ombre** (timeline con data e ora del luogo, sole nel cielo, stessi calcoli dal DEM di MapLibre) e, in Svizzera, i **3D Tiles di swisstopo** (edifici, ponti e funivie, vegetazione: gratuiti e senza chiave, vedi SOURCES.md). Non serve nessun token Cesium ion; con `VITE_CESIUM_ION_TOKEN` in `.env.local` (solo sviluppo locale, piano Community per uso personale non commerciale) compaiono anche gli edifici OSM e la mesh fotorealistica di Google tramite ion.
+Interfaccia nella vista Cesium (stessi componenti di MapLibre; 2026-12-15): ricerca, pulsanti a destra (nomi, sentieri, strade, edifici e alberi), Livelli, Menu e attribuzioni compatte. Livelli: scelta delle fotografie (stessi insiemi di MapLibre), **Pendenze**, **Sole e ombre** (timeline con data e ora del luogo, sole nel cielo, stessi calcoli dal DEM di MapLibre) e, in Svizzera, i **3D Tiles di swisstopo** (edifici, ponti e funivie, vegetazione: gratuiti e senza chiave, vedi SOURCES.md). Non serve nessun token Cesium ion; con `VITE_CESIUM_ION_TOKEN` in `.env.local` (solo sviluppo locale, piano Community per uso personale non commerciale) compaiono anche gli edifici OSM e la mesh fotorealistica di Google tramite ion.
 
 ## Controlli qualità
 
@@ -184,6 +184,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
 
 ### Pendenze
+- «Edifici e alberi in rilievo» (DSM): Trentino (~1,6 m, archivi propri), Alto Adige (WCS provinciale, 0,5/2,5 m) e Svizzera (swissSURFACE3D Raster 0,5 m di swisstopo, OGD, © swisstopo), quest'ultima letta a richiesta dai COG con richieste Range e solo da zoom 16: nessun archivio proprio, nessun download preventivo, circa 8–10 MB per una vista a Zermatt a z16. Non funziona offline.
 - Interruttore "Pendenze" nella colonna a destra: inclinazione calcolata nel browser dal DTM (terreno nudo), anche quando edifici e alberi sono visualizzati in rilievo. Con il DSM visibile possono servire richieste aggiuntive per il DTM. Si accende insieme l'ombreggiatura.
 - Legenda accanto a Livelli, solo con lo strato acceso: striscia delle classi in gradi e pulsante per alternare "Pendenza" (verde → viola) e ">30°" (sotto i 30° si vedono le foto). La scelta resta salvata; cambiarla ricolora le tessere già calcolate.
 - La colorazione predefinita è «>30°»; una scelta precedente salvata nel browser viene mantenuta. La pendenza è stimata su circa 10 m, da zoom 10 in su. È indicativa: non serve a valutare il rischio di valanghe.
