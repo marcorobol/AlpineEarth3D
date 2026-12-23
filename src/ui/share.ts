@@ -11,7 +11,17 @@ export async function shareLink(
   data: { title: string; url: string },
   nav: ShareNavigator = navigator,
   legacy: (text: string) => boolean = legacyCopy,
+  image: File | null = null,
 ): Promise<ShareResult> {
+  // Con l'immagine il link va nel testo: diverse app, quando c'è un file, scartano il campo `url`.
+  if (image && typeof nav.share === 'function' && nav.canShare?.({ files: [image] })) {
+    try {
+      await nav.share({ title: data.title, text: data.url, files: [image] });
+      return 'shared';
+    } catch (err) {
+      if ((err as DOMException)?.name === 'AbortError') return 'cancelled';
+    }
+  }
   if (typeof nav.share === 'function' && (!nav.canShare || nav.canShare(data))) {
     try {
       await nav.share(data);

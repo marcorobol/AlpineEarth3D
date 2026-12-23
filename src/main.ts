@@ -53,7 +53,8 @@ import { ICON } from './ui/icons';
 import { confirmDialog } from './ui/confirmDialog';
 import { MenuSheet } from './ui/menuSheet';
 import { LayersSheet } from './ui/layersSheet';
-import { shareLink } from './ui/share';
+import { legacyCopy, shareLink } from './ui/share';
+import { snapshot } from './map/snapshot';
 import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
@@ -886,7 +887,10 @@ function shareView(): void {
     trackName: mine?.name,
   });
   const what = mine ? 'Link copiato: contiene anche la traccia.' : routeCard.selected ? 'Link copiato, con l’itinerario scelto.' : 'Link della vista copiato.';
-  void shareLink({ title: `${mine?.name ?? (title.placeName || 'Alpine Earth 3D')} · Alpine Earth 3D`, url }).then((r) => {
+  const credit = document.querySelector<HTMLElement>('.maplibregl-ctrl-attrib .credits-owners')?.textContent ?? '© OpenStreetMap';
+  const data = { title: `${mine?.name ?? (title.placeName || 'Alpine Earth 3D')} · Alpine Earth 3D`, url };
+  void snapshot(map, `Alpine Earth 3D · ${credit}`).then(async (image) => {
+    const r = await shareLink(data, navigator, legacyCopy, image);
     if (r === 'copied') notices.message('condividi', what, 4000);
     else if (r === 'failed') notices.message('condividi', 'Condivisione non riuscita: riprova da un browser che permette di copiare negli appunti.');
   });
