@@ -33,6 +33,21 @@ export function topOpacity(mmh: number): number {
   return mmh < 0.1 ? 0 : 0.18 + 0.6 * Math.sqrt(Math.min(mmh, MAX_MMH) / MAX_MMH);
 }
 
+/**
+ * La pioggia si disegna in un'immagine più piccola e poi si ingrandisce: è sfumata, e il costo cresce con i pixel
+ * (su un telefono con 3 pixel per punto erano ~1 milione di pixel con ~280 campioni ciascuno). Mentre la mappa si
+ * muove, ancora più piccola e con meno campioni. Valori: pixel per punto CSS e campioni lungo lo sguardo.
+ */
+const STILL = { scale: 0.6, steps: 72 };
+const MOVING = { scale: 0.3, steps: 32 };
+
+const COPY_FRAG = `#version 300 es
+precision mediump float;
+in vec2 v_ndc;
+out vec4 color;
+uniform sampler2D u_image;
+void main() { color = texture(u_image, v_ndc * 0.5 + 0.5); }`;
+
 const VERT = `#version 300 es
 out vec2 v_ndc;
 void main() {
@@ -52,16 +67,10 @@ uniform sampler2D u_heights; // quota in metri
 uniform float u_half;        // semilato della griglia
 uniform float u_top;
 uniform float u_streaks;
+uniform int u_steps;
 
 float ground(vec2 p) {
-  vec2 uv = p / (u_half * ${HEIGHTS_SPAN}.0 * 2.0) + 0.5;
-  ivec2 s = textureSize(u_heights, 0);
-  vec2 q = clamp(uv * vec2(s) - 0.5, vec2(0.0), vec2(s - 1) - 0.001);
-  ivec2 i = ivec2(q);
-  vec2 f = q - vec2(i);
-  float a = texelFetch(u_heights, i, 0).r, b = texelFetch(u_heights, i + ivec2(1, 0), 0).r;
-  float c = texelFetch(u_heights, i + ivec2(0, 1), 0).r, d = texelFetch(u_heights, i + ivec2(1, 1), 0).r;
-  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  return texture(u_heights, p / (u_half * ${HEIGHTS_SPAN}.0 * 2.0) + 0.5).r;
 }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
@@ -77,17 +86,16 @@ void main() {
   float near = max(max(tmin.x, tmin.y), max(tmin.z, 0.0));
   float far = min(min(tmax.x, tmax.y), tmax.z);
   if (far <= near) discard;
-  float jitter = hash(gl_FragCoord.xy);
+  float jitter = 0.25 + 0.5 * hash(gl_FragCoord.xy);
   // Montagne fra la camera e la griglia.
-  for (int i = 0; i < 64; i++) {
-    vec3 p = o + d * (near * (float(i) + jitter) / 64.0);
+  for (int i = 0; i < 20; i++) {
+    vec3 p = o + d * (near * (float(i) + jitter) / 20.0);
     if (p.z < ground(p.xy)) discard;
   }
-  const int STEPS = 220;
-  float dt = (far - near) / float(STEPS);
+  float dt = (far - near) / float(u_steps);
   float vertical = d.z * d.z;
   float tau = 0.0, snow = 0.0;
-  for (int i = 0; i < STEPS; i++) {
+  for (int i = 0; i < u_steps; i++) {
     vec3 p = o + d * (near + dt * (float(i) + jitter));
     float g = ground(p.xy);
     if (p.z < g) break;
@@ -157,18 +165,28 @@ export class RainVolumeLayer implements maplibregl.CustomLayerInterface {
   streaks = true;
   private gl?: WebGL2RenderingContext;
   private program?: WebGLProgram;
+  private copy?: WebGLProgram;
   private textures: WebGLTexture[] = [];
+  private image?: { texture: WebGLTexture; buffer: WebGLFramebuffer; width: number; height: number };
+  private drawn = '';
+  private version = 0;
+  private map?: maplibregl.Map;
+  /** A mappa ferma si ridisegna una volta in qualità piena. */
+  private readonly refine = (): void => this.map?.triggerRepaint();
   private field?: RainField;
   private dirty = true;
 
   setField(field: RainField): void {
     this.field = field;
     this.dirty = true;
+    this.version++;
   }
 
-  onAdd(_map: maplibregl.Map, context: WebGLRenderingContext | WebGL2RenderingContext): void {
+  onAdd(map: maplibregl.Map, context: WebGLRenderingContext | WebGL2RenderingContext): void {
     const gl = context as WebGL2RenderingContext;
     this.gl = gl;
+    this.map = map;
+    map.on('moveend', this.refine);
     const shader = (type: number, src: string): WebGLShader => {
       const s = gl.createShader(type)!;
       gl.shaderSource(s, src);
@@ -176,19 +194,29 @@ export class RainVolumeLayer implements maplibregl.CustomLayerInterface {
       if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader non compilato');
       return s;
     };
-    const program = gl.createProgram();
-    gl.attachShader(program, shader(gl.VERTEX_SHADER, VERT));
-    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, FRAG));
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'programma non collegato');
-    this.program = program;
+    const link = (frag: string): WebGLProgram => {
+      const program = gl.createProgram();
+      gl.attachShader(program, shader(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(program, shader(gl.FRAGMENT_SHADER, frag));
+      gl.linkProgram(program);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? 'programma non collegato');
+      return program;
+    };
+    this.program = link(FRAG);
+    this.copy = link(COPY_FRAG);
     this.textures = [gl.createTexture(), gl.createTexture()];
     this.dirty = true;
   }
 
   onRemove(): void {
+    this.map?.off('moveend', this.refine);
     for (const t of this.textures) this.gl?.deleteTexture(t);
-    if (this.program) this.gl?.deleteProgram(this.program);
+    for (const p of [this.program, this.copy]) if (p) this.gl?.deleteProgram(p);
+    if (this.image) {
+      this.gl?.deleteTexture(this.image.texture);
+      this.gl?.deleteFramebuffer(this.image.buffer);
+      this.image = undefined;
+    }
   }
 
   private upload(gl: WebGL2RenderingContext, f: RainField): void {
@@ -197,50 +225,110 @@ export class RainVolumeLayer implements maplibregl.CustomLayerInterface {
       cells[i * 4] = Math.round(topOpacity(f.mmh[i]) * 255);
       cells[i * 4 + 1] = f.snow[i] ? 255 : 0;
     }
-    const set = (unit: number, internal: number, size: number, format: number, type: number, data: ArrayBufferView): void => {
+    const set = (unit: number, internal: number, size: number, format: number, type: number, data: ArrayBufferView, filter: number): void => {
       gl.activeTexture(gl.TEXTURE0 + unit);
       gl.bindTexture(gl.TEXTURE_2D, this.textures[unit]);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       gl.texImage2D(gl.TEXTURE_2D, 0, internal, size, size, 0, format, type, data);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     };
-    set(0, gl.RGBA8, f.n, gl.RGBA, gl.UNSIGNED_BYTE, cells);
-    set(1, gl.R32F, f.m, gl.RED, gl.FLOAT, f.heights);
+    set(0, gl.RGBA8, f.n, gl.RGBA, gl.UNSIGNED_BYTE, cells, gl.NEAREST);
+    // R16F si può filtrare in hardware: una lettura invece di quattro; al di sopra di 2000 m il passo è 2 m.
+    set(1, gl.R16F, f.m, gl.RED, gl.FLOAT, f.heights, gl.LINEAR);
     this.dirty = false;
   }
 
-  render(context: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput): void {
+  /** Disegna la pioggia nell'immagine ridotta, solo se vista, dati o qualità sono cambiati. */
+  prerender(context: WebGLRenderingContext | WebGL2RenderingContext, args: maplibregl.CustomRenderMethodInput): void {
     const gl = context as WebGL2RenderingContext;
     const f = this.field;
-    if (!f || !this.program) return;
+    const map = this.map;
+    if (!f || !this.program || !map) return;
+    const q = map.isMoving() ? MOVING : STILL;
+    const canvas = map.getCanvas();
+    const scale = Math.min(1, (q.scale * canvas.clientWidth) / canvas.width);
+    const width = Math.max(1, Math.round(canvas.width * scale));
+    const height = Math.max(1, Math.round(canvas.height * scale));
+    const matrix = args.defaultProjectionData.mainMatrix as ArrayLike<number>;
+    const key = `${this.version}|${q.steps}|${width}x${height}|${this.streaks}|${Array.prototype.join.call(matrix, ',')}`;
+    if (key === this.drawn) return;
+    this.drawn = key;
+
+    const previous = gl.getParameter(gl.FRAMEBUFFER_BINDING) as WebGLFramebuffer | null;
+    const viewport = gl.getParameter(gl.VIEWPORT) as Int32Array;
+    if (!this.image || this.image.width !== width || this.image.height !== height) this.resize(gl, width, height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.image!.buffer);
+    gl.viewport(0, 0, width, height);
+    gl.disable(gl.SCISSOR_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.colorMask(true, true, true, true);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
     gl.useProgram(this.program);
     if (this.dirty) this.upload(gl, f);
     const centre = maplibregl.MercatorCoordinate.fromLngLat([f.lng, f.lat], 0);
     const s = centre.meterInMercatorCoordinateUnits();
     const local = [s, 0, 0, 0, 0, s, 0, 0, 0, 0, s, 0, centre.x, centre.y, 0, 1];
-    const inv = invert4(multiply4(args.defaultProjectionData.mainMatrix as ArrayLike<number>, local));
+    const inv = invert4(multiply4(matrix, local));
     const u = (name: string): WebGLUniformLocation | null => gl.getUniformLocation(this.program!, name);
     gl.uniformMatrix4fv(u('u_inv'), false, Float32Array.from(inv));
     gl.uniform1f(u('u_half'), (f.n * f.cellM) / 2);
     gl.uniform1f(u('u_top'), f.top);
     gl.uniform1f(u('u_streaks'), this.streaks ? 1 : 0);
+    gl.uniform1i(u('u_steps'), q.steps);
     this.textures.forEach((t, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
       gl.bindTexture(gl.TEXTURE_2D, t);
     });
     gl.uniform1i(u('u_cells'), 0);
     gl.uniform1i(u('u_heights'), 1);
+    this.quad(gl, false);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, previous);
+    gl.viewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+  }
+
+  render(context: WebGLRenderingContext | WebGL2RenderingContext): void {
+    const gl = context as WebGL2RenderingContext;
+    if (!this.copy || !this.image || !this.drawn) return;
+    gl.useProgram(this.copy);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.image.texture);
+    gl.uniform1i(gl.getUniformLocation(this.copy, 'u_image'), 0);
+    this.quad(gl, true);
+  }
+
+  private quad(gl: WebGL2RenderingContext, blend: boolean): void {
     gl.bindVertexArray(null);
     gl.disable(gl.DEPTH_TEST);
     gl.disable(gl.CULL_FACE);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (blend) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    } else gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  private resize(gl: WebGL2RenderingContext, width: number, height: number): void {
+    if (this.image) {
+      gl.deleteTexture(this.image.texture);
+      gl.deleteFramebuffer(this.image.buffer);
+    }
+    const texture = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+    const buffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    this.image = { texture, buffer, width, height };
   }
 }
