@@ -712,6 +712,7 @@ const strava = new StravaController({
   show: { tracks: state.stravaTracks, heat: state.stravaHeat },
   // Sopra foto e sentieri, sotto i nomi.
   beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
+  onShare: () => shareView(),
 });
 map.on('style.load', () => strava.applyToStyle());
 void strava.init();
@@ -871,7 +872,7 @@ const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.
 
 /** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
 function shareView(): void {
-  const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : myActivities.selectedTrack();
+  const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack());
   const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
     flags: { ...state, terrainDsm: state.terrain === 'dsm' },

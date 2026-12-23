@@ -15,6 +15,8 @@ export interface StravaControllerOptions {
   show: { tracks: boolean; heat: boolean };
   /** Strato prima del quale inserire le tracce (i nomi restano sopra). */
   beforeLayer(): string | undefined;
+  /** Pulsante «Condividi questa traccia» nella scheda (solo su azione dell'utente; termini in SOURCES.md). */
+  onShare?(): void;
 }
 
 /**
@@ -30,7 +32,7 @@ export class StravaController {
   private syncing = false;
 
   constructor(private readonly o: StravaControllerOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer });
+    this.overlay = new TrackOverlay({ map: o.map, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer, onShare: o.onShare });
   }
 
   async init(): Promise<void> {
@@ -121,6 +123,10 @@ export class StravaController {
         ? 'Scollegato: autorizzazione revocata e attività cancellate da questo browser.'
         : 'Attività e token cancellati da questo browser; la revoca su Strava non è stata confermata: puoi farla da strava.com/settings/apps.',
     });
+  }
+
+  selectedTrack(): { name: string; coords: [number, number][] } | null {
+    return this.overlay.selectedTrack();
   }
 
   fit(): void {
