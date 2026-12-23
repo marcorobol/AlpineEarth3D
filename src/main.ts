@@ -57,6 +57,9 @@ import { legacyCopy, shareLink } from './ui/share';
 import { snapshot } from './map/snapshot';
 import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
+import { WeatherCard } from './weather/weatherCard';
+import { WeatherLayers } from './weather/weatherLayers';
+import { elevationAt } from './weather/elevation';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
 import { C2C_ALPINE_ARCHIVE, C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
@@ -1398,6 +1401,24 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'e') map.easeTo({ bearing: map.getBearing() + 15, duration: 200 });
   if (e.key === 'w') map.easeTo({ pitch: Math.min(85, map.getPitch() + 5), duration: 200 });
   if (e.key === 's') map.easeTo({ pitch: Math.max(0, map.getPitch() - 5), duration: 200 });
+});
+
+// Meteo: pioggia e vento sul terreno (con la barra delle ore) e scheda del punto al centro.
+const weatherLayers = new WeatherLayers(map, activeHd, () => map.getStyle().layers.find((l) => l.type === 'symbol')?.id, (t) => notices.message('meteo', t, 10_000));
+document.querySelector('.bottom-tools')!.append(weatherLayers.bar);
+const [weatherButton] = rail.addToggles([
+  { label: 'Meteo (previsioni al centro della vista)', icon: ICON.weather, on: false, onChange: (on) => (on ? weatherCard.open() : weatherCard.close()) },
+]);
+const weatherCard: WeatherCard = new WeatherCard({
+  map,
+  elevationAt: (lng, lat) => elevationAt(activeHd(), lng, lat),
+  placeName: () => title.placeName,
+  layersOn: () => weatherLayers.active,
+  toggleLayers: () => {
+    weatherLayers.setOn(!weatherLayers.active);
+    weatherCard.close(); // la scheda copre la mappa (sul telefono tutta la parte bassa)
+  },
+  onClose: () => weatherButton.setAttribute('aria-pressed', 'false'),
 });
 
 // Traccia o itinerario arrivati con il link.

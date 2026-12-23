@@ -1970,3 +1970,32 @@ output,
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Meteo: scheda del punto. */
+.weather-title { display: block; font-size: 15px; }
+.weather-sub, .weather-credit { font-size: 11.5px; color: var(--notte-2); }
+.weather-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 8px 0; }
+.weather-day { display: flex; flex-direction: column; align-items: center; padding: 4px 0; border: 0; border-radius: var(--r-s); background: none; font: inherit; font-size: 11px; color: inherit; cursor: pointer; }
+.weather-day[aria-pressed='true'] { background: rgba(29, 42, 54, 0.1); }
+.weather-icon { font-size: 18px; line-height: 1.3; }
+.weather-wet { color: #1f5fbf; white-space: nowrap; }
+.weather-hours { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.weather-hours th, .weather-hours td { padding: 2px 3px; text-align: right; white-space: nowrap; }
+.weather-hours thead th { font-weight: 600; color: var(--notte-2); font-size: 11px; }
+
+/* Meteo: barra delle ore della pioggia e del vento sulla mappa. */
+.weather-bar { flex: 1 1 260px; max-width: 460px; padding: 6px 10px; border-radius: var(--r-m); background: var(--calcare); backdrop-filter: var(--blur); box-shadow: var(--shadow); font-size: 12px; }
+.weather-bar[hidden] { display: none; }
+.weather-bar-head { display: flex; align-items: center; gap: 8px; }
+.weather-when { white-space: nowrap; }
+.weather-bar-note { flex: 1; min-width: 0; color: var(--notte-2); }
+.weather-slider { width: 100%; }
+.weather-legend { display: flex; align-items: center; gap: 6px; color: var(--notte-2); font-size: 11px; }
+.weather-ramp { flex: none; width: 48px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, rgba(115, 178, 242, 0.35), rgb(26, 56, 158)); }
+
+/* Sul telefono la barra del meteo occupa la larghezza e prende il posto di Livelli, come la timeline del sole. */
+@media (max-width: 760px) {
+  body.weather-on .layers:not(.menu) { display: none; }
+  body.weather-on .bottom-tools { flex: 1; flex-wrap: wrap; }
+  .weather-bar { flex: 1 1 100%; max-width: none; }
+}
