@@ -80,10 +80,13 @@ export function freePadding(map: { width: number; height: number }, card: { left
 export class SkitourCard {
   private card: OpenCard | null = null;
   private request = 0;
+  /** Itinerario della scheda aperta, per il link di condivisione (`a.`, `s.`, `f.` + id). */
+  selected: string | null = null;
 
   constructor(
     private readonly map: maplibregl.Map,
     private readonly workerUrl: string | undefined,
+    private readonly onShare: () => void = () => undefined,
   ) {
     map.on('click', (e) => this.open(e));
     closeOnOtherCard(this, () => this.close());
@@ -104,12 +107,44 @@ export class SkitourCard {
       [e.point.x + 6, e.point.y + 6],
     ];
     const f = this.map.queryRenderedFeatures(box, { layers })[0];
-    if (!f) return;
+    if (f) this.showFeature(f, e.lngLat);
+  }
+
+  /**
+   * Riapre l'itinerario di un link condiviso: servono le tessere dell'inquadratura, quindi si riprova alle pause della
+   * mappa. La vista non si sposta. Restituisce false se l'itinerario non c'è in questa vista.
+   */
+  async openRoute(code: string): Promise<boolean> {
+    const [kind, id] = code.split('.');
+    const source = kind === 'a' ? ALPINE_SOURCE_ID : kind === 'f' ? SKITOUR_FR_SOURCE_ID : SKITOURS_SOURCE_ID;
+    const same: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], Number(id)];
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await new Promise<void>((done) => {
+        const t = setTimeout(done, 5000);
+        void this.map.once('idle', () => {
+          clearTimeout(t);
+          done();
+        });
+        this.map.triggerRepaint();
+      });
+      if (!this.map.getSource(source)) continue;
+      for (const sourceLayer of ['point', 'start', 'track']) {
+        const [f] = this.map.querySourceFeatures(source, { sourceLayer, filter: same });
+        if (!f) continue;
+        this.showFeature({ source, properties: f.properties } as maplibregl.MapGeoJSONFeature);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private showFeature(f: maplibregl.MapGeoJSONFeature, at?: maplibregl.LngLat): void {
     if (f.source === SKITOUR_FR_SOURCE_ID) {
       const fp = f.properties as SkitourFrProps;
       this.show(skitourFrContent(fp));
       this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
-      this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), e.lngLat);
+      this.selected = `f.${Number(fp.id)}`;
+      if (at) this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), at);
       return;
     }
     if (f.source === ALPINE_SOURCE_ID) {
@@ -117,7 +152,8 @@ export class SkitourCard {
       const outings = h('div', { class: 'skitour-outings' }, []);
       this.show(alpineContent(ap, outings));
       this.select(selectedLayers(ALPINE_SOURCE_ID, Number(ap.id), 'point'));
-      this.reveal(ALPINE_SOURCE_ID, Number(ap.id), e.lngLat);
+      this.selected = `a.${Number(ap.id)}`;
+      if (at) this.reveal(ALPINE_SOURCE_ID, Number(ap.id), at);
       if (this.workerUrl) void this.loadOutings(ap.id, outings);
       return;
     }
@@ -138,12 +174,14 @@ export class SkitourCard {
     ]);
     this.show(content);
     this.select(selectedLayers(SKITOURS_SOURCE_ID, Number(p.id), 'point'));
-    this.reveal(SKITOURS_SOURCE_ID, Number(p.id), e.lngLat);
+    this.selected = `s.${Number(p.id)}`;
+    if (at) this.reveal(SKITOURS_SOURCE_ID, Number(p.id), at);
     if (this.workerUrl) void this.loadOutings(p.id, outings);
   }
 
   private show(content: HTMLElement): void {
     this.close();
+    content.append(h('button', { type: 'button', class: 'card-share', onclick: this.onShare }, ['Condividi questo itinerario']));
     // Sui telefoni la scheda è un foglio in basso come il menu Livelli, e trascinarla giù la chiude.
     this.card = openBottomCard(this.map, content, 'Itinerario scelto', this, () => {
       this.card = null;
@@ -247,6 +285,7 @@ export class SkitourCard {
 
   private clearTracks(): void {
     this.request++;
+    this.selected = null;
     for (const id of SELECTED_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of OUTINGS_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(OUTINGS_SOURCE_ID)) this.map.removeSource(OUTINGS_SOURCE_ID);

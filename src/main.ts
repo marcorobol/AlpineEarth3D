@@ -54,6 +54,8 @@ import { confirmDialog } from './ui/confirmDialog';
 import { MenuSheet } from './ui/menuSheet';
 import { LayersSheet } from './ui/layersSheet';
 import { shareLink } from './ui/share';
+import { buildShareUrl, parseShareHash } from './lib/shareState';
+import { SharedTrack } from './map/sharedTrack';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
 import { C2C_ALPINE_ARCHIVE, C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
@@ -185,6 +187,28 @@ const state: AppState = (() => {
     return { ...defaults };
   }
 })();
+// Link condiviso: terreno, strati e traccia stanno dopo «&» nell'hash. Si applicano allo stato di questa visita e si
+// tolgono dall'indirizzo, prima che MapLibre lo legga. Un link incollato in una scheda già aperta la ricarica.
+window.addEventListener('hashchange', () => {
+  if (location.hash.includes('&')) location.reload();
+});
+const shared = parseShareHash(location.hash);
+if (shared.extra) {
+  history.replaceState(history.state, '', `${location.pathname}${location.search}${shared.view}`);
+  const x = shared.extra;
+  if (IMAGERY_SETS.some((s) => s.id === x.set)) {
+    state.imagerySet = x.set!;
+    if (x.set !== RELIEF_SET_ID) state.photoSet = x.set!;
+  }
+  if (x.flags) {
+    const { terrainDsm, ...on } = x.flags;
+    Object.assign(state, on, { terrain: terrainDsm ? 'dsm' : 'hd' });
+    if (state.ski && state.alpine) state.alpine = false;
+  }
+  if (SPORTS.some((s) => s.id === x.sport)) state.sport = x.sport as Sport;
+  if (LIGHT_MODES.includes(x.light as LightMode)) state.light = x.light as LightMode;
+  if (SLOPE_PALETTES.some((s) => s.id === x.palette)) state.slopePalette = x.palette!;
+}
 /** Mappa topografica (relief), ortofoto (photo) oppure ortofoto con l'ombreggiatura del rilievo (both). */
 type ShadeMode = 'relief' | 'both' | 'photo';
 /** Simulatore del sole: giorno e ora scelti (nel fuso Europe/Rome) e punto di cui si calcola il sole (centro della vista). */
@@ -196,6 +220,11 @@ let sunZone = timeZoneAt(46.1, 11.1);
 /** L'utente ha scelto data o ora: allora non si riportano più all'«adesso» del luogo. */
 let sunTouched = false;
 const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+if (shared.extra?.sunDay && shared.extra.sunMinutes !== undefined) {
+  sunDay = shared.extra.sunDay;
+  sunMinutes = shared.extra.sunMinutes;
+  sunTouched = true;
+}
 /** localStorage, se il browser lo concede (può lanciare un errore con i cookie bloccati). */
 function browserStorage(): Storage | null {
   try {
@@ -331,11 +360,7 @@ const rail = new ControlRail(
   {
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     locate: () => myLocation.toggle(),
-    share: () =>
-      void shareLink({ title: `${title.placeName || 'Alpine Earth 3D'} · Alpine Earth 3D`, url: location.href }).then((r) => {
-        if (r === 'copied') notices.message('condividi', 'Link della vista copiato.', 4000);
-        else if (r === 'failed') notices.message('condividi', 'Condivisione non riuscita: copia l’indirizzo dalla barra del browser.');
-      }),
+    share: () => shareView(),
   },
 );
 
@@ -655,6 +680,7 @@ const myActivities = new MyActivitiesController({
   panel: myPanel,
   store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
   show: { tracks: state.myTracks, heat: state.myHeat },
+  onShare: () => shareView(),
   beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
   confirm: confirmDialog,
 });
@@ -840,7 +866,30 @@ function applyAlpine(): void {
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
-new SkitourCard(map, WORKER_URL);
+const routeCard = new SkitourCard(map, WORKER_URL, () => shareView());
+const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)), () => shareView());
+
+/** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
+function shareView(): void {
+  const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : myActivities.selectedTrack();
+  const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
+    set: state.imagerySet,
+    flags: { ...state, terrainDsm: state.terrain === 'dsm' },
+    sport: state.sport,
+    light: state.light,
+    palette: state.slopePalette,
+    sunDay,
+    sunMinutes,
+    route: routeCard.selected ?? undefined,
+    track: mine?.coords,
+    trackName: mine?.name,
+  });
+  const what = mine ? 'Link copiato: contiene anche la traccia.' : routeCard.selected ? 'Link copiato, con l’itinerario scelto.' : 'Link della vista copiato.';
+  void shareLink({ title: `${mine?.name ?? (title.placeName || 'Alpine Earth 3D')} · Alpine Earth 3D`, url }).then((r) => {
+    if (r === 'copied') notices.message('condividi', what, 4000);
+    else if (r === 'failed') notices.message('condividi', 'Condivisione non riuscita: riprova da un browser che permette di copiare negli appunti.');
+  });
+}
 
 /**
  * Ricarica le sorgenti del terreno HD (rilievo e ombreggiatura) senza ricostruire lo stile: MapLibre segna le tessere
@@ -1345,6 +1394,13 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'w') map.easeTo({ pitch: Math.min(85, map.getPitch() + 5), duration: 200 });
   if (e.key === 's') map.easeTo({ pitch: Math.max(0, map.getPitch() - 5), duration: 200 });
 });
+
+// Traccia o itinerario arrivati con il link.
+if (shared.extra?.track) sharedTrack.show(shared.extra.track, shared.extra.trackName);
+if (shared.extra?.route)
+  void routeCard.openRoute(shared.extra.route).then((ok) => {
+    if (!ok) notices.message('condivisione', 'L’itinerario del link non è disponibile in questa vista.', 10_000);
+  });
 
 // Posizione condivisa da un'altra app (menu Condividi di Android, link geo:): volo e segnaposto.
 const sharedPin = new SharedPin(map);

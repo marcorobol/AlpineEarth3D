@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import { SELECTED_COLOR } from '../ui/skitourCard';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
+import { decodePolyline } from '../strava/polyline';
 import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
 import { trackLayers, trackSource, type TrackLayerIds } from './layers';
 
@@ -12,6 +13,8 @@ export interface TrackOverlayOptions {
   attribution?: string;
   /** Strato prima del quale inserire le tracce (i nomi restano sopra). */
   beforeLayer(): string | undefined;
+  /** Se c'è, la scheda dell'attività ha il pulsante «Condividi questa traccia». */
+  onShare?(): void;
 }
 
 /**
@@ -22,6 +25,8 @@ export class TrackOverlay {
   private data: GeoJSON.FeatureCollection<GeoJSON.LineString, TrackProps> = { type: 'FeatureCollection', features: [] };
   private readonly map: maplibregl.Map;
   private card: OpenCard | null = null;
+  private list: ActivitySummary[] = [];
+  private selectedId: string | null = null;
 
   constructor(private readonly o: TrackOverlayOptions) {
     this.map = o.map;
@@ -38,7 +43,14 @@ export class TrackOverlay {
     return this.data.features.length;
   }
 
+  /** Traccia della scheda aperta, [lng, lat], o null. */
+  selectedTrack(): { name: string; coords: [number, number][] } | null {
+    const a = this.selectedId === null ? undefined : this.list.find((x) => String(x.id) === this.selectedId);
+    return a ? { name: a.name, coords: decodePolyline(a.polyline) } : null;
+  }
+
   setActivities(list: ActivitySummary[]): void {
+    this.list = list;
     this.data = toFeatureCollection(list);
     if (!this.data.features.length) this.map.getCanvas().style.cursor = '';
     this.applyToStyle();
@@ -99,6 +111,7 @@ export class TrackOverlay {
       Number.isFinite(stravaId) && stravaId > 0
         ? h('a', { class: 'strava-view', href: `https://www.strava.com/activities/${stravaId}`, target: '_blank', rel: 'noopener' }, ['View on Strava'])
         : null,
+      this.o.onShare ? h('button', { type: 'button', class: 'card-share', onclick: this.o.onShare }, ['Condividi questa traccia']) : null,
     ]);
     // Scheda fissa a sinistra o in basso, come per gli itinerari: il fumetto sul punto del clic copriva la mappa.
     this.card?.close();
@@ -112,6 +125,7 @@ export class TrackOverlay {
   /** Traccia scelta più grossa, in giallo su bordo scuro come per gli itinerari (src/ui/skitourCard.ts, SELECTED_COLOR). */
   private select(id: string): void {
     this.clearSelected();
+    this.selectedId = id;
     const { source } = this.o.ids;
     const filter: maplibregl.ExpressionSpecification = ['==', ['to-string', ['get', 'id']], id];
     const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
@@ -121,6 +135,7 @@ export class TrackOverlay {
   }
 
   private clearSelected(): void {
+    this.selectedId = null;
     const { source } = this.o.ids;
     for (const id of [`${source}-selected`, `${source}-selected-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
   }

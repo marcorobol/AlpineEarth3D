@@ -1956,3 +1956,17 @@ output,
   color: inherit;
   text-decoration: underline;
 }
+
+/* «Condividi» nelle schede di itinerari e tracce. */
+.card-share {
+  display: block;
+  margin-top: 10px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--notte);
+  color: var(--calcare-solid);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}

@@ -41,6 +41,7 @@ export interface MyActivitiesOptions {
   show: { tracks: boolean; heat: boolean };
   beforeLayer(): string | undefined;
   confirm(o: { title: string; body: string[]; confirm: string }): Promise<boolean>;
+  onShare?(): void;
 }
 
 const num = (n: number) => n.toLocaleString('it-IT');
@@ -54,7 +55,7 @@ export class MyActivitiesController {
   private sized?: { list: ImportedActivity[]; chars: number };
 
   constructor(private readonly o: MyActivitiesOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer });
+    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare });
   }
 
   async init(): Promise<void> {
@@ -129,6 +130,10 @@ export class MyActivitiesController {
     this.list = [];
     this.overlay.setActivities([]);
     this.render();
+  }
+
+  selectedTrack(): { name: string; coords: [number, number][] } | null {
+    return this.overlay.selectedTrack();
   }
 
   fit(): void {
