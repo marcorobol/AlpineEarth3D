@@ -59,6 +59,8 @@ import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
 import { reloadAfterContextLoss } from './map/contextRecovery';
 import { WeatherCard } from './weather/weatherCard';
+import { SnowLayers } from './snow/snowLayers';
+import { COVERAGE_LAYER_ID } from './map/terrainCoverage';
 import { WeatherLayers } from './weather/weatherLayers';
 import { elevationAt } from './weather/elevation';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
@@ -139,6 +141,9 @@ interface AppState {
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
   slope: boolean;
   slopePalette: string;
+  /** Neve e neve bagnata dal satellite, sul terreno. */
+  snow: boolean;
+  wetSnow: boolean;
   /** Le mie attività Strava e importate. */
   stravaTracks: boolean;
   stravaHeat: boolean;
@@ -163,6 +168,8 @@ const defaults: AppState = {
   stats: false,
   slope: false,
   slopePalette: DEFAULT_SLOPE_PALETTE,
+  snow: false,
+  wetSnow: false,
   stravaTracks: true,
   stravaHeat: false,
   myTracks: true,
@@ -406,6 +413,18 @@ const sheet = new LayersSheet(
         syncShadeButtons();
       },
       sun: state.sun,
+      snow: state.snow,
+      wetSnow: state.wetSnow,
+      onSnow: (on) => {
+        state.snow = on;
+        save();
+        snowLayers.setOn('snow', on);
+      },
+      onWetSnow: (on) => {
+        state.wetSnow = on;
+        save();
+        snowLayers.setOn('wet', on);
+      },
       onSun: (on) => {
         state.sun = on;
         save();
@@ -1404,6 +1423,12 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'w') map.easeTo({ pitch: Math.min(85, map.getPitch() + 5), duration: 200 });
   if (e.key === 's') map.easeTo({ pitch: Math.max(0, map.getPitch() - 5), duration: 200 });
 });
+
+// Neve dal satellite: sul terreno, sotto curve, sentieri e nomi.
+const snowLayers: SnowLayers = new SnowLayers(map, WORKER_URL, () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined));
+document.querySelector('.bottom-tools')!.append(snowLayers.legend);
+if (state.snow) snowLayers.setOn('snow', true);
+if (state.wetSnow) snowLayers.setOn('wet', true);
 
 // Meteo: pioggia e vento sul terreno (con la barra delle ore) e scheda del punto al centro.
 const weatherLayers = new WeatherLayers(map, activeHd, () => map.getStyle().layers.find((l) => l.type === 'symbol')?.id, (t) => notices.message('meteo', t, 10_000));

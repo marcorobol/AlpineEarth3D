@@ -131,6 +131,7 @@ const RULES: { test: RegExp; credit: (full: string) => ShortCredit }[] = [
   { test: /Mapterhorn/, credit: () => ({ text: 'Mapterhorn' }) },
   { test: /\bEsri\b/, credit: () => ({ text: 'Powered by Esri (Vantor, Earthstar Geographics)', href: 'https://www.esri.com' }) },
   { test: /Kartverket/, credit: () => ({ text: 'Kartverket' }) },
+  { test: /Copernicus Land Monitoring/, credit: () => ({ text: 'Copernicus Land Monitoring' }) },
   { test: /Open-Meteo/, credit: () => ({ text: 'Open-Meteo.com', href: 'https://open-meteo.com' }) },
   { test: /OpenFreeMap/, credit: () => ({ text: 'OpenFreeMap' }) },
   { test: /OpenMapTiles/, credit: () => ({ text: 'OpenMapTiles' }) },

@@ -21,6 +21,11 @@ export interface SheetCallbacks {
     slope: boolean;
     /** Simulatore del sole: ombre portate in una data e a un'ora, con la timeline in basso. */
     sun: boolean;
+    /** Neve dal satellite (solo MapLibre: senza `onSnow` le schede non ci sono). */
+    snow?: boolean;
+    wetSnow?: boolean;
+    onSnow?(on: boolean): void;
+    onWetSnow?(on: boolean): void;
     onContours?(on: boolean): void;
     onSlope(on: boolean): void;
     onSun(on: boolean): void;
@@ -121,6 +126,8 @@ export class LayersSheet {
         ...(t.onContours ? [card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours ?? false, t.onContours)] : []),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
+        ...(t.onSnow ? [card('Neve', 'Ultimo passaggio del satellite', 'snow', t.snow ?? false, t.onSnow)] : []),
+        ...(t.onWetSnow ? [card('Neve bagnata', 'Dal radar, anche con le nuvole', 'wet-snow', t.wetSnow ?? false, t.onWetSnow)] : []),
       ]),
       h('h3', { class: 'set-group' }, ['Fotografie']),
     ];

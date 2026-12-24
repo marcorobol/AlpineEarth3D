@@ -1999,3 +1999,16 @@ output,
   body.weather-on .bottom-tools { flex: 1; flex-wrap: wrap; }
   .weather-bar { flex: 1 1 100%; max-width: none; }
 }
+
+/* Neve dal satellite: legenda con la data dell'ultimo passaggio. */
+.snow-legend { max-width: 320px; padding: 8px 12px; border-radius: var(--r-m); background: var(--calcare); backdrop-filter: var(--blur); box-shadow: var(--shadow); font-size: 11.5px; line-height: 1.4; }
+.snow-legend[hidden] { display: none; }
+.snow-legend div + div:not(:empty) { margin-top: 6px; }
+.snow-legend strong { display: block; font-size: 12px; }
+.snow-detail { display: block; color: var(--notte-2); }
+.snow-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
+.snow-key i { width: 10px; height: 10px; border-radius: 2px; }
+@media (max-width: 760px) {
+  .bottom-tools:has(.snow-legend:not([hidden])) { flex-wrap: wrap; }
+  .snow-legend { max-width: none; flex: 1; }
+}

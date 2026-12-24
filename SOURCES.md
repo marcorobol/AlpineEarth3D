@@ -532,3 +532,14 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Griglie di Open-Meteo | FATTO: libreria `weather-map-layer` GPL-2.0, dichiarata non pronta per la produzione; non usata (progetto MIT). |
 | RainViewer | FATTO (https://www.rainviewer.com/api.html, transition FAQ): solo radar delle ultime 2 ore, zoom ≤ 7, un solo schema di colori, 100 richieste/min, uso personale o educativo, citazione. Non ancora integrato. |
 | Bollettino valanghe Euregio | FATTO: `https://avalanche.report/bulletins/latest/EUREGIO_it_CAAMLv6.json`, italiano, ~37 KB, `access-control-allow-origin: *`. Poligoni EAWS (gitlab.com/eaws/eaws-regions) CC0. Licenza del bollettino da verificare. Non ancora integrato. |
+
+## Neve dal satellite — Copernicus Land Monitoring Service, HR-S&I (2026-12-24)
+| Voce | Esito |
+|---|---|
+| Prodotti usati | FATTO (documentation.dataspace.copernicus.eu): FSC Europe 20 m V2 (Sentinel-2, collezione `2bb9974a-0eb8-484d-adf1-20cc307021b6`, banda `FSCOG`, 205 = nuvole) e SWS 60 m V2 (Sentinel-1, `41fc21f0-b657-4346-a4ab-aafc8cc636f2`, banda `WSM`: 110 bagnata, 200/220/250 non osservabile). Non usato: GFSC 60 m (senza buchi di nuvole), quasi identico nella prova. |
+| Accesso | FATTO (provato con `wrangler dev --remote`): Process e Catalog API del CDSE con la credenziale del Worker (uso autorizzato dall'utente). Nessun WMS/WMTS libero trovato. |
+| Freschezza | MISURATO il 2026-12-24 sul Sella: ultimo passaggio 23 dicembre per entrambi; 24 date di radar e 13 di ottico dal 20 novembre. |
+| Copertura radar | MISURATO nello stesso riquadro (circa 20×15 km, passaggi 20–23 dicembre): 13% bagnata, 25% ombra o deformazione radar, 19% bosco. «Niente blu» non significa neve asciutta. |
+| Licenza | FATTO: «free of charge and can be used for any purpose». IPOTESI: attribuzione «Generated using European Union’s Copernicus Land Monitoring Service information» (formula vista su un sito che usa questi dati, non letta nella fonte ufficiale). |
+| Quota | Condivisa con `/s2/`: 10.000 richieste al mese. Tessere da 512 px, zoom 8–12, solo Alpi. Consumo per vista misurato: circa 10–18 tessere per strato. |
+| MiraNeve (miraneve.com) | FATTO (pagine pubbliche): mappa per scialpinismo in beta chiusa; usa gli stessi dati Copernicus, con frazione di neve calcolata in proprio; i termini vietano estrazioni. Non usato nulla dal sito. |

@@ -106,7 +106,7 @@ export function resetTokenCache(): void {
   token = null;
 }
 
-async function getToken(env: Env, fetchFn: typeof fetch): Promise<string> {
+export async function getToken(env: Env, fetchFn: typeof fetch): Promise<string> {
   if (token && Date.now() < token.expiresAt - 60_000) return token.value;
   const res = await fetchFn(TOKEN_URL, {
     method: 'POST',
