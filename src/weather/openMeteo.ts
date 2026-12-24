@@ -39,9 +39,29 @@ export function parseForecast(json: unknown): Hourly[] {
   });
 }
 
+let blockedUntil = 0;
+
+/**
+ * Quale limite è scattato, dal testo della risposta 429, e fino a quando aspettare (al minuto 65 s; all'ora e al giorno
+ * fino alla successiva, in UTC). Testo non riconosciuto: si aspetta un minuto.
+ */
+export function rateLimit(reason: string, now: number): { until: number; text: string } {
+  if (/dai?ly/i.test(reason)) return { until: (Math.floor(now / 86_400_000) + 1) * 86_400_000, text: 'limite giornaliero di Open-Meteo raggiunto, riprova domani' };
+  if (/hour/i.test(reason)) return { until: (Math.floor(now / 3_600_000) + 1) * 3_600_000, text: 'limite orario di Open-Meteo raggiunto, riprova alla prossima ora' };
+  return { until: now + 65_000, text: 'troppe richieste a Open-Meteo in un minuto, riprova tra poco' };
+}
+
 export async function fetchForecast(points: Point[], vars: readonly string[], days: number, signal?: AbortSignal): Promise<Hourly[]> {
+  // Superato un limite non si insiste: nessuna richiesta finché non è passato.
+  if (Date.now() < blockedUntil) throw new Error('limite di richieste Open-Meteo raggiunto, riprova più tardi');
   const res = await fetch(forecastUrl(points, vars, days), { signal: signal ?? AbortSignal.timeout(20_000) });
-  if (!res.ok) throw new Error(res.status === 429 ? 'limite di richieste raggiunto' : `HTTP ${res.status}`);
+  if (res.status === 429) {
+    const body = (await res.json().catch(() => ({}))) as { reason?: string };
+    const limit = rateLimit(body.reason ?? '', Date.now());
+    blockedUntil = limit.until;
+    throw new Error(limit.text);
+  }
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return parseForecast(await res.json());
 }
 

@@ -4,7 +4,8 @@ import { lngLatTo3857 } from '../lib/mercator';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { heightSampler } from './elevation';
-import { cellCentres, cellSize, GRID_N, needsGrid } from './grid';
+import { CellCache, CELL_TTL_MS } from './cellCache';
+import { cellSize, GRID_N, gridCells, needsGrid } from './grid';
 import { fetchForecast, GRID_VARS, OPEN_METEO_ATTRIBUTION, type Hourly } from './openMeteo';
 import { HEIGHTS_SPAN, RainVolumeLayer, type RainField } from './rainVolume';
 
@@ -13,7 +14,16 @@ const ARROWS = 'weather-wind-arrows';
 const IMAGE = 'weather-arrow';
 const DAYS = 3;
 const HEIGHTS_M = 192;
-const CACHE_MS = 30 * 60_000;
+/** Pausa dopo l'ultimo movimento prima di chiedere celle nuove, per non pagare quelle solo attraversate. */
+const SETTLE_MS = 1500;
+
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
 
 interface Grid {
   lng: number;
@@ -53,6 +63,8 @@ export class WeatherLayers {
   private hour = 0;
   private timer = 0;
   private request = 0;
+  private settle = 0;
+  private readonly cache = new CellCache(storage());
 
   constructor(
     private readonly map: maplibregl.Map,
@@ -71,7 +83,10 @@ export class WeatherLayers {
       this.slider,
       legend,
     ]);
-    map.on('moveend', () => void this.refresh());
+    map.on('moveend', () => {
+      window.clearTimeout(this.settle);
+      this.settle = window.setTimeout(() => void this.refresh(), this.grid ? SETTLE_MS : 0);
+    });
     map.on('style.load', () => this.draw());
   }
 
@@ -85,6 +100,7 @@ export class WeatherLayers {
     document.body.classList.toggle('weather-on', on);
     if (on) return void this.refresh();
     this.stop();
+    window.clearTimeout(this.settle);
     this.request++;
     this.grid = null;
     for (const id of [this.rain.id, ARROWS]) if (this.map.getLayer(id)) this.map.removeLayer(id);
@@ -112,23 +128,32 @@ export class WeatherLayers {
     if (!this.on) return;
     const c = this.map.getCenter();
     const cellM = cellSize(this.map.getZoom(), c.lat, this.map.getCanvas().clientWidth);
-    if (this.grid && Date.now() - this.grid.at < CACHE_MS && !needsGrid(this.grid, c.lng, c.lat, cellM)) return;
+    if (this.grid && Date.now() - this.grid.at < CELL_TTL_MS && !needsGrid(this.grid, c.lng, c.lat, cellM)) return;
     const req = ++this.request;
     this.note.textContent = 'carico…';
     try {
-      const centres = cellCentres(c.lng, c.lat, GRID_N, cellM);
+      const { lng, lat, cells } = gridCells(c.lng, c.lat, GRID_N, cellM);
       const side = (GRID_N * cellM * HEIGHTS_SPAN) / Math.cos((c.lat * Math.PI) / 180);
       // Zoom del DEM con pixel circa pari al passo della griglia delle quote.
       const z = Math.max(8, Math.min(12, Math.round(Math.log2((40_075_016.7 * HEIGHTS_M) / (side * 256)))));
       const sample = heightSampler(this.hd(), z);
-      const [mx, my] = lngLatTo3857(c.lng, c.lat);
+      const [mx, my] = lngLatTo3857(lng, lat);
       const heights = new Float32Array(HEIGHTS_M * HEIGHTS_M);
       for (let j = 0; j < HEIGHTS_M; j++)
         for (let i = 0; i < HEIGHTS_M; i++) heights[j * HEIGHTS_M + i] = await sample(mx - side / 2 + ((i + 0.5) / HEIGHTS_M) * side, my + side / 2 - ((j + 0.5) / HEIGHTS_M) * side);
-      const points = await Promise.all(centres.map(async (p) => ({ ...p, elevation: await sample(...lngLatTo3857(p.lng, p.lat)) })));
-      const data = await fetchForecast(points, GRID_VARS, DAYS);
+      // Si chiedono solo le celle non già scaricate nell'ultima ora.
+      const known = new Map(cells.flatMap((p) => { const d = this.cache.get(p.key); return d ? [[p.key, d] as const] : []; }));
+      const missing = cells.filter((p) => !known.has(p.key));
+      if (missing.length) {
+        const points = await Promise.all(missing.map(async (p) => ({ lat: p.lat, lng: p.lng, elevation: await sample(...lngLatTo3857(p.lng, p.lat)) })));
+        const got = await fetchForecast(points, GRID_VARS, DAYS);
+        const entries = missing.map((p, i) => [p.key, got[i]] as [string, Hourly]);
+        this.cache.put(entries);
+        for (const [k, d] of entries) known.set(k, d);
+      }
       if (req !== this.request) return;
-      this.grid = { lng: c.lng, lat: c.lat, cellM, at: Date.now(), centres, data, heights, top: heights.reduce((a, b) => Math.max(a, b), 0) + 900 };
+      const data = cells.map((p) => known.get(p.key)!);
+      this.grid = { lng, lat, cellM, at: Date.now(), centres: cells, data, heights, top: heights.reduce((a, b) => Math.max(a, b), 0) + 900 };
       // Prima volta: si parte dall'ora in corso nel luogo.
       if (!this.slider.dataset.started) {
         this.slider.dataset.started = '1';

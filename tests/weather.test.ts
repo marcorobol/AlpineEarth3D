@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { cellCentres, cellSize, needsGrid } from '../src/weather/grid';
-import { byDay, forecastUrl, parseForecast, POINT_VARS, weatherSymbol } from '../src/weather/openMeteo';
+import { CellCache, CELL_TTL_MS } from '../src/weather/cellCache';
+import { cellSize, gridCells, needsGrid } from '../src/weather/grid';
+import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { invert4, multiply4, topOpacity } from '../src/weather/rainVolume';
 import { tileRule } from '../src/sw/policy';
 
@@ -31,20 +32,43 @@ describe('Open-Meteo', () => {
 });
 
 describe('griglia e volume', () => {
-  it('cella di 1 km da vicino, più grande da lontano', () => {
-    expect(cellSize(13, 46.5, 1200)).toBe(1000);
+  it('celle da 2 km da vicino, più grandi da lontano', () => {
+    expect(cellSize(13, 46.5, 1200)).toBe(2000);
     expect(cellSize(9, 46.5, 1200)).toBe(16000);
   });
 
-  it('centri da nord-ovest; nuova richiesta solo dopo due celle o se cambia la cella', () => {
-    const c = cellCentres(11, 46, 10, 1000);
-    expect(c).toHaveLength(100);
-    expect(c[0].lat).toBeGreaterThan(c[99].lat);
-    expect(c[0].lng).toBeLessThan(c[99].lng);
-    const prev = { lng: 11, lat: 46, cellM: 1000 };
-    expect(needsGrid(prev, 11.005, 46, 1000)).toBe(false);
-    expect(needsGrid(prev, 11.05, 46, 1000)).toBe(true);
-    expect(needsGrid(prev, 11, 46, 2000)).toBe(true);
+  it('reticolo fisso: spostandosi di poco le celle restano le stesse', () => {
+    const a = gridCells(11, 46.2, 8, 2000);
+    const b = gridCells(11.03, 46.2, 8, 2000);
+    expect(a.cells).toHaveLength(64);
+    expect(a.cells[0].lat).toBeGreaterThan(a.cells[63].lat);
+    expect(a.cells[0].lng).toBeLessThan(a.cells[63].lng);
+    const keys = new Set(a.cells.map((c) => c.key));
+    expect(b.cells.filter((c) => keys.has(c.key)).length).toBeGreaterThanOrEqual(48);
+  });
+
+  it('nuova griglia solo dopo due celle o se cambia la cella', () => {
+    const prev = { lng: 11, lat: 46, cellM: 2000 };
+    expect(needsGrid(prev, 11.005, 46, 2000)).toBe(false);
+    expect(needsGrid(prev, 11.1, 46, 2000)).toBe(true);
+    expect(needsGrid(prev, 11, 46, 4000)).toBe(true);
+  });
+
+  it('le celle scaricate valgono un’ora, anche dopo una ricarica', () => {
+    let now = 0;
+    const mem = new Map<string, string>();
+    const store = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) };
+    new CellCache(store, () => now).put([['a', { time: [], values: {} }]]);
+    expect(new CellCache(store, () => now).get('a')).toBeDefined();
+    now = CELL_TTL_MS;
+    expect(new CellCache(store, () => now).get('a')).toBeUndefined();
+  });
+
+  it('limite superato: si aspetta secondo il tipo', () => {
+    const now = Date.UTC(2026, 11, 24, 10, 30);
+    expect(rateLimit('Daily API request limit exceeded.', now).until).toBe(Date.UTC(2026, 11, 25));
+    expect(rateLimit('Hourly API request limit exceeded.', now).until).toBe(Date.UTC(2026, 11, 24, 11));
+    expect(rateLimit('Minutely API request limit exceeded.', now).until).toBe(now + 65_000);
   });
 
   it('opacità crescente con la pioggia e inversa della matrice', () => {
