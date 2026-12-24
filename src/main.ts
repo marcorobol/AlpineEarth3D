@@ -57,6 +57,7 @@ import { legacyCopy, shareLink } from './ui/share';
 import { snapshot } from './map/snapshot';
 import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
+import { reloadAfterContextLoss } from './map/contextRecovery';
 import { WeatherCard } from './weather/weatherCard';
 import { WeatherLayers } from './weather/weatherLayers';
 import { elevationAt } from './weather/elevation';
@@ -294,6 +295,7 @@ const map = new maplibregl.Map({
   attributionControl: false,
 });
 if (!hasHash) map.jumpTo(startView);
+map.on('webglcontextrestored', () => void reloadAfterContextLoss());
 map.on('moveend', () => {
   const c = map.getCenter();
   browserStorage()?.setItem(LAST_VIEW_KEY, JSON.stringify({ center: [+c.lng.toFixed(5), +c.lat.toFixed(5)], zoom: +map.getZoom().toFixed(2), pitch: +map.getPitch().toFixed(1), bearing: +map.getBearing().toFixed(1) }));
