@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildShareUrl, fitTrack, MAX_TRACK_CHARS, packTrack, parseShareHash, unpackTrack, type ShareExtra } from '../src/lib/shareState';
 
-const flags = { terrainDsm: true, hillshade: false, sun: true, labels: true, trails: false, roads: false, ski: true, alpine: false, contours: false, slope: true, snow: true, wetSnow: false, avalanche: true };
+const flags = { terrainDsm: true, hillshade: false, sun: true, labels: true, trails: false, roads: false, ski: true, alpine: false, contours: false, slope: true, snow: true, wetSnow: false, avalanche: true, aspect: false };
 const base: ShareExtra = { set: 'recenti', flags, sport: 'hiking', light: 'sun', palette: 'soglie', sunDay: '2026-12-23', sunMinutes: 615, route: 's.1234' };
 
 describe('link di condivisione', () => {

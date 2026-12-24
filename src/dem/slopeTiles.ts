@@ -1,4 +1,5 @@
 import { addProtocol } from 'maplibre-gl';
+import { ASPECT_PALETTE, aspectRadius, colorizeAspect } from './aspect';
 import { DEFAULT_SLOPE_PALETTE, slopeById } from '../config/slopePalettes';
 import { LruCache } from '../lib/async';
 import { groundPixelM, m3857ToLngLat, tileBounds3857 } from '../lib/mercator';
@@ -63,11 +64,14 @@ export class SlopeTiles {
     const cellM = groundPixelM(z, n, lat);
     const radius = slopeRadius(cellM);
     const t0 = performance.now();
-    const slope = slopeDegrees(padHeights(h, n, nb, radius + 1), n, cellM, radius);
+    const aspect = paletteId === ASPECT_PALETTE;
+    const r = aspect ? aspectRadius(cellM) : radius;
+    const padded = padHeights(h, n, nb, r + 1);
     const canvas = new OffscreenCanvas(n, n);
     const ctx = canvas.getContext('2d')!;
     const img = ctx.createImageData(n, n);
-    colorizeSlope(slope, slopeById(paletteId), img.data);
+    if (aspect) colorizeAspect(padded, n, cellM, r, img.data);
+    else colorizeSlope(slopeDegrees(padded, n, cellM, radius), slopeById(paletteId), img.data);
     ctx.putImageData(img, 0, 0);
     const t1 = performance.now();
     const blob = await canvas.convertToBlob({ type: 'image/png' });

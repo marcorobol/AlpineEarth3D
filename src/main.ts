@@ -36,6 +36,7 @@ import { SWISS_BOUNDS } from './dem/swissDsm';
 import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
+import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, ASPECT_SECTORS } from './dem/aspect';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
 import { civilMinutes, civilToDate, inUserZone, sunPosition, sunTimes, timeZoneAt, todayCivil, zoneLabel } from './lib/sun';
@@ -145,6 +146,8 @@ interface AppState {
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
   slope: boolean;
   slopePalette: string;
+  /** Esposizione dei versanti: usa lo strato delle pendenze, quindi i due si escludono. */
+  aspect: boolean;
   /** Neve e neve bagnata dal satellite, sul terreno. */
   snow: boolean;
   wetSnow: boolean;
@@ -174,6 +177,7 @@ const defaults: AppState = {
   stats: false,
   slope: false,
   slopePalette: DEFAULT_SLOPE_PALETTE,
+  aspect: false,
   snow: false,
   wetSnow: false,
   avalanche: false,
@@ -223,11 +227,15 @@ if (shared.extra) {
     const { terrainDsm, ...on } = x.flags;
     Object.assign(state, on, { terrain: terrainDsm ? 'dsm' : 'hd' });
     if (state.ski && state.alpine) state.alpine = false;
+    if (state.slope) state.aspect = false;
   }
   if (SPORTS.some((s) => s.id === x.sport)) state.sport = x.sport as Sport;
   if (LIGHT_MODES.includes(x.light as LightMode)) state.light = x.light as LightMode;
   if (SLOPE_PALETTES.some((s) => s.id === x.palette)) state.slopePalette = x.palette!;
 }
+/** Lo strato colorato delle pendenze è acceso (pendenze o esposizione) e con quale colorazione. */
+const slopeShown = (): boolean => state.slope || state.aspect;
+const shownPalette = (): string => (state.aspect ? ASPECT_PALETTE : state.slopePalette);
 /** Mappa topografica (relief), ortofoto (photo) oppure ortofoto con l'ombreggiatura del rilievo (both). */
 type ShadeMode = 'relief' | 'both' | 'photo';
 /** Simulatore del sole: giorno e ora scelti (nel fuso Europe/Rome) e punto di cui si calcola il sole (centro della vista). */
@@ -415,7 +423,24 @@ const sheet = new LayersSheet(
       },
       onSlope: (on) => {
         state.slope = on;
+        if (on && state.aspect) {
+          state.aspect = false;
+          sheet.setCardChecked('aspect', false);
+        }
         save();
+        applySlopePalette();
+        applySlope();
+        syncShadeButtons();
+      },
+      aspect: state.aspect,
+      onAspect: (on) => {
+        state.aspect = on;
+        if (on && state.slope) {
+          state.slope = false;
+          sheet.setCardChecked('slope', false);
+        }
+        save();
+        applySlopePalette();
         applySlope();
         syncShadeButtons();
       },
@@ -582,7 +607,7 @@ const LIGHT_BUTTON_MODES = [
   { id: 'camera', label: 'Luce dalla camera (torcia dall’alto a sinistra dello schermo, ruota con la vista)' },
 ];
 // Con le pendenze accese l'ombreggiatura dà il rilievo ai colori: la luce non si spegne (resta la scelta sole/camera).
-const lightId = (): string => (state.hillshade || state.slope ? state.light : 'off');
+const lightId = (): string => (state.hillshade || slopeShown() ? state.light : 'off');
 const lightButton = rail.addCompassCycle({
   kind: 'cycle',
   className: 'light-btn',
@@ -594,7 +619,7 @@ const lightButton = rail.addCompassCycle({
     { id: 'sim', label: 'La luce segue il sole del simulatore' },
   ],
   value: lightId(),
-  skip: (id) => id === 'off' && state.slope,
+  skip: (id) => id === 'off' && slopeShown(),
   onChange: (mode) => {
     state.hillshade = mode !== 'off';
     if (mode !== 'off') state.light = mode as LightMode;
@@ -788,6 +813,11 @@ const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
   applySlopePalette();
 });
 slopeLegend.setVisible(state.slope);
+const aspectLegend = h('section', { class: 'snow-legend', 'aria-label': 'Esposizione', hidden: !state.aspect }, [
+  h('strong', {}, ['Esposizione dei versanti']),
+  h('span', { class: 'snow-detail' }, [`Dove scende il pendio, oltre ${ASPECT_MIN_SLOPE}°`]),
+  ...ASPECT_SECTORS.map((s) => h('span', { class: 'snow-key' }, [h('i', { style: `background:${s.color}` }), s.label])),
+]);
 
 // Il sole disegnato nel cielo, dove cade la sua direzione nella vista (visibile solo se la camera lo inquadra).
 const sunDisc = h('div', { class: 'sun-disc', 'aria-hidden': 'true', hidden: true });
@@ -832,7 +862,7 @@ sunBar.setVisible(state.sun);
 app.append(
   h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root, sunBar.root])]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root, aspectLegend, sunBar.root])]),
   stats.root,
 );
 
@@ -870,7 +900,7 @@ function styleNow(): maplibregl.StyleSpecification {
     contours: { url: contoursUrl, visible: state.contours },
     extraDemAttribution: demExtra,
     highQuality,
-    slope: { visible: state.slope, palette: state.slopePalette },
+    slope: { visible: slopeShown(), palette: shownPalette() },
     sun: { visible: state.sun, ...sunNow() },
   });
 }
@@ -891,7 +921,7 @@ function applyTrails(): void {
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
 }
 
 /** Accende o spegne gli itinerari di alpinismo; l'archivio si apre solo la prima volta. */
@@ -1000,7 +1030,7 @@ function setShadeMode(mode: ShadeMode): void {
 }
 
 function hillshadeOn(): boolean {
-  return state.hillshade || state.slope || state.sun || currentSet().id === RELIEF_SET_ID;
+  return state.hillshade || slopeShown() || state.sun || currentSet().id === RELIEF_SET_ID;
 }
 
 function applyHillshade(): void {
@@ -1093,10 +1123,11 @@ function applySun(): void {
 }
 
 function applySlope(): void {
-  if (map.getLayer(SLOPE_LAYER_ID)) map.setLayoutProperty(SLOPE_LAYER_ID, 'visibility', state.slope ? 'visible' : 'none');
+  if (map.getLayer(SLOPE_LAYER_ID)) map.setLayoutProperty(SLOPE_LAYER_ID, 'visibility', slopeShown() ? 'visible' : 'none');
   slopeLegend.setVisible(state.slope);
+  aspectLegend.hidden = !state.aspect;
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
 }
 
 /**
@@ -1104,13 +1135,13 @@ function applySlope(): void {
  * Le pendenze sono ricavate dalle quote già decodificate: nessuna richiesta in più.
  */
 function applySlopePalette(): void {
-  (map.getSource(SLOPE_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([slopeTilesUrl(SLOPE_PROTOCOL, state.slopePalette)]);
+  (map.getSource(SLOPE_SOURCE_ID) as maplibregl.RasterTileSource | undefined)?.setTiles([slopeTilesUrl(SLOPE_PROTOCOL, shownPalette())]);
   slopeLegend.setPalette(state.slopePalette);
 }
 
 function applyImageryVisibility(): void {
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, state.slope, state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
   const set = currentSet();
   const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
   for (const id of [BASE_WORLD_ID, BASE_LOWRES_ID]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none');

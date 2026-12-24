@@ -26,6 +26,8 @@ export interface SheetCallbacks {
     wetSnow?: boolean;
     onSnow?(on: boolean): void;
     onWetSnow?(on: boolean): void;
+    aspect?: boolean;
+    onAspect?(on: boolean): void;
     avalanche?: boolean;
     onAvalanche?(on: boolean): void;
     onContours?(on: boolean): void;
@@ -127,6 +129,7 @@ export class LayersSheet {
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
         ...(t.onContours ? [card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours ?? false, t.onContours)] : []),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
+        ...(t.onAspect ? [card('Esposizione', 'Versanti a nord, sud…', 'aspect', t.aspect ?? false, t.onAspect)] : []),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
         ...(t.onSnow ? [card('Neve', 'Ultimo passaggio del satellite', 'snow', t.snow ?? false, t.onSnow)] : []),
         ...(t.onWetSnow ? [card('Neve bagnata', 'Dal radar, anche con le nuvole', 'wet-snow', t.wetSnow ?? false, t.onWetSnow)] : []),
@@ -149,6 +152,11 @@ export class LayersSheet {
   }
 
   /** Allinea la scheda «Sole e ombre» quando il simulatore si chiude dalla sua timeline. */
+  /** Spunta di una scheda «Sul terreno» (per nome dell'anteprima), cambiata da un'altra. */
+  setCardChecked(card: string, on: boolean): void {
+    this.panel.querySelector(`[data-card="${card}"]`)?.setAttribute('aria-checked', String(on));
+  }
+
   setSunChecked(on: boolean): void {
     this.panel.querySelector('[data-card="shadows"]')?.setAttribute('aria-checked', String(on));
   }
