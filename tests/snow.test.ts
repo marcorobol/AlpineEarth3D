@@ -38,7 +38,7 @@ describe('neve dal Worker', () => {
   it('il service worker non conserva la data più recente; il link porta gli strati', () => {
     expect(tileRule(new URL('https://w.workers.dev/snow/latest?c=wet'))).toBeNull();
     expect(tileRule(new URL('https://w.workers.dev/snow/wet/2026-12-23/10/1/1.png?v=1'))).not.toBeNull();
-    const flags = { terrainDsm: false, hillshade: false, sun: false, labels: true, trails: true, roads: true, ski: false, alpine: false, contours: false, slope: false, snow: false, wetSnow: true };
+    const flags = { terrainDsm: false, hillshade: false, sun: false, labels: true, trails: true, roads: true, ski: false, alpine: false, contours: false, slope: false, snow: false, wetSnow: true, avalanche: false };
     const url = buildShareUrl('https://x.test/', '#1/2/3', { set: 'recenti', flags, sport: 'hiking', light: 'sun', palette: 'soglie' });
     expect(parseShareHash(url.slice(url.indexOf('#'))).extra?.flags).toEqual(flags);
   });

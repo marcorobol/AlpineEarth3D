@@ -60,6 +60,10 @@ import { SharedTrack } from './map/sharedTrack';
 import { reloadAfterContextLoss } from './map/contextRecovery';
 import { WeatherCard } from './weather/weatherCard';
 import { SnowLayers } from './snow/snowLayers';
+import { AvalancheLayer } from './avalanche/avalancheLayer';
+import { SKITOUR_HIT_LAYERS } from './map/skitours';
+import { SKITOUR_FR_HIT_LAYERS } from './map/skitourFr';
+import { ALPINE_HIT_LAYERS } from './map/alpine';
 import { COVERAGE_LAYER_ID } from './map/terrainCoverage';
 import { WeatherLayers } from './weather/weatherLayers';
 import { elevationAt } from './weather/elevation';
@@ -144,6 +148,8 @@ interface AppState {
   /** Neve e neve bagnata dal satellite, sul terreno. */
   snow: boolean;
   wetSnow: boolean;
+  /** Zone del bollettino valanghe Euregio colorate sul terreno. */
+  avalanche: boolean;
   /** Le mie attività Strava e importate. */
   stravaTracks: boolean;
   stravaHeat: boolean;
@@ -170,6 +176,7 @@ const defaults: AppState = {
   slopePalette: DEFAULT_SLOPE_PALETTE,
   snow: false,
   wetSnow: false,
+  avalanche: false,
   stravaTracks: true,
   stravaHeat: false,
   myTracks: true,
@@ -424,6 +431,12 @@ const sheet = new LayersSheet(
         state.wetSnow = on;
         save();
         snowLayers.setOn('wet', on);
+      },
+      avalanche: state.avalanche,
+      onAvalanche: (on) => {
+        state.avalanche = on;
+        save();
+        avalancheLayer.setOn(on);
       },
       onSun: (on) => {
         state.sun = on;
@@ -1429,6 +1442,17 @@ const snowLayers: SnowLayers = new SnowLayers(map, WORKER_URL, () => (map.getLay
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
+
+// Bollettino valanghe: zone sul terreno e scheda; itinerari e tracce hanno la precedenza sul tocco.
+const TRACK_HITS = new Set<string>([...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...ALPINE_HIT_LAYERS]);
+const TRACK_HIT = /-hit$|^route-selected|^shared-track/;
+const avalancheLayer: AvalancheLayer = new AvalancheLayer(
+  map,
+  () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
+  (pt) => map.queryRenderedFeatures([[pt.x - 6, pt.y - 6], [pt.x + 6, pt.y + 6]]).some((f) => TRACK_HITS.has(f.layer.id) || TRACK_HIT.test(f.layer.id)),
+);
+document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
+if (state.avalanche) avalancheLayer.setOn(true);
 
 // Meteo: pioggia e vento sul terreno (con la barra delle ore) e scheda del punto al centro.
 const weatherLayers = new WeatherLayers(map, activeHd, () => map.getStyle().layers.find((l) => l.type === 'symbol')?.id, (t) => notices.message('meteo', t, 10_000));

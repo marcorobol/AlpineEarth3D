@@ -26,6 +26,8 @@ export interface SheetCallbacks {
     wetSnow?: boolean;
     onSnow?(on: boolean): void;
     onWetSnow?(on: boolean): void;
+    avalanche?: boolean;
+    onAvalanche?(on: boolean): void;
     onContours?(on: boolean): void;
     onSlope(on: boolean): void;
     onSun(on: boolean): void;
@@ -128,6 +130,7 @@ export class LayersSheet {
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
         ...(t.onSnow ? [card('Neve', 'Ultimo passaggio del satellite', 'snow', t.snow ?? false, t.onSnow)] : []),
         ...(t.onWetSnow ? [card('Neve bagnata', 'Dal radar, anche con le nuvole', 'wet-snow', t.wetSnow ?? false, t.onWetSnow)] : []),
+        ...(t.onAvalanche ? [card('Bollettino valanghe', 'Pericolo per zona, Euregio', 'avalanche', t.avalanche ?? false, t.onAvalanche)] : []),
       ]),
       h('h3', { class: 'set-group' }, ['Fotografie']),
     ];

@@ -185,6 +185,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 
 ### Pendenze
 - «Edifici e alberi in rilievo» (DSM): Trentino (~1,6 m, archivi propri), Alto Adige (WCS provinciale, 0,5/2,5 m) e Svizzera (swissSURFACE3D Raster 0,5 m di swisstopo, OGD, © swisstopo), quest'ultima letta a richiesta dai COG con richieste Range e solo da zoom 16: nessun archivio proprio, nessun download preventivo, circa 8–10 MB per una vista a Zermatt a z16. Non funziona offline.
+- **Bollettino valanghe** (Livelli, «Sul terreno»): Tirolo, Alto Adige e Trentino da avalanche.report (CC BY 4.0); zone colorate col grado massimo, tocco per il testo ufficiale. Non sostituisce il bollettino originale.
 - **Neve** e **Neve bagnata** (Livelli, «Sul terreno»): prodotti Copernicus HR-S&I tramite il Worker (`/snow/`), con la data dell'ultimo passaggio; per lo sviluppo, finché il Worker non è distribuito, `wrangler dev --remote` e `WORKER_DEV_TARGET`.
 - **Meteo** (nuvola nella colonna a destra): previsioni Open-Meteo per il centro della vista alla quota del terreno; dalla scheda si accendono pioggia/neve (colonne) e vento (frecce) sul terreno, con la barra delle ore (72 h). Solo uso non commerciale.
 - Interruttore "Pendenze" nella colonna a destra: inclinazione calcolata nel browser dal DTM (terreno nudo), anche quando edifici e alberi sono visualizzati in rilievo. Con il DSM visibile possono servire richieste aggiuntive per il DTM. Si accende insieme l'ombreggiatura.

@@ -18,6 +18,7 @@ export const SHARED_FLAGS = {
   p: 'slope',
   v: 'snow',
   b: 'wetSnow',
+  y: 'avalanche',
 } as const;
 
 export type SharedFlag = (typeof SHARED_FLAGS)[keyof typeof SHARED_FLAGS];

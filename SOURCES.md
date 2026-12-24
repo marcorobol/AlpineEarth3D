@@ -543,3 +543,10 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Licenza | FATTO: «free of charge and can be used for any purpose». IPOTESI: attribuzione «Generated using European Union’s Copernicus Land Monitoring Service information» (formula vista su un sito che usa questi dati, non letta nella fonte ufficiale). |
 | Quota | Condivisa con `/s2/`: 10.000 richieste al mese. Tessere da 512 px, zoom 8–12, solo Alpi. Consumo per vista misurato: circa 10–18 tessere per strato. |
 | MiraNeve (miraneve.com) | FATTO (pagine pubbliche): mappa per scialpinismo in beta chiusa; usa gli stessi dati Copernicus, con frazione di neve calcolata in proprio; i termini vietano estrazioni. Non usato nulla dal sito. |
+
+## Bollettino valanghe Euregio — avalanche.report (letto il 2026-12-24)
+| Voce | Esito |
+|---|---|
+| Licenza | FATTO (https://avalanche.report/more/open-data): bollettini CC BY 4.0 dei servizi di Tirolo, Alto Adige e Trentino, anche per uso commerciale; riprodotti come bollettino vanno invariati; modifiche e aggiunte indicate e distinte; nessuna apparenza di ufficialità o approvazione; fonte e link all'originale. Richieste dirette dalle applicazioni ammesse nell'uso normale; in cache bisogna controllare spesso che sia aggiornato. Le icone dei problemi sono CC BY-ND (non usate). La pagina chiede un User-Agent identificativo, che un browser non permette di impostare. |
+| Dati | FATTO: `https://avalanche.report/bulletins/latest/EUREGIO_it_CAAMLv6.json` (CAAMLv6, italiano, ~40 KB, leggibile dal browser; provato). Il 24 dicembre 7 bollettini su 90 micro-regioni. |
+| Confini | FATTO: micro-regioni EAWS `gitlab.com/eaws/eaws-regions` (CC0), AT-07, IT-32-BZ, IT-32-TN; tutte le 90 del bollettino hanno un poligono. Semplificati (~70 m) in `public/avalanche/euregio.geojson` (129 KB) con `scripts/avalanche-regions.mjs`. |

@@ -2012,3 +2012,14 @@ output,
   .bottom-tools:has(.snow-legend:not([hidden])) { flex-wrap: wrap; }
   .snow-legend { max-width: none; flex: 1; }
 }
+
+/* Bollettino valanghe: legenda e scheda. */
+.avalanche-legend a { color: inherit; }
+.avalanche h3 { margin: 10px 0 2px; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--notte-2); }
+.avalanche p, .avalanche ul { margin: 2px 0; font-size: 13px; line-height: 1.45; white-space: pre-line; }
+.avalanche ul { padding-left: 18px; white-space: normal; }
+.avalanche-rating { margin-top: 6px; font-size: 13px; }
+.avalanche-rating i { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 1px solid #1d2a36; border-radius: 3px; }
+@media (max-width: 760px) {
+  .avalanche-word { display: none; }
+}
