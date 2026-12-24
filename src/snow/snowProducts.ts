@@ -6,7 +6,7 @@ export const SNOW_PRODUCTS: Record<SnowKind, { collection: string; label: string
   wet: { collection: '41fc21f0-b657-4346-a4ab-aafc8cc636f2', label: 'Neve bagnata', detail: 'radar Sentinel-1, 60 m' },
 };
 /** Cambia se cambiano colori o classi: invalida la cache delle tessere. */
-export const SNOW_VERSION = 2;
+export const SNOW_VERSION = 3;
 /** Area servita (Alpi): [O, S, E, N]. */
 export const SNOW_BOUNDS: [number, number, number, number] = [4.5, 43, 17, 48.5];
 export const SNOW_ATTRIBUTION = 'Generated using European Union’s Copernicus Land Monitoring Service information';

@@ -21,6 +21,8 @@ describe('neve dal Worker', () => {
     expect(body).toContain('2026-12-17T00:00:00Z');
     expect(body).toContain('mostRecent');
     expect(body).toContain('FSCOG');
+    // Ogni pixel dal passaggio più recente che ha un valore, non solo dall'ultimo.
+    expect(body).toContain('ORBIT');
   });
 
   it('ultima data dal catalogo; origini estranee respinte senza chiamare Copernicus', async () => {

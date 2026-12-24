@@ -17,21 +17,36 @@ export const MAX_Z = 12;
 const MOSAIC_DAYS = 6;
 const LATEST_DAYS = 14;
 
+/**
+ * Un passaggio copre solo parte di una tessera: componendo «il più recente sopra» il suo «nessun dato» nascondeva i
+ * passaggi precedenti (Brenta e Lagorai vuoti, misurato il 2026-12-24). Si prendono tutti i passaggi e per ogni pixel
+ * il più recente che ha un valore (255 = nessun dato).
+ */
+const firstValid = (band: string): string => `function pick(samples) {
+  for (var i = 0; i < samples.length; i++) if (samples[i].dataMask && samples[i].${band} !== 255) return samples[i].${band};
+  return 255;
+}`;
 /** Classi del prodotto radar: 110 neve bagnata; 200 e 250 ombra o deformazione radar, 220 bosco (non osservabile). */
 const WET = `//VERSION=3
-function setup() { return { input: ["WSM", "dataMask"], output: { bands: 4, sampleType: "UINT8" } }; }
-function evaluatePixel(s) {
-  if (!s.dataMask) return [0, 0, 0, 0];
-  if (s.WSM === 110) return [0, 100, 255, 215];
-  if (s.WSM === 200 || s.WSM === 220 || s.WSM === 250) return [175, 180, 190, 165];
+function setup() { return { input: ["WSM", "dataMask"], output: { bands: 4, sampleType: "UINT8" }, mosaicking: "ORBIT" }; }
+${firstValid('WSM')}
+function evaluatePixel(samples) {
+  var v = pick(samples);
+  if (v === 110) return [0, 100, 255, 215];
+  if (v === 200 || v === 220 || v === 250) return [175, 180, 190, 165];
   return [0, 0, 0, 0];
 }`;
-/** Frazione di neve 0–100 %; 205 nuvole. Azzurro semitrasparente, per non confondersi con il bianco delle foto. */
+/** Frazione di neve 0–100 %; 205 nuvole (solo se nessun passaggio della settimana vede il suolo). */
 const COVER = `//VERSION=3
-function setup() { return { input: ["FSCOG", "dataMask"], output: { bands: 4, sampleType: "UINT8" } }; }
-function evaluatePixel(s) {
-  if (!s.dataMask) return [0, 0, 0, 0];
-  const v = s.FSCOG;
+function setup() { return { input: ["FSCOG", "dataMask"], output: { bands: 4, sampleType: "UINT8" }, mosaicking: "ORBIT" }; }
+function evaluatePixel(samples) {
+  var v = 255;
+  for (var i = 0; i < samples.length; i++) {
+    var s = samples[i];
+    if (!s.dataMask || s.FSCOG === 255) continue;
+    v = s.FSCOG;
+    if (v !== 205) break;
+  }
   if (v === 205) return [255, 180, 0, 90];
   if (v === 0 || v > 100) return [0, 0, 0, 0];
   return [210 - v, 250 - v * 0.4, 255, 25 + v * 0.95];
