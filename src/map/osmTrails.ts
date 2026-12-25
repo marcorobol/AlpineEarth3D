@@ -127,6 +127,17 @@ function mtbLayers(visible: boolean): LayerSpecification[] {
       paint: { 'line-color': MTB_COLOR(scale), 'line-opacity': ['case', known, 0.95, 0.7], 'line-width': widthIf(known, [1, 2.6], [0.5, 1.2]) },
     },
     {
+      // Nome del sentiero o della sterrata (quello del tratto in OSM), lungo la linea, da vicino. Le vie hanno già il
+      // nome dalle strade.
+      ...base,
+      id: 'osm-mtb-name',
+      type: 'symbol',
+      minzoom: 13,
+      filter: ['all', rideable, ['has', 'name'], ['in', ['get', 'hw'], ['literal', ['path', 'track', 'bridleway', 'cycleway']]]],
+      layout: { ...refLayout('name', visibility), 'text-font': ['Noto Sans Italic'], 'text-size': 11, 'symbol-spacing': 350 },
+      paint: { 'text-color': '#4a1568', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+    },
+    {
       ...base,
       id: 'osm-mtb-ref',
       type: 'symbol',
