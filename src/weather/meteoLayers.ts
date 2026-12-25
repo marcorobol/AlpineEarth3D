@@ -1,0 +1,142 @@
+import * as maplibregl from 'maplibre-gl';
+import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
+import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
+import { arrowLines, fieldUrl, type Model } from './maps';
+
+const RAIN = 'meteo-rain';
+const SNOW = 'meteo-snow';
+const WIND = 'meteo-wind';
+/** Passo (pixel) tra le frecce del vento. */
+const ARROW_PX = 74;
+
+type Lib = typeof import('@openmeteo/weather-map-layer');
+type Rgba = [number, number, number, number];
+
+export const RAIN_BREAKS = [0.1, 0.5, 1, 2, 4, 8, 15];
+export const RAIN_COLORS: Rgba[] = [[158, 210, 255, 0.55], [104, 175, 250, 0.65], [58, 132, 240, 0.72], [30, 92, 214, 0.78], [22, 60, 170, 0.83], [16, 36, 128, 0.88], [70, 16, 120, 0.9]];
+export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], [184, 154, 245, 0.76], [158, 118, 232, 0.82], [132, 84, 212, 0.86], [106, 54, 184, 0.9], [84, 30, 150, 0.92]];
+
+/** Colore della freccia per velocità (km/h): stessa scala della legenda. */
+export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];
+
+let lib: Promise<{ lib: Lib; settings: OmProtocolSettings }> | null = null;
+
+/** La libreria (GPL-2.0-only, vedi NOTICE.md) si carica solo quando si apre il meteo. */
+function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
+  lib ??= import('@openmeteo/weather-map-layer').then((l) => {
+    const d = l.defaultOmProtocolSettings;
+    // Sotto la prima soglia trasparente: senza, l'asciutto resta velato.
+    const scale = (colors: Rgba[]) => ({ type: 'breakpoint' as const, unit: 'mm/h', breakpoints: [0, ...RAIN_BREAKS], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
+    const settings: OmProtocolSettings = { ...d, maxStatesWithData: 6, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS) } };
+    maplibregl.addProtocol('om', (params, abort) => l.omProtocol(params, abort, settings));
+    return { lib: l, settings };
+  });
+  return lib;
+}
+
+/** Pioggia, neve e vento stesi sul terreno per un modello e un istante. */
+export class MeteoLayers {
+  private model?: Model;
+  private step = 0;
+  private on = false;
+  private request = 0;
+
+  constructor(
+    private readonly map: maplibregl.Map,
+    private readonly beforeLayer: () => string | undefined,
+    private readonly notify: (text: string) => void,
+  ) {
+    map.on('moveend', () => void this.drawWind());
+    map.on('style.load', () => void this.draw());
+  }
+
+  async show(model: Model, step: number): Promise<void> {
+    this.on = true;
+    this.model = model;
+    this.step = step;
+    await this.draw();
+  }
+
+  hide(): void {
+    this.on = false;
+    this.request++;
+    for (const id of [WIND, `${WIND}-casing`, SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
+    for (const id of [WIND, SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
+  }
+
+  private async draw(): Promise<void> {
+    if (!this.on || !this.model) return;
+    try {
+      await load();
+      this.raster(RAIN, 'precipitation');
+      if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
+      else {
+        if (this.map.getLayer(SNOW)) this.map.removeLayer(SNOW);
+        if (this.map.getSource(SNOW)) this.map.removeSource(SNOW);
+      }
+      await this.drawWind();
+    } catch (e) {
+      this.notify(`Mappe meteo non disponibili (${e instanceof Error ? e.message : String(e)}).`);
+    }
+  }
+
+  private raster(id: string, variable: string): void {
+    if (!this.on) return;
+    const url = `om://${fieldUrl(this.model!.id, this.step, variable)}`;
+    try {
+      const src = this.map.getSource(id) as maplibregl.RasterTileSource | undefined;
+      if (src) src.setUrl(url);
+      else this.map.addSource(id, { type: 'raster', url, tileSize: 512, attribution: OPEN_METEO_ATTRIBUTION });
+      if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, this.beforeLayer());
+    } catch {
+      // Stile non ancora caricato: ci pensa l'evento style.load.
+    }
+  }
+
+  /** Velocità e direzione lette dai dati su una griglia attorno al centro della vista. */
+  private async drawWind(): Promise<void> {
+    if (!this.on || !this.model) return;
+    const req = ++this.request;
+    const { lib: l, settings } = await load();
+    const url = fieldUrl(this.model.id, this.step, 'wind_speed_10m');
+    const c = this.map.getCenter();
+    const zoom = this.map.getZoom();
+    try {
+      // I dati di una variabile si caricano chiedendone i metadati e una tessera.
+      const z = 4;
+      const x = Math.floor(((c.lng + 180) / 360) * 2 ** z);
+      const y = Math.floor(((1 - Math.asinh(Math.tan((c.lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
+      await l.omProtocol({ url: `om://${url}`, type: 'json' }, new AbortController(), settings);
+      await l.omProtocol({ url: `om://${url}/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
+      const spacing = (ARROW_PX * 40_075_016.7 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** zoom);
+      const dLat = spacing / 111_320;
+      const dLng = spacing / (111_320 * Math.cos((c.lat * Math.PI) / 180));
+      // Reticolo fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate.
+      const half = 8;
+      const x0 = Math.round(c.lng / dLng);
+      const y0 = Math.round(c.lat / dLat);
+      const points: [number, number][] = [];
+      for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
+      const values = await Promise.all(points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, url).catch(() => null)));
+      if (req !== this.request || !this.on) return;
+      const data: GeoJSON.FeatureCollection = {
+        type: 'FeatureCollection',
+        features: values.flatMap((v, k) => {
+          if (!v || !Number.isFinite(v.value) || v.direction === undefined) return [];
+          const kmh = v.value * 3.6;
+          return [{ type: 'Feature' as const, properties: { kmh }, geometry: { type: 'MultiLineString' as const, coordinates: arrowLines(points[k][0], points[k][1], kmh, v.direction, spacing) } }];
+        }),
+      };
+      const src = this.map.getSource(WIND) as maplibregl.GeoJSONSource | undefined;
+      if (src) src.setData(data);
+      else this.map.addSource(WIND, { type: 'geojson', data });
+      if (!this.map.getLayer(WIND)) {
+        const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
+        this.map.addLayer({ id: `${WIND}-casing`, type: 'line', source: WIND, layout, paint: { 'line-color': '#111827', 'line-width': 4.5, 'line-opacity': 0.75 } }, this.beforeLayer());
+        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': 2.4 } }, this.beforeLayer());
+      }
+    } catch (e) {
+      if (req === this.request) this.notify(`Vento non disponibile (${e instanceof Error ? e.message : String(e)}).`);
+    }
+  }
+}

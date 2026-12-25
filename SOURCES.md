@@ -550,3 +550,11 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Licenza | FATTO (https://avalanche.report/more/open-data): bollettini CC BY 4.0 dei servizi di Tirolo, Alto Adige e Trentino, anche per uso commerciale; riprodotti come bollettino vanno invariati; modifiche e aggiunte indicate e distinte; nessuna apparenza di ufficialità o approvazione; fonte e link all'originale. Richieste dirette dalle applicazioni ammesse nell'uso normale; in cache bisogna controllare spesso che sia aggiornato. Le icone dei problemi sono CC BY-ND (non usate). La pagina chiede un User-Agent identificativo, che un browser non permette di impostare. |
 | Dati | FATTO: `https://avalanche.report/bulletins/latest/EUREGIO_it_CAAMLv6.json` (CAAMLv6, italiano, ~40 KB, leggibile dal browser; provato). Il 24 dicembre 7 bollettini su 90 micro-regioni. |
 | Confini | FATTO: micro-regioni EAWS `gitlab.com/eaws/eaws-regions` (CC0), AT-07, IT-32-BZ, IT-32-TN; tutte le 90 del bollettino hanno un poligono. Semplificati (~70 m) in `public/avalanche/euregio.geojson` (129 KB) con `scripts/avalanche-regions.mjs`. |
+
+## Mappe meteo Open-Meteo (2026-12-25)
+| Voce | Esito |
+|---|---|
+| Libreria | FATTO: `@openmeteo/weather-map-layer` 0.3.5 e `@openmeteo/file-reader`, `GPL-2.0-only`; scelta dell'utente, con l'app MapLibre distribuita in GPL-2.0 e il sorgente MIT (NOTICE.md). INTERPRETAZIONE, non un parere legale. La libreria si dichiara non pronta per la produzione. |
+| Dati | FATTO: `https://openmeteo.s3.amazonaws.com/data_spatial/<modello>/latest.json` e file `.om`, CC BY 4.0, CORS e Range; conservati 7 giorni. IPOTESI: uso diretto da un sito di terzi ammesso (il README della libreria usa questo indirizzo; nessuna condizione né limite pubblicato). |
+| Modelli | FATTO (letti il 2026-12-25): ICON 2I (72 h, pioggia, neve in acqua equivalente, vento) e ICON-CH2 (120 h, senza neve distinta) coprono tutte le Alpi; DWD ICON-D2/EU non risponde sull'archivio. |
+| Unità e peso | MISURATO: vento in m/s con direzione di provenienza (coerente con l'API); circa 1 MB per vista e ora. |

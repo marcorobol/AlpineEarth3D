@@ -82,9 +82,10 @@
           non viene inviata la tua posizione.
         </li>
         <li>
-          <strong>Meteo (facoltativo).</strong> Solo se apri la scheda Meteo o accendi pioggia e vento sulla mappa, il browser
-          chiede le previsioni a <a href="https://open-meteo.com/en/terms">Open-Meteo</a> inviando le coordinate del centro della
-          vista o di una griglia di punti attorno, con la quota del terreno (e, come per ogni richiesta, il tuo indirizzo IP).
+          <strong>Meteo (facoltativo).</strong> Solo se apri il meteo: le mappe di pioggia, neve e vento sono file di Open-Meteo
+          scaricati da <code>openmeteo.s3.amazonaws.com</code> (Amazon Web Services), che vede la richiesta con il tuo indirizzo
+          IP e le parti di file lette. Alzando il pannello, le coordinate del centro della vista vanno anche a
+          <a href="https://open-meteo.com/en/terms">Open-Meteo</a> per la previsione oraria.
         </li>
         <li>
           <strong>Link che condividi.</strong> Il link contiene inquadratura, terreno e strati accesi e, se hai una scheda aperta, l'itinerario

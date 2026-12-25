@@ -59,14 +59,16 @@ import { snapshot } from './map/snapshot';
 import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
 import { reloadAfterContextLoss } from './map/contextRecovery';
-import { WeatherCard } from './weather/weatherCard';
 import { SnowLayers } from './snow/snowLayers';
+import { MeteoPanel } from './weather/meteoPanel';
+import { MeteoLayers } from './weather/meteoLayers';
+import { MapFocus } from './weather/focus';
+import { ROAD_LAYER_IDS } from './map/trails';
 import { AvalancheLayer } from './avalanche/avalancheLayer';
 import { SKITOUR_HIT_LAYERS } from './map/skitours';
 import { SKITOUR_FR_HIT_LAYERS } from './map/skitourFr';
 import { ALPINE_HIT_LAYERS } from './map/alpine';
 import { COVERAGE_LAYER_ID } from './map/terrainCoverage';
-import { WeatherLayers } from './weather/weatherLayers';
 import { elevationAt } from './weather/elevation';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
@@ -1508,23 +1510,20 @@ const avalancheLayer: AvalancheLayer = new AvalancheLayer(
 document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
 if (state.avalanche) avalancheLayer.setOn(true);
 
-// Meteo: pioggia e vento sul terreno (con la barra delle ore) e scheda del punto al centro.
-const weatherLayers = new WeatherLayers(map, activeHd, () => map.getStyle().layers.find((l) => l.type === 'symbol')?.id, (t) => notices.message('meteo', t, 10_000));
-document.querySelector('.bottom-tools')!.append(weatherLayers.bar);
+// Meteo: mappe di pioggia, neve e vento sul terreno. Aperto, nasconde il resto e lascia rilievo, nomi e strade.
 const [weatherButton] = rail.addToggles([
-  { label: 'Meteo (previsioni al centro della vista)', icon: ICON.weather, on: false, onChange: (on) => (on ? weatherCard.open() : weatherCard.close()) },
+  { label: 'Meteo', icon: ICON.weather, on: false, onChange: (on) => (on ? meteo.open() : meteo.close()) },
 ]);
-const weatherCard: WeatherCard = new WeatherCard({
+weatherButton.classList.add('meteo-btn');
+const meteo: MeteoPanel = new MeteoPanel({
   map,
+  layers: new MeteoLayers(map, () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined), (t) => notices.message('meteo', t, 10_000)),
+  focus: new MapFocus(map, [...LABEL_LAYER_IDS, ...ROAD_LAYER_IDS]),
   elevationAt: (lng, lat) => elevationAt(activeHd(), lng, lat),
   placeName: () => title.placeName,
-  layersOn: () => weatherLayers.active,
-  toggleLayers: () => {
-    weatherLayers.setOn(!weatherLayers.active);
-    weatherCard.close(); // la scheda copre la mappa (sul telefono tutta la parte bassa)
-  },
   onClose: () => weatherButton.setAttribute('aria-pressed', 'false'),
 });
+app.append(meteo.root);
 
 // Traccia o itinerario arrivati con il link.
 if (shared.extra?.track) sharedTrack.show(shared.extra.track, shared.extra.trackName);

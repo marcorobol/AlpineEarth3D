@@ -1,0 +1,233 @@
+import type * as maplibregl from 'maplibre-gl';
+import { h, svg } from '../ui/dom';
+import { ICON } from '../ui/icons';
+import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
+import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
+import { DATA_URL, daysOf, MODELS, type DaySteps, type Model } from './maps';
+import type { MapFocus } from './focus';
+
+const CACHE_MS = 30 * 60_000;
+
+export interface MeteoPanelOptions {
+  map: maplibregl.Map;
+  layers: MeteoLayers;
+  focus: MapFocus;
+  elevationAt(lng: number, lat: number): Promise<number>;
+  placeName(): string;
+  onClose(): void;
+}
+
+const n0 = (v: number | null): string => (v === null ? '–' : String(Math.round(v)));
+const mm = (v: number): string => (v < 0.05 ? '' : v.toLocaleString('it-IT', { maximumFractionDigits: 1 }));
+const compass = (deg: number | null): string => (deg === null ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(deg / 45) % 8]);
+const dayName = (date: string): string => new Date(`${date}T12:00`).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
+const ramp = (colors: readonly (readonly number[])[]): string => `linear-gradient(90deg, ${colors.map((c) => `rgb(${c[0]} ${c[1]} ${c[2]})`).join(', ')})`;
+
+/**
+ * Pannello del meteo. Chiuso a metà: cursore delle ore, legenda e scelta del giorno, con la mappa in vista. Alzato:
+ * anche la previsione ora per ora del centro della vista, alla quota del terreno.
+ */
+export class MeteoPanel {
+  readonly root: HTMLElement;
+  private readonly when: HTMLElement;
+  private readonly slider: HTMLInputElement;
+  private readonly tabs: HTMLElement;
+  private readonly detail: HTMLElement;
+  private readonly more: HTMLButtonElement;
+  private readonly snowKey: HTMLElement;
+  private model: Model = MODELS[0];
+  private days: DaySteps[] = [];
+  private day = 0;
+  private hour = 0;
+  private open_ = false;
+  private expanded = false;
+  private point: { days: Day[]; elevation: number; lng: number; lat: number; at: number } | null = null;
+  private request = 0;
+  private pointRequest = 0;
+
+  constructor(private readonly o: MeteoPanelOptions) {
+    this.when = h('strong', { class: 'meteo-when' });
+    this.slider = h('input', { type: 'range', min: '0', max: '0', value: '0', class: 'meteo-slider', 'aria-label': 'Ora della previsione' });
+    this.slider.addEventListener('input', () => this.setHour(Number(this.slider.value)));
+    this.tabs = h('div', { class: 'meteo-days' });
+    this.detail = h('div', { class: 'meteo-detail', hidden: true });
+    this.more = h('button', { type: 'button', class: 'meteo-more', onclick: () => this.expand(!this.expanded) }, []);
+    const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, MODELS.map((m) => h('option', { value: m.id }, [m.label])));
+    model.addEventListener('change', () => {
+      this.model = MODELS.find((m) => m.id === model.value) ?? MODELS[0];
+      this.day = 0;
+      void this.loadTimes();
+    });
+    this.snowKey = h('span', { class: 'meteo-key' }, []);
+    const legend = h('div', { class: 'meteo-legend' }, [
+      h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS[0]}–${RAIN_BREAKS.at(-1)}+ mm/h`]),
+      this.snowKey,
+      h('span', { class: 'meteo-key' }, ['vento', h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }), '0–100 km/h, freccia più lunga = più forte']),
+    ]);
+    const grip = h('div', { class: 'meteo-grip', 'aria-hidden': 'true' });
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [
+      grip,
+      h('div', { class: 'meteo-head' }, [this.when, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
+      this.slider,
+      legend,
+      this.tabs,
+      this.more,
+      this.detail,
+      model,
+    ]);
+    this.drag(grip);
+    o.map.on('moveend', () => void this.loadPoint());
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.open_) this.close();
+    });
+  }
+
+  get isOpen(): boolean {
+    return this.open_;
+  }
+
+  open(): void {
+    if (this.open_) return;
+    this.open_ = true;
+    this.root.hidden = false;
+    document.body.classList.add('meteo-mode');
+    this.o.focus.focus();
+    this.expand(false);
+    void this.loadTimes();
+  }
+
+  close(): void {
+    if (!this.open_) return;
+    this.open_ = false;
+    this.request++;
+    this.pointRequest++;
+    this.root.hidden = true;
+    document.body.classList.remove('meteo-mode');
+    this.o.layers.hide();
+    this.o.focus.restore();
+    this.o.onClose();
+  }
+
+  /** La maniglia si trascina in su per la previsione oraria, in giù per richiuderla (o chiudere il meteo). */
+  private drag(grip: HTMLElement): void {
+    let start: number | null = null;
+    grip.addEventListener('pointerdown', (e) => {
+      start = e.clientY;
+      grip.setPointerCapture(e.pointerId);
+    });
+    grip.addEventListener('pointerup', (e) => {
+      if (start === null) return;
+      const dy = e.clientY - start;
+      start = null;
+      if (dy < -30) this.expand(true);
+      else if (dy > 60 && !this.expanded) this.close();
+      else if (dy > 30) this.expand(false);
+      else this.expand(!this.expanded);
+    });
+  }
+
+  private expand(on: boolean): void {
+    this.expanded = on;
+    this.detail.hidden = !on;
+    this.root.classList.toggle('expanded', on);
+    this.more.textContent = on ? 'Nascondi la previsione oraria ▾' : 'Previsione oraria ▴';
+    this.more.setAttribute('aria-expanded', String(on));
+    if (on) void this.loadPoint();
+  }
+
+  private async loadTimes(): Promise<void> {
+    const req = ++this.request;
+    this.when.textContent = 'Carico il meteo…';
+    this.tabs.replaceChildren();
+    this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta in questo modello']));
+    try {
+      const res = await fetch(`${DATA_URL}/${this.model.id}/latest.json`, { signal: AbortSignal.timeout(20_000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const days = daysOf(((await res.json()) as { valid_times: string[] }).valid_times, Date.now());
+      if (req !== this.request) return;
+      if (!days.length) throw new Error('nessun istante futuro');
+      this.days = days;
+      this.setDay(Math.min(this.day, days.length - 1));
+      void this.loadPoint();
+    } catch (e) {
+      if (req !== this.request) return;
+      this.when.textContent = `Meteo non disponibile (${e instanceof Error ? e.message : String(e)})`;
+      this.o.layers.hide();
+    }
+  }
+
+  private setDay(i: number): void {
+    this.day = i;
+    const steps = this.days[i].steps;
+    this.slider.max = String(steps.length - 1);
+    // Oggi si parte da adesso; gli altri giorni da mezzogiorno.
+    const noon = steps.findIndex((s) => s.time.getHours() >= 12);
+    this.tabs.replaceChildren(
+      ...this.days.map((d, k) => h('button', { type: 'button', class: 'meteo-day', 'aria-pressed': String(k === i), onclick: () => this.setDay(k) }, [k === 0 ? 'oggi' : dayName(d.date)])),
+    );
+    this.setHour(i === 0 ? 0 : Math.max(0, noon));
+    this.renderDetail();
+  }
+
+  private setHour(i: number): void {
+    this.hour = i;
+    this.slider.value = String(i);
+    const s = this.days[this.day]?.steps[this.hour];
+    if (!s) return;
+    this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00`;
+    void this.o.layers.show(this.model, s.index);
+  }
+
+  /** Previsione del centro della vista (API, una chiamata): solo con il pannello alzato. */
+  private async loadPoint(): Promise<void> {
+    if (!this.open_ || !this.expanded) return;
+    const c = this.o.map.getCenter();
+    const p = this.point;
+    if (p && Date.now() - p.at < CACHE_MS && Math.hypot((c.lng - p.lng) * 78, (c.lat - p.lat) * 111) < 1) return this.renderDetail();
+    const req = ++this.pointRequest;
+    if (!p) this.detail.replaceChildren(h('p', {}, ['Carico la previsione…']));
+    try {
+      const elevation = await this.o.elevationAt(c.lng, c.lat);
+      const [data] = await fetchForecast([{ lat: c.lat, lng: c.lng, elevation }], POINT_VARS, 7);
+      if (req !== this.pointRequest) return;
+      this.point = { days: byDay(data), elevation, lng: c.lng, lat: c.lat, at: Date.now() };
+      this.renderDetail();
+    } catch (e) {
+      if (req !== this.pointRequest) return;
+      this.point = null;
+      this.detail.replaceChildren(h('p', {}, [`Previsione del punto non disponibile (${e instanceof Error ? e.message : String(e)}).`]));
+    }
+  }
+
+  private renderDetail(): void {
+    const p = this.point;
+    if (!p || !this.expanded) return;
+    const date = this.days[this.day]?.date;
+    const day = p.days.find((d) => d.date === date) ?? p.days[0];
+    this.detail.replaceChildren(
+      h('strong', { class: 'weather-title' }, [this.o.placeName() || 'Centro della vista']),
+      h('div', { class: 'weather-sub' }, [`Al centro della vista, quota ${Math.round(p.elevation).toLocaleString('it-IT')} m · ${weatherSymbol(day.code)[1]}, ${n0(day.min)}° / ${n0(day.max)}°`]),
+      h('table', { class: 'weather-hours' }, [
+        h('thead', {}, [h('tr', {}, ['Ore', '', '°C', 'mm', 'Vento', 'Raff.', 'Zero m'].map((t) => h('th', {}, [t])))]),
+        h('tbody', {}, day.slots.map((s) =>
+          h('tr', {}, [
+            h('th', {}, [s.hour.slice(0, 2)]),
+            h('td', { title: weatherSymbol(s.code)[1] }, [weatherSymbol(s.code)[0]]),
+            h('td', {}, [`${n0(s.temp)}°`]),
+            h('td', { class: 'weather-wet' }, [s.snow >= 0.05 ? `${mm(s.snow)} cm` : mm(s.rain)]),
+            h('td', {}, [`${compass(s.windDir)} ${n0(s.wind)}`]),
+            h('td', {}, [n0(s.gust)]),
+            h('td', {}, [n0(s.zero)]),
+          ]),
+        )),
+      ]),
+      h('div', { class: 'weather-credit' }, [
+        'Uscita di un modello, non un bollettino. ',
+        h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, ['Weather data by Open-Meteo.com']),
+        ' (',
+        h('a', { href: 'https://creativecommons.org/licenses/by/4.0/', target: '_blank', rel: 'noopener' }, ['CC BY 4.0']),
+        ').',
+      ]),
+    );
+  }
+}

@@ -8,7 +8,6 @@ export const OPEN_METEO_ATTRIBUTION =
   '<a href="https://open-meteo.com/" target="_blank" rel="noopener">Weather data by Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)';
 
 export const POINT_VARS = ['temperature_2m', 'precipitation', 'snowfall', 'cloud_cover', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'freezing_level_height', 'weather_code', 'precipitation_probability'] as const;
-export const GRID_VARS = ['precipitation', 'snowfall', 'wind_speed_10m', 'wind_direction_10m'] as const;
 
 export interface Point {
   lat: number;
