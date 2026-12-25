@@ -925,8 +925,9 @@ output,
 
   .set-list.with-thumbs {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 8px;
+    /* Almeno tre per riga anche a 360 px (richiesta dell'utente, 2026-12-25). */
+    grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    gap: 6px;
   }
 
   .with-thumbs .set-group {
@@ -939,7 +940,8 @@ output,
     flex-direction: column;
     align-items: stretch;
     gap: 2px;
-    padding: 6px 6px 8px;
+    min-width: 0;
+    padding: 4px 4px 6px;
     border: 0;
     border-radius: var(--r-s);
     background: rgba(29, 42, 54, 0.04);
@@ -953,8 +955,8 @@ output,
   .with-thumbs .set-thumb {
     width: 100%;
     height: auto;
-    aspect-ratio: 16 / 10;
-    margin-bottom: 4px;
+    aspect-ratio: 4 / 3;
+    margin-bottom: 3px;
   }
 
   .with-thumbs .set[aria-checked='true'] .set-thumb {
@@ -963,14 +965,16 @@ output,
 
   .with-thumbs .set-name {
     align-self: auto;
-    font-size: 14px;
-    line-height: 1.25;
+    font-size: 11.5px;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    hyphens: auto;
   }
 
   .with-thumbs .set-res,
   .with-thumbs .set-date {
-    font-size: 12px;
-    line-height: 1.3;
+    font-size: 10px;
+    line-height: 1.25;
   }
 
   /* Data e descrizioni lunghe: due righe al massimo nelle schede. */
