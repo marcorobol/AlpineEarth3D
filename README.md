@@ -188,7 +188,7 @@ Le preferenze sono salvate nel browser (localStorage); la posizione della camera
 - **Bollettino valanghe** (Livelli, «Sul terreno»): Tirolo, Alto Adige e Trentino da avalanche.report (CC BY 4.0); zone colorate col grado massimo, tocco per il testo ufficiale. Non sostituisce il bollettino originale.
 - **Neve** e **Neve bagnata** (Livelli, «Sul terreno»): prodotti Copernicus HR-S&I tramite il Worker (`/snow/`), con la data dell'ultimo passaggio; per lo sviluppo, finché il Worker non è distribuito, `wrangler dev --remote` e `WORKER_DEV_TARGET`.
 - **Meteo** (nuvola nella colonna a destra): previsioni Open-Meteo per il centro della vista alla quota del terreno; dalla scheda si accendono pioggia/neve (colonne) e vento (frecce) sul terreno, con la barra delle ore (72 h). Solo uso non commerciale.
-- **Scialpinismo** e **Alpinismo** si accendono da Livelli, gruppo «Itinerari» (uno alla volta).
+- **Bici**, **Scialpinismo** e **Alpinismo** si accendono da Livelli, gruppo «Itinerari» (uno alla volta).
 - **Esposizione** (Livelli, «Sul terreno»): colore secondo il punto cardinale verso cui scende il pendio (oltre 15°), calcolata dal DTM; si alterna con le Pendenze.
 - Interruttore "Pendenze" nella colonna a destra: inclinazione calcolata nel browser dal DTM (terreno nudo), anche quando edifici e alberi sono visualizzati in rilievo. Con il DSM visibile possono servire richieste aggiuntive per il DTM. Si accende insieme l'ombreggiatura.
 - Legenda accanto a Livelli, solo con lo strato acceso: striscia delle classi in gradi e pulsante per alternare "Pendenza" (verde → viola) e ">30°" (sotto i 30° si vedono le foto). La scelta resta salvata; cambiarla ricolora le tessere già calcolate.

@@ -199,6 +199,8 @@ const state: AppState = (() => {
     if ((s.sport as string) === 'ski') s.ski = true;
     // Alpinismo e scialpinismo si escludono (2026-12-14): se lo stato salvato li ha entrambi, resta lo scialpinismo.
     if (s.ski && s.alpine) s.alpine = false;
+    // Anche la bici è alternativa (2026-12-25).
+    if (s.ski || s.alpine) s.sport = 'hiking';
     delete (s as Record<string, unknown>).routes;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
@@ -230,6 +232,7 @@ if (shared.extra) {
     if (state.slope) state.aspect = false;
   }
   if (SPORTS.some((s) => s.id === x.sport)) state.sport = x.sport as Sport;
+  if (state.ski || state.alpine) state.sport = 'hiking';
   if (LIGHT_MODES.includes(x.light as LightMode)) state.light = x.light as LightMode;
   if (SLOPE_PALETTES.some((s) => s.id === x.palette)) state.slopePalette = x.palette!;
 }
@@ -398,6 +401,13 @@ const myLocation = new MyLocation(
   (msg) => notices.message('posizione', `Posizione: ${msg}`),
 );
 
+/** Scialpinismo e alpinismo escludono la bici: si torna ai sentieri a piedi. */
+function leaveBike(): void {
+  if (state.sport !== 'mtb') return;
+  state.sport = 'hiking';
+  sheet.setCardChecked('bike', false);
+  hikingButton.setAttribute('aria-pressed', String(state.trails));
+}
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
   { imagerySet: state.imagerySet },
@@ -414,11 +424,30 @@ const sheet = new LayersSheet(
     onS2Date: (d) => applyS2Date(d),
     onSeasonDate: (d) => applySeasonDate(d),
     terrain: {
-      // Alpinismo e scialpinismo si escludono: accendere l'uno spegne l'altro.
+      // Bici, scialpinismo e alpinismo si escludono: accenderne uno spegne gli altri.
+      bike: state.trails && state.sport === 'mtb',
+      onBike: (on) => {
+        // Spenta la bici tornano i sentieri a piedi.
+        state.sport = on ? 'mtb' : 'hiking';
+        state.trails = true;
+        hikingButton.setAttribute('aria-pressed', String(!on));
+        if (on) {
+          state.ski = false;
+          sheet.setCardChecked('ski', false);
+          if (state.alpine) {
+            state.alpine = false;
+            sheet.setCardChecked('alpine', false);
+            applyAlpine();
+          }
+        }
+        save();
+        applyTrails();
+      },
       alpine: state.alpine,
       ski: state.ski,
       onAlpine: (on) => {
         state.alpine = on;
+        if (on) leaveBike();
         const turnedOffSki = on && state.ski;
         if (turnedOffSki) {
           state.ski = false;
@@ -426,10 +455,11 @@ const sheet = new LayersSheet(
         }
         save();
         applyAlpine();
-        if (turnedOffSki) applyTrails();
+        if (turnedOffSki || on) applyTrails();
       },
       onSki: (on) => {
         state.ski = on;
+        if (on) leaveBike();
         if (on && state.alpine) {
           state.alpine = false;
           sheet.setCardChecked('alpine', false);
@@ -522,9 +552,9 @@ const menu = new MenuSheet(
   },
 );
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
-// mappa: nomi, sentieri (escursionismo/bici) e strade (alpinismo e scialpinismo stanno in Livelli). Secondo, il terreno: pendenze, curve di
+// mappa: nomi, sentieri a piedi e strade (bici, alpinismo e scialpinismo stanno in Livelli). Secondo, il terreno: pendenze, curve di
 // livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel Menu in alto a sinistra.
-rail.addToggles([
+const [, hikingButton] = rail.addToggles([
   {
     label: 'Nomi di cime, paesi e strade',
     icon: ICON.label,
@@ -536,14 +566,16 @@ rail.addToggles([
     },
   },
   {
-    // Sentieri, forestali e impianti a fune: escursionismo → bici → spento (sostituisce la sezione "Attività").
-    kind: 'cycle',
-    icon: ICON.trailBike,
-    modes: [...SPORTS, { id: 'off', label: 'Sentieri spenti' }],
-    value: state.trails ? state.sport : 'off',
-    onChange: (mode) => {
-      state.trails = mode !== 'off';
-      if (mode !== 'off') state.sport = mode as Sport;
+    // Sentieri a piedi, forestali e impianti a fune; quelli per la bici stanno in Livelli («Itinerari»).
+    label: 'Sentieri per l’escursionismo (con forestali e impianti a fune)',
+    icon: ICON.hiking,
+    on: state.trails && state.sport === 'hiking',
+    onChange: (on) => {
+      state.trails = on;
+      if (on) {
+        state.sport = 'hiking';
+        sheet.setCardChecked('bike', false);
+      }
       save();
       applyTrails();
     },

@@ -16,7 +16,9 @@ export interface SheetCallbacks {
   onSeasonDate?(d: S2Date): void;
   /** Sul terreno (2026-12-14, prima nella colonna a destra): curve di livello e pendenze. */
   terrain?: {
-    /** Itinerari di alpinismo e scialpinismo (gruppo in cima; solo MapLibre). Si escludono: lo gestisce chi li accende. */
+    /** Itinerari bici, scialpinismo e alpinismo (gruppo in cima; solo MapLibre). Si escludono: lo gestisce chi li accende. */
+    bike?: boolean;
+    onBike?(on: boolean): void;
     alpine?: boolean;
     ski?: boolean;
     onAlpine?(on: boolean): void;
@@ -130,6 +132,7 @@ export class LayersSheet {
       return b;
     };
     const routes = [
+      ...(t.onBike ? [card('Bici', 'Percorsi mountain bike', 'bike', t.bike ?? false, t.onBike)] : []),
       ...(t.onSki ? [card('Scialpinismo', 'Itinerari e piste', 'ski', t.ski ?? false, t.onSki)] : []),
       ...(t.onAlpine ? [card('Alpinismo', 'Itinerari Camptocamp', 'alpine', t.alpine ?? false, t.onAlpine)] : []),
     ];
