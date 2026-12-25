@@ -12,14 +12,12 @@ import { MTB_COLOR, mtbScale, widthIf, type Sport } from './osmTrails';
  * percorsi escursionistici nei campi `route_N_*` (lwn: numeri SAT/AVS, rwn: Alte Vie, nwn: Sentiero Italia,
  * iwn: Via Alpina). Mancano difficoltà escursionistica (sac_scale), ferrate e piste da sci.
  */
-export const TRAIL_LAYER_IDS = ['trail-route', 'road-minor-casing', 'road-minor', 'road-track-casing', 'road-track', 'trail-path-casing', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
+export const TRAIL_LAYER_IDS = ['road-minor-casing', 'road-minor', 'road-track-casing', 'road-track', 'trail-path-casing', 'trail-path', 'road-major-casing', 'road-major', 'road-aerialway', 'trail-ref'] as const;
 
 /** Campi route_1…route_N delle tessere: i primi 8 bastano (raramente un tratto è in più percorsi). */
 const ROUTE_SLOTS = [1, 2, 3, 4, 5, 6, 7, 8];
 /** Reti escursionistiche OSM: locale, regionale, nazionale, internazionale. */
 const WALKING = ['lwn', 'rwn', 'nwn', 'iwn'];
-/** Itinerari lunghi (Alte Vie, Sentiero Italia, Via Alpina): evidenziati sotto la linea del sentiero. */
-const LONG_DISTANCE = ['rwn', 'nwn', 'iwn'];
 
 const inNetwork = (i: number, nets: string[]): ExpressionSpecification => ['in', ['coalesce', ['get', `route_${i}_network`], ''], ['literal', nets]];
 
@@ -50,16 +48,6 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
   const base = { source: LABELS_SOURCE_ID, layout: { visibility } } as const;
   const mtb = sport === 'mtb';
   const layers: LayerSpecification[] = [
-    {
-      ...base,
-      id: 'trail-route',
-      type: 'line',
-      'source-layer': 'transportation_name',
-      minzoom: 10,
-      filter: outside(['any', ...ROUTE_SLOTS.map((i) => inNetwork(i, LONG_DISTANCE))]),
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ff8a2a', 'line-opacity': 0.55, 'line-width': width(3, 8) },
-    },
     {
       // Bordo scuro sulle strade secondarie: solo sulla mappa topografica (applyTopoLook), sulle foto è trasparente.
       ...base,
@@ -180,6 +168,6 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       paint: { 'text-color': '#b3261e', 'text-halo-color': '#ffffff', 'text-halo-width': 2.2 },
     },
   ];
-  // Numeri e Alte Vie sono escursionistici: in mountain bike non si mostrano.
-  return mtb ? layers.filter((l) => l.id !== 'trail-route' && l.id !== 'trail-ref') : layers;
+  // I numeri sono escursionistici: in mountain bike non si mostrano.
+  return mtb ? layers.filter((l) => l.id !== 'trail-ref') : layers;
 }

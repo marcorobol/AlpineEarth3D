@@ -222,16 +222,6 @@ function hikingLayers(visible: boolean): LayerSpecification[] {
   const base = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'trail', layout: { visibility } } as const;
   return [
     {
-      // Alte Vie, Sentiero Italia, Via Alpina: fascia arancione sotto il sentiero.
-      ...base,
-      id: 'osm-trail-long',
-      type: 'line',
-      minzoom: 9,
-      filter: ['has', 'long'],
-      layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ff8a2a', 'line-opacity': 0.55, 'line-width': width(3, 8) },
-    },
-    {
       // Alone chiaro: il tratteggio resta leggibile su roccia scura e bosco.
       ...base,
       id: 'osm-trail-casing',
