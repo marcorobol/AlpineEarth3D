@@ -251,7 +251,9 @@ let sunAt: [number, number] = [11.1, 46.1];
 let sunZone = timeZoneAt(46.1, 11.1);
 /** L'utente ha scelto data o ora: allora non si riportano più all'«adesso» del luogo. */
 let sunTouched = false;
-const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+/** Scelte prese in prestito (il meteo passa alla cartina): si salvano quelle dell'utente. */
+let borrowed: Partial<AppState> | null = null;
+const save = (): void => localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...state, ...borrowed }));
 if (shared.extra?.sunDay && shared.extra.sunMinutes !== undefined) {
   sunDay = shared.extra.sunDay;
   sunMinutes = shared.extra.sunMinutes;
@@ -1521,7 +1523,16 @@ const meteo: MeteoPanel = new MeteoPanel({
   focus: new MapFocus(map, [...LABEL_LAYER_IDS, ...ROAD_LAYER_IDS]),
   elevationAt: (lng, lat) => elevationAt(activeHd(), lng, lat),
   placeName: () => title.placeName,
-  onClose: () => weatherButton.setAttribute('aria-pressed', 'false'),
+  onOpen: () => {
+    borrowed = { imagerySet: state.imagerySet, hillshade: state.hillshade };
+    setShadeMode('relief');
+  },
+  onClose: () => {
+    weatherButton.setAttribute('aria-pressed', 'false');
+    const was = borrowed;
+    borrowed = null;
+    if (was) setShadeMode(was.imagerySet === RELIEF_SET_ID ? 'relief' : was.hillshade ? 'both' : 'photo');
+  },
 });
 app.append(meteo.root);
 

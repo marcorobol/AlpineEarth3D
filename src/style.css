@@ -2049,7 +2049,9 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-more { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
 .meteo-model { align-self: flex-start; max-width: 100%; padding: 2px 4px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 11px; color: var(--notte-2); }
 @media (max-width: 760px) {
-  .meteo-panel { left: 0; right: 0; bottom: var(--attrib-h, 44px); width: auto; max-height: 72vh; border-radius: var(--r-m) var(--r-m) 0 0; }
+  .meteo-panel { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 72vh; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: var(--r-m) var(--r-m) 0 0; }
+  /* Le attribuzioni restano in vista, subito sopra il pannello. */
+  body.meteo-mode .maplibregl-ctrl-bottom-right { bottom: var(--meteo-h, 0px); }
 }
 
 /* Sul telefono le legende in basso non passano sotto la colonna dei pulsanti (coprivano l'ultimo). */

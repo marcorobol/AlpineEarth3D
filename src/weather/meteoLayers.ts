@@ -7,7 +7,7 @@ const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
 const WIND = 'meteo-wind';
 /** Passo (pixel) tra le frecce del vento. */
-const ARROW_PX = 74;
+const ARROW_PX = 46;
 
 type Lib = typeof import('@openmeteo/weather-map-layer');
 type Rgba = [number, number, number, number];
@@ -112,7 +112,7 @@ export class MeteoLayers {
       const dLat = spacing / 111_320;
       const dLng = spacing / (111_320 * Math.cos((c.lat * Math.PI) / 180));
       // Reticolo fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate.
-      const half = 8;
+      const half = 12;
       const x0 = Math.round(c.lng / dLng);
       const y0 = Math.round(c.lat / dLat);
       const points: [number, number][] = [];
@@ -132,8 +132,8 @@ export class MeteoLayers {
       else this.map.addSource(WIND, { type: 'geojson', data });
       if (!this.map.getLayer(WIND)) {
         const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
-        this.map.addLayer({ id: `${WIND}-casing`, type: 'line', source: WIND, layout, paint: { 'line-color': '#111827', 'line-width': 4.5, 'line-opacity': 0.75 } }, this.beforeLayer());
-        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': 2.4 } }, this.beforeLayer());
+        this.map.addLayer({ id: `${WIND}-casing`, type: 'line', source: WIND, layout, paint: { 'line-color': '#111827', 'line-width': 3.6, 'line-opacity': 0.7 } }, this.beforeLayer());
+        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': 1.9 } }, this.beforeLayer());
       }
     } catch (e) {
       if (req === this.request) this.notify(`Vento non disponibile (${e instanceof Error ? e.message : String(e)}).`);

@@ -14,6 +14,8 @@ export interface MeteoPanelOptions {
   focus: MapFocus;
   elevationAt(lng: number, lat: number): Promise<number>;
   placeName(): string;
+  /** Con il meteo la base è la cartina (e alla chiusura torna com'era). */
+  onOpen(): void;
   onClose(): void;
 }
 
@@ -76,6 +78,8 @@ export class MeteoPanel {
       model,
     ]);
     this.drag(grip);
+    // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
+    new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
     o.map.on('moveend', () => void this.loadPoint());
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open_) this.close();
@@ -91,6 +95,7 @@ export class MeteoPanel {
     this.open_ = true;
     this.root.hidden = false;
     document.body.classList.add('meteo-mode');
+    this.o.onOpen();
     this.o.focus.focus();
     this.expand(false);
     void this.loadTimes();
@@ -115,7 +120,15 @@ export class MeteoPanel {
       start = e.clientY;
       grip.setPointerCapture(e.pointerId);
     });
+    grip.addEventListener('pointermove', (e) => {
+      if (start !== null) this.root.style.transform = `translateY(${Math.max(0, e.clientY - start)}px)`;
+    });
+    grip.addEventListener('pointercancel', () => {
+      start = null;
+      this.root.style.transform = '';
+    });
     grip.addEventListener('pointerup', (e) => {
+      this.root.style.transform = '';
       if (start === null) return;
       const dy = e.clientY - start;
       start = null;
