@@ -2026,7 +2026,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100vh - var(--attrib-h, 44px) - 90px);
   overflow: auto;
-  padding: 4px 14px 10px;
+  padding: 0 14px 10px;
   border-radius: var(--r-m);
   background: var(--calcare);
   backdrop-filter: var(--blur);
@@ -2036,8 +2036,8 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-panel[hidden] { display: none; }
 .meteo-panel > * { flex: none; }
 .meteo-top { touch-action: none; cursor: ns-resize; }
-.meteo-grip { display: block; width: 100%; height: 14px; padding: 0; border: 0; background: none; cursor: ns-resize; }
-.meteo-grip::before { content: ''; display: block; width: 40px; height: 4px; margin: 4px auto; border-radius: 2px; background: rgba(29, 42, 54, 0.3); }
+.meteo-grip { display: block; width: 100%; height: 30px; padding: 0; border: 0; background: none; cursor: ns-resize; }
+.meteo-grip::before { content: ''; display: block; width: 44px; height: 5px; margin: 7px auto 0; border-radius: 2px; background: rgba(29, 42, 54, 0.3); }
 .meteo-head { display: flex; align-items: center; gap: 8px; }
 .meteo-head .icon-btn { width: 30px; height: 30px; margin-left: auto; }
 .meteo-when { font-size: 14px; white-space: nowrap; }
@@ -2050,11 +2050,13 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-day[aria-pressed='true'] { background: var(--notte); color: var(--calcare-solid); font-weight: 600; }
 .meteo-model { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; padding: 2px 4px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 11px; color: var(--notte-2); }
 @media (max-width: 760px) {
-  .meteo-panel { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 72vh; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: var(--r-m) var(--r-m) 0 0; }
-  /* Le attribuzioni restano in vista, subito sopra il pannello. */
-  /* Il loro sfondo continua sotto gli angoli tondi del pannello. */
-  body.meteo-mode .maplibregl-ctrl-bottom-right { bottom: calc(var(--meteo-h, 0px) - var(--r-m)); }
-  body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { padding-bottom: calc(var(--r-m) + 3px); }
+  .meteo-panel { position: fixed; left: 0; right: 0; bottom: calc(var(--attrib-h, 44px) - 12px); width: auto; max-height: 72vh; padding-bottom: 6px; border-radius: var(--r-m) var(--r-m) 0 0; }
+  /* Pannello e attribuzioni sotto: un blocco solo, con lo stesso fondo coprente. */
+  .meteo-panel,
+  body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { background: var(--calcare-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
+  /* Niente ombra verso il basso (farebbe una riga tra pannello e crediti) e un pixel di sovrapposizione. */
+  .meteo-panel { box-shadow: 0 -8px 14px -8px rgba(29, 42, 54, 0.35); margin-bottom: -1px; }
+  body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { padding-bottom: calc(4px + env(safe-area-inset-bottom)); border: 0; box-shadow: none; }
 }
 
 /* Sul telefono le legende in basso non passano sotto la colonna dei pulsanti (coprivano l'ultimo). */
@@ -2065,7 +2067,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 /* Riga dei crediti ridotta (meteo): senza il terreno al centro, che resta nell'elenco completo. */
 .ae3d-credits.compact .credits-here { display: none; }
 @media (max-width: 760px) {
-  body.meteo-mode .rail { bottom: calc(var(--meteo-h, 0px) + 44px); }
+  body.meteo-mode .rail { bottom: calc(var(--meteo-h, 0px) + var(--attrib-h, 44px)); }
 }
 .ae3d-credits.compact .credits-short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 400px) {
