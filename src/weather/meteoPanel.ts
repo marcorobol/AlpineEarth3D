@@ -35,8 +35,8 @@ export class MeteoPanel {
   private readonly slider: HTMLInputElement;
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
-  private readonly more: HTMLButtonElement;
   private readonly snowKey: HTMLElement;
+  private readonly grip: HTMLElement;
   private model: Model = MODELS[0];
   private days: DaySteps[] = [];
   private day = 0;
@@ -53,7 +53,6 @@ export class MeteoPanel {
     this.slider.addEventListener('input', () => this.setHour(Number(this.slider.value)));
     this.tabs = h('div', { class: 'meteo-days' });
     this.detail = h('div', { class: 'meteo-detail', hidden: true });
-    this.more = h('button', { type: 'button', class: 'meteo-more', onclick: () => this.expand(!this.expanded) }, []);
     const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, MODELS.map((m) => h('option', { value: m.id }, [m.label])));
     model.addEventListener('change', () => {
       this.model = MODELS.find((m) => m.id === model.value) ?? MODELS[0];
@@ -62,22 +61,19 @@ export class MeteoPanel {
     });
     this.snowKey = h('span', { class: 'meteo-key' }, []);
     const legend = h('div', { class: 'meteo-legend' }, [
-      h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS[0]}–${RAIN_BREAKS.at(-1)}+ mm/h`]),
+      h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS.at(-1)}+ mm/h`]),
       this.snowKey,
-      h('span', { class: 'meteo-key' }, ['vento', h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }), '0–100 km/h, freccia più lunga = più forte']),
+      h('span', { class: 'meteo-key' }, ['vento', h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }), '100 km/h']),
     ]);
-    const grip = h('div', { class: 'meteo-grip', 'aria-hidden': 'true' });
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [
+    // La maniglia è un pulsante (tocco, clic o Invio); tutta la testata si trascina.
+    const grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Previsione oraria: alza o abbassa il pannello', 'aria-expanded': 'false' });
+    this.grip = grip;
+    const head = h('div', { class: 'meteo-top' }, [
       grip,
-      h('div', { class: 'meteo-head' }, [this.when, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
-      this.slider,
-      legend,
-      this.tabs,
-      this.more,
-      this.detail,
-      model,
+      h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.drag(grip);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, this.slider, legend, this.tabs, this.detail]);
+    this.drag(head, grip);
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
     new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
     o.map.on('moveend', () => void this.loadPoint());
@@ -113,29 +109,39 @@ export class MeteoPanel {
     this.o.onClose();
   }
 
-  /** La maniglia si trascina in su per la previsione oraria, in giù per richiuderla (o chiudere il meteo). */
-  private drag(grip: HTMLElement): void {
+  /** La testata si trascina in su per la previsione oraria, in giù per richiuderla (o chiudere il meteo). */
+  private drag(head: HTMLElement, grip: HTMLElement): void {
     let start: number | null = null;
-    grip.addEventListener('pointerdown', (e) => {
+    let dragged = false;
+    head.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('select, .icon-btn')) return;
       start = e.clientY;
-      grip.setPointerCapture(e.pointerId);
+      dragged = false;
     });
-    grip.addEventListener('pointermove', (e) => {
-      if (start !== null) this.root.style.transform = `translateY(${Math.max(0, e.clientY - start)}px)`;
-    });
-    grip.addEventListener('pointercancel', () => {
-      start = null;
-      this.root.style.transform = '';
-    });
-    grip.addEventListener('pointerup', (e) => {
-      this.root.style.transform = '';
+    head.addEventListener('pointermove', (e) => {
       if (start === null) return;
       const dy = e.clientY - start;
+      if (Math.abs(dy) < 8 && !dragged) return;
+      if (!dragged) head.setPointerCapture(e.pointerId);
+      dragged = true;
+      this.root.style.transform = `translateY(${Math.max(0, dy)}px)`;
+    });
+    const end = (e: PointerEvent): void => {
+      if (start === null) return;
+      const dy = e.type === 'pointercancel' ? 0 : e.clientY - start;
       start = null;
+      this.root.style.transform = '';
+      if (!dragged) return;
       if (dy < -30) this.expand(true);
       else if (dy > 60 && !this.expanded) this.close();
       else if (dy > 30) this.expand(false);
-      else this.expand(!this.expanded);
+    };
+    head.addEventListener('pointerup', end);
+    head.addEventListener('pointercancel', end);
+    grip.addEventListener('click', () => {
+      // Il clic che chiude un trascinamento non conta.
+      if (!dragged) this.expand(!this.expanded);
+      dragged = false;
     });
   }
 
@@ -143,8 +149,7 @@ export class MeteoPanel {
     this.expanded = on;
     this.detail.hidden = !on;
     this.root.classList.toggle('expanded', on);
-    this.more.textContent = on ? 'Nascondi la previsione oraria ▾' : 'Previsione oraria ▴';
-    this.more.setAttribute('aria-expanded', String(on));
+    this.grip.setAttribute('aria-expanded', String(on));
     if (on) void this.loadPoint();
   }
 
@@ -152,7 +157,7 @@ export class MeteoPanel {
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
     this.tabs.replaceChildren();
-    this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta in questo modello']));
+    this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta']));
     try {
       const res = await fetch(`${DATA_URL}/${this.model.id}/latest.json`, { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

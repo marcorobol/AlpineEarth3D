@@ -14,6 +14,8 @@ export class CreditsControl implements IControl {
   private readonly line: HTMLElement;
   private readonly full: HTMLElement;
   private last = '';
+  /** Riga breve ridotta a questi titolari (gli altri restano nell'elenco completo, a un tocco). */
+  private only: string[] | null = null;
   /** Nomi di foto e terreno al centro, in testa alla riga breve (sempre visibili). */
   private readonly here = h('span', { class: 'credits-here' });
   private readonly owners = h('span', { class: 'credits-owners' });
@@ -90,7 +92,10 @@ export class CreditsControl implements IControl {
     if (key === this.last) return;
     this.last = key;
     const short = shortCredits(list);
-    this.owners.textContent = `© ${short.map((c) => c.text).join(' · ')}`;
+    const only = this.only;
+    this.owners.textContent = only
+      ? `© ${only.filter((n) => short.some((c) => c.text === n)).join(' · ')} ⓘ`
+      : `© ${short.map((c) => c.text).join(' · ')}`;
     const items = list.map((html) => {
       const li = h('li');
       // HTML delle attribuzioni: solo dal catalogo del sito e dai TileJSON dei servizi usati.
@@ -101,6 +106,13 @@ export class CreditsControl implements IControl {
   };
 
   /** Foto e terreno al centro: `short` (nomi) nella riga breve, `full` (con i dettagli) in testa all'elenco. */
+  setCompact(only: string[] | null): void {
+    this.only = only;
+    this.root.classList.toggle('compact', only !== null);
+    this.last = '';
+    this.update();
+  }
+
   setCenter(short: string, full: string): void {
     this.here.textContent = short;
     this.here.hidden = !short;

@@ -2022,7 +2022,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
   z-index: 5;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
   width: min(420px, calc(100vw - 32px));
   max-height: calc(100vh - var(--attrib-h, 44px) - 90px);
   overflow: auto;
@@ -2035,26 +2035,39 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 }
 .meteo-panel[hidden] { display: none; }
 .meteo-panel > * { flex: none; }
-.meteo-grip { align-self: stretch; height: 18px; cursor: ns-resize; touch-action: none; }
-.meteo-grip::before { content: ''; display: block; width: 40px; height: 4px; margin: 7px auto; border-radius: 2px; background: rgba(29, 42, 54, 0.3); }
-.meteo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.meteo-when { font-size: 15px; }
-.meteo-slider { width: 100%; height: 28px; }
-.meteo-legend { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--notte-2); font-size: 11px; }
+.meteo-top { touch-action: none; cursor: ns-resize; }
+.meteo-grip { display: block; width: 100%; height: 14px; padding: 0; border: 0; background: none; cursor: ns-resize; }
+.meteo-grip::before { content: ''; display: block; width: 40px; height: 4px; margin: 4px auto; border-radius: 2px; background: rgba(29, 42, 54, 0.3); }
+.meteo-head { display: flex; align-items: center; gap: 8px; }
+.meteo-head .icon-btn { width: 30px; height: 30px; margin-left: auto; }
+.meteo-when { font-size: 14px; white-space: nowrap; }
+.meteo-slider { width: 100%; height: 22px; margin: 0; }
+.meteo-legend { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; color: var(--notte-2); font-size: 11px; }
 .meteo-key { display: inline-flex; align-items: center; gap: 5px; }
-.meteo-key i { width: 46px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(29, 42, 54, 0.25); }
+.meteo-key i { width: 30px; height: 8px; border-radius: 4px; box-shadow: 0 0 0 1px rgba(29, 42, 54, 0.25); }
 .meteo-days { display: flex; gap: 4px; overflow-x: auto; }
-.meteo-day { flex: 1; padding: 7px 8px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 12.5px; color: inherit; white-space: nowrap; cursor: pointer; }
+.meteo-day { flex: 1; padding: 5px 8px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 12.5px; color: inherit; white-space: nowrap; cursor: pointer; }
 .meteo-day[aria-pressed='true'] { background: var(--notte); color: var(--calcare-solid); font-weight: 600; }
-.meteo-more { padding: 4px 0; border: 0; background: none; font: inherit; font-weight: 600; color: inherit; cursor: pointer; }
-.meteo-model { align-self: flex-start; max-width: 100%; padding: 2px 4px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 11px; color: var(--notte-2); }
+.meteo-model { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; padding: 2px 4px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 11px; color: var(--notte-2); }
 @media (max-width: 760px) {
   .meteo-panel { position: fixed; left: 0; right: 0; bottom: 0; width: auto; max-height: 72vh; padding-bottom: calc(10px + env(safe-area-inset-bottom)); border-radius: var(--r-m) var(--r-m) 0 0; }
   /* Le attribuzioni restano in vista, subito sopra il pannello. */
-  body.meteo-mode .maplibregl-ctrl-bottom-right { bottom: var(--meteo-h, 0px); }
+  /* Il loro sfondo continua sotto gli angoli tondi del pannello. */
+  body.meteo-mode .maplibregl-ctrl-bottom-right { bottom: calc(var(--meteo-h, 0px) - var(--r-m)); }
+  body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { padding-bottom: calc(var(--r-m) + 3px); }
 }
 
 /* Sul telefono le legende in basso non passano sotto la colonna dei pulsanti (coprivano l'ultimo). */
 @media (max-width: 760px) {
   .bottom-tools { max-width: calc(100vw - 80px); }
+}
+
+/* Riga dei crediti ridotta (meteo): senza il terreno al centro, che resta nell'elenco completo. */
+.ae3d-credits.compact .credits-here { display: none; }
+@media (max-width: 760px) {
+  body.meteo-mode .rail { bottom: calc(var(--meteo-h, 0px) + 44px); }
+}
+.ae3d-credits.compact .credits-short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 400px) {
+  body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.compact { padding-left: 8px; padding-right: 8px; font-size: 9.5px; }
 }

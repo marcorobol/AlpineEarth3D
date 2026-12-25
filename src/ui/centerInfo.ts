@@ -16,7 +16,8 @@ export interface CenterInfo {
  * degli strati più del passo. Prima c'era una barra a tutta larghezza, poi per poco una pillola con il solo passo.
  */
 export function centerShort(s: CenterInfo): string {
-  return `${s.image ? s.image.label : 'Nessuna foto'} · ${s.terrain ? s.terrain.label : 'terreno in caricamento'}`;
+  // Sulla cartina non c'è foto: non si scrive, resta il terreno.
+  return `${s.image ? `${s.image.label} · ` : ''}${s.terrain ? s.terrain.label : 'terreno in caricamento'}`;
 }
 
 /** Prima voce dell'elenco completo delle fonti: i nomi con risoluzione, data e origine. */

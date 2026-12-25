@@ -8,7 +8,7 @@ describe('center info', () => {
 
   it('short line has the layer names', () => {
     expect(centerShort({ image: bz, terrain })).toBe(`${bz.label} · DTM Alto Adige 2,5 m`);
-    expect(centerShort({ image: null, terrain: null })).toBe('Nessuna foto · terreno in caricamento');
+    expect(centerShort({ image: null, terrain: null })).toBe('terreno in caricamento');
   });
 
   it('full line for the credits list has names and details', () => {

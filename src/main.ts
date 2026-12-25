@@ -1525,12 +1525,15 @@ const meteo: MeteoPanel = new MeteoPanel({
   placeName: () => title.placeName,
   onOpen: () => {
     borrowed = { imagerySet: state.imagerySet, hillshade: state.hillshade };
+    // Riga dei crediti su una sola riga: restano i titolari che la devono avere sempre in vista.
+    credits.setCompact(['OpenStreetMap', 'OpenMapTiles', 'Open-Meteo.com', 'Mapterhorn']);
     setShadeMode('relief');
   },
   onClose: () => {
     weatherButton.setAttribute('aria-pressed', 'false');
     const was = borrowed;
     borrowed = null;
+    credits.setCompact(null);
     if (was) setShadeMode(was.imagerySet === RELIEF_SET_ID ? 'relief' : was.hillshade ? 'both' : 'photo');
   },
 });

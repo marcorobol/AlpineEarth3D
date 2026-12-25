@@ -10,8 +10,8 @@ export interface Model {
 
 /** Entrambi coprono tutte le Alpi (verificato il 2026-12-25). */
 export const MODELS: Model[] = [
-  { id: 'italia_meteo_arpae_icon_2i', label: 'ItaliaMeteo ICON 2I · 2 km, 3 giorni', snow: true },
-  { id: 'meteoswiss_icon_ch2', label: 'MeteoSwiss ICON-CH2 · 2 km, 5 giorni', snow: false },
+  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', snow: true },
+  { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', snow: false },
 ];
 
 /** Indirizzo di una variabile a un istante (indice in `valid_times`). */
