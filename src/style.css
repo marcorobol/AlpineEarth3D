@@ -2078,3 +2078,10 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-time { display: flex; align-items: center; gap: 8px; }
 .meteo-time .meteo-slider { flex: 1; }
 .meteo-play { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--notte); color: var(--calcare-solid); font-size: 12px; cursor: pointer; }
+
+/* Punto tenuto premuto: quota e terreno. La pressione prolungata non deve selezionare testo né aprire menu del browser. */
+.maplibregl-canvas-container { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.point-info p { margin: 2px 0; }
+.shared-pin-popup .point-elevation { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+.point-source { font-size: 11px; color: var(--notte-2); }
+.point-coords { display: block; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: copy; }

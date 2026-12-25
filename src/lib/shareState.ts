@@ -38,6 +38,8 @@ export interface ShareExtra {
   /** Traccia propria scelta, [lng, lat]. */
   track?: [number, number][];
   trackName?: string;
+  /** Punto scelto, [lat, lng]. */
+  pin?: [number, number];
 }
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
@@ -148,6 +150,7 @@ export function buildShareUrl(base: string, viewHash: string, x: ShareExtra): st
     q.set('m', String(Math.round(x.sunMinutes)));
   }
   if (x.route) q.set('r', x.route);
+  if (x.pin) q.set('pt', x.pin.map((v) => v.toFixed(5)).join(','));
   const tr = x.track ? fitTrack(x.track) : '';
   if (tr) {
     q.set('tr', tr);
@@ -175,6 +178,8 @@ export function parseShareHash(hash: string): { view: string; extra: Partial<Sha
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && m >= 0 && m < 1440) [x.sunDay, x.sunMinutes] = [d, m];
   const r = q.get('r');
   if (r && /^[asf]\.\d{1,12}$/.test(r)) x.route = r;
+  const pt = /^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/.exec(q.get('pt') ?? '');
+  if (pt && Math.abs(+pt[1]) <= 90 && Math.abs(+pt[2]) <= 180) x.pin = [+pt[1], +pt[2]];
   const tr = q.get('tr');
   if (tr && tr.length <= 20_000) {
     const track = unpackTrack(tr);

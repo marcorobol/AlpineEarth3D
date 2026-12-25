@@ -60,6 +60,8 @@ import { buildShareUrl, parseShareHash } from './lib/shareState';
 import { SharedTrack } from './map/sharedTrack';
 import { reloadAfterContextLoss } from './map/contextRecovery';
 import { SnowLayers } from './snow/snowLayers';
+import { onLongPress } from './map/longPress';
+import { PointInfo } from './map/pointInfo';
 import { MeteoPanel } from './weather/meteoPanel';
 import { MeteoLayers } from './weather/meteoLayers';
 import { MapFocus } from './weather/focus';
@@ -966,7 +968,7 @@ const routeCard = new SkitourCard(map, WORKER_URL, () => shareView());
 const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)), () => shareView());
 
 /** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
-function shareView(): void {
+function shareView(pin?: [number, number]): void {
   const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack());
   const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
@@ -979,6 +981,7 @@ function shareView(): void {
     route: routeCard.selected ?? undefined,
     track: mine?.coords,
     trackName: mine?.name,
+    pin,
   });
   const what = mine ? 'Link copiato: contiene anche la traccia.' : routeCard.selected ? 'Link copiato, con l’itinerario scelto.' : 'Link della vista copiato.';
   const credit = document.querySelector<HTMLElement>('.maplibregl-ctrl-attrib .credits-owners')?.textContent ?? '© OpenStreetMap';
@@ -1512,6 +1515,10 @@ const avalancheLayer: AvalancheLayer = new AvalancheLayer(
 document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
 if (state.avalanche) avalancheLayer.setOn(true);
 
+// Quota del punto: pressione prolungata (o clic destro). Sempre dal terreno nudo.
+const pointInfo = new PointInfo(map, dtm, (lat, lng) => shareView([lat, lng]));
+onLongPress(map, (at) => void pointInfo.show(at));
+
 // Meteo: mappe di pioggia, neve e vento sul terreno. Aperto, nasconde il resto e lascia rilievo, nomi e strade.
 const [weatherButton] = rail.addToggles([
   { label: 'Meteo', icon: ICON.weather, on: false, onChange: (on) => (on ? meteo.open() : meteo.close()) },
@@ -1539,7 +1546,11 @@ const meteo: MeteoPanel = new MeteoPanel({
 });
 app.append(meteo.root);
 
-// Traccia o itinerario arrivati con il link.
+// Punto, traccia o itinerario arrivati con il link.
+if (shared.extra?.pin) {
+  const [lat, lng] = shared.extra.pin;
+  void map.once('load', () => void pointInfo.show(new maplibregl.LngLat(lng, lat)));
+}
 if (shared.extra?.track) sharedTrack.show(shared.extra.track, shared.extra.trackName);
 if (shared.extra?.route)
   void routeCard.openRoute(shared.extra.route).then((ok) => {
