@@ -21,16 +21,14 @@ export const MODELS: Model[] = [
 /** Modelli da proporre nel punto, il preferito per primo. */
 export const modelsAt = (lng: number, lat: number): Model[] => MODELS.filter((m) => !m.area || (lng >= m.area[0] && lat >= m.area[1] && lng <= m.area[2] && lat <= m.area[3]));
 
-/** Giorni mostrati al più (ECMWF arriva a 15). */
-export const MAX_DAYS = 7;
+const S3 = 'https://openmeteo.s3.amazonaws.com';
 
-/** Indirizzo di una variabile a un istante (indice in `valid_times`). */
-export const fieldUrl = (model: string, step: number, variable: string): string => `${DATA_URL}/${model}/latest.json?time_step=valid_times_${step}&variable=${variable}`;
+/** Indirizzo di una variabile in un istante (`base`: file della corsa o `latest.json` con il passo). */
+export const fieldUrl = (base: string, variable: string): string => `${base}${base.includes('?') ? '&' : '?'}variable=${variable}`;
 
 export interface Step {
-  /** Indice in `valid_times`. */
-  index: number;
   time: Date;
+  base: string;
 }
 
 export interface DaySteps {
@@ -39,17 +37,58 @@ export interface DaySteps {
   steps: Step[];
 }
 
-/** Istanti raggruppati per giorno; si scartano quelli passati da più di un'ora. */
-export function daysOf(validTimes: string[], now: number): DaySteps[] {
-  const out: DaySteps[] = [];
-  validTimes.forEach((t, index) => {
-    const time = new Date(t);
-    if (time.getTime() < now - 3_600_000) return;
-    const date = `${time.getFullYear()}-${String(time.getMonth() + 1).padStart(2, '0')}-${String(time.getDate()).padStart(2, '0')}`;
-    if (out.at(-1)?.date !== date) out.push({ date, steps: [] });
-    out.at(-1)!.steps.push({ index, time });
+export interface Latest {
+  reference_time: string;
+  valid_times: string[];
+}
+
+const pad = (n: number): string => String(n).padStart(2, '0');
+export const localDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** File di una corsa del modello per un istante. */
+export function runFile(model: string, run: Date, time: Date): string {
+  const day = run.toISOString().slice(0, 10).replaceAll('-', '/');
+  const hhmm = (d: Date): string => d.toISOString().slice(11, 16).replace(':', '');
+  return `${DATA_URL}/${model}/${day}/${hhmm(run)}Z/${time.toISOString().slice(0, 10)}T${hhmm(time)}.om`;
+}
+
+/** Corse presenti in un giorno (UTC) dell'archivio. */
+export async function runsOfDay(model: string, day: Date, fetchFn: typeof fetch = fetch): Promise<Date[]> {
+  const d = day.toISOString().slice(0, 10);
+  const res = await fetchFn(`${S3}/?list-type=2&prefix=data_spatial/${model}/${d.replaceAll('-', '/')}/&delimiter=/`, { signal: AbortSignal.timeout(20_000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return [...(await res.text()).matchAll(/\/(\d{2})(\d{2})Z\/<\/Prefix>/g)].map((m) => new Date(`${d}T${m[1]}:${m[2]}:00Z`));
+}
+
+/** Giorni mostrati al più dopo ieri (ECMWF arriva a 15). */
+export const MAX_DAYS = 7;
+
+/**
+ * Istanti da mostrare, per giorno, da ieri: le ore passate vengono dalla corsa emessa subito prima (una previsione a
+ * brevissimo termine, non una misura; la corsa stessa non ha le somme di pioggia alla sua ora), le altre dall'ultima.
+ */
+export function stepsByDay(model: string, latest: Latest, runs: Date[], now: number): DaySteps[] {
+  const reference = new Date(latest.reference_time).getTime();
+  const start = new Date(now);
+  start.setDate(start.getDate() - 1);
+  start.setHours(0, 0, 0, 0);
+  const sorted = [...runs].sort((a, b) => a.getTime() - b.getTime());
+  const steps: Step[] = [];
+  for (let t = start.getTime(); t <= reference; t += 3_600_000) {
+    const run = sorted.filter((r) => r.getTime() < t).at(-1);
+    if (run) steps.push({ time: new Date(t), base: runFile(model, run, new Date(t)) });
+  }
+  latest.valid_times.forEach((v, i) => {
+    const time = new Date(v);
+    if (time.getTime() > reference && time.getTime() >= start.getTime()) steps.push({ time, base: `${DATA_URL}/${model}/latest.json?time_step=valid_times_${i}` });
   });
-  return out.slice(0, MAX_DAYS);
+  const out: DaySteps[] = [];
+  for (const s of steps) {
+    const date = localDate(s.time);
+    if (out.at(-1)?.date !== date) out.push({ date, steps: [] });
+    out.at(-1)!.steps.push(s);
+  }
+  return out.slice(0, MAX_DAYS + 1);
 }
 
 /** Velocità (km/h) a cui la freccia è più lunga (un passo di griglia e mezzo: con frecce fitte resta leggibile la differenza). */

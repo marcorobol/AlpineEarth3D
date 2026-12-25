@@ -566,3 +566,5 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | File | FATTO: `metno_nordic_pp` non ha la neve distinta nei file; `ecmwf_ifs` ha `snowfall_water_equivalent`. |
 | Peso | MISURATO in Chromium, vista delle Lyngen: circa 2 MB con MET Nordic, circa 11 MB in più passando a ECMWF. |
 | Licenza | FATTO: dati Open-Meteo CC BY 4.0; la pagina delle licenze di Open-Meteo elenca MET Norway ed ECMWF come CC BY (non riletta per questi due modelli: IPOTESI). |
+
+Ore passate (2026-12-25): FATTO, l'archivio elenca le corse dal browser (`?list-type=2&prefix=data_spatial/<modello>/AAAA/MM/GG/&delimiter=/`, CORS `*`) e conserva i file `.om` di ogni corsa (7 giorni secondo il README). Corse al giorno: ICON 2I 2, ICON-CH2 e ECMWF 4, MET Nordic circa 24.

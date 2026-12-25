@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowLines, daysOf, modelsAt } from '../src/weather/maps';
+import { arrowLines, modelsAt, runFile, runsOfDay, stepsByDay } from '../src/weather/maps';
 import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
@@ -43,11 +43,24 @@ describe('mappe meteo', () => {
     expect(rateLimit('Minutely API request limit exceeded.', now).until).toBe(now + 65_000);
   });
 
-  it('istanti per giorno, senza quelli passati', () => {
-    const t = ['2026-12-25T06:00', '2026-12-25T11:00', '2026-12-25T12:00', '2026-12-26T00:00'];
-    const days = daysOf(t, new Date('2026-12-25T11:30').getTime());
-    expect(days.map((d) => d.date)).toEqual(['2026-12-25', '2026-12-26']);
-    expect(days[0].steps.map((s) => s.index)).toEqual([1, 2]);
+  it('da ieri: le ore passate dalla corsa precedente, le future dall’ultima', () => {
+    const now = new Date('2026-12-25T11:30').getTime();
+    const reference = new Date('2026-12-25T06:00');
+    const latest = { reference_time: reference.toISOString(), valid_times: ['2026-12-25T06:00', '2026-12-25T07:00', '2026-12-26T00:00'].map((t) => new Date(t).toISOString()) };
+    const runs = ['2026-12-23T12:00', '2026-12-24T12:00', '2026-12-25T06:00'].map((t) => new Date(t));
+    const days = stepsByDay('m', latest, runs, now);
+    expect(days.map((d) => d.date)).toEqual(['2026-12-24', '2026-12-25', '2026-12-26']);
+    expect(days[0].steps).toHaveLength(24);
+    // All'ora della corsa si usa quella prima (la corsa non ha la pioggia del proprio istante).
+    const at06 = days[1].steps.find((s) => s.time.getTime() === reference.getTime())!;
+    expect(at06.base).toBe(runFile('m', runs[1], reference));
+    expect(days[1].steps.at(-1)!.base).toContain('latest.json?time_step=valid_times_1');
+  });
+
+  it('percorso del file di una corsa ed elenco delle corse', async () => {
+    expect(runFile('m', new Date('2026-12-24T12:00Z'), new Date('2026-12-24T13:00Z'))).toContain('/m/2026/12/24/1200Z/2026-12-24T1300.om');
+    const fetchFn = (async () => new Response('<Prefix>data_spatial/m/2026/12/24/0000Z/</Prefix><Prefix>data_spatial/m/2026/12/24/1200Z/</Prefix>')) as typeof fetch;
+    expect((await runsOfDay('m', new Date('2026-12-24T05:00Z'), fetchFn)).map((d) => d.toISOString())).toEqual(['2026-12-24T00:00:00.000Z', '2026-12-24T12:00:00.000Z']);
   });
 
   it('freccia lunga in proporzione alla velocità e rivolta dove va il vento', () => {

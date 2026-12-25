@@ -2073,3 +2073,8 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 @media (max-width: 400px) {
   body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.compact { padding-left: 8px; padding-right: 8px; font-size: 9.5px; }
 }
+
+/* Meteo: ▶ accanto al cursore, come nella barra del sole. */
+.meteo-time { display: flex; align-items: center; gap: 8px; }
+.meteo-time .meteo-slider { flex: 1; }
+.meteo-play { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--notte); color: var(--calcare-solid); font-size: 12px; cursor: pointer; }

@@ -3,7 +3,7 @@ import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
-import { DATA_URL, daysOf, MODELS, modelsAt, type DaySteps, type Model } from './maps';
+import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
 
 const CACHE_MS = 30 * 60_000;
@@ -33,6 +33,8 @@ export class MeteoPanel {
   readonly root: HTMLElement;
   private readonly when: HTMLElement;
   private readonly slider: HTMLInputElement;
+  private readonly playBtn: HTMLButtonElement;
+  private playing = 0;
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly snowKey: HTMLElement;
@@ -51,7 +53,11 @@ export class MeteoPanel {
   constructor(private readonly o: MeteoPanelOptions) {
     this.when = h('strong', { class: 'meteo-when' });
     this.slider = h('input', { type: 'range', min: '0', max: '0', value: '0', class: 'meteo-slider', 'aria-label': 'Ora della previsione' });
-    this.slider.addEventListener('input', () => this.setHour(Number(this.slider.value)));
+    this.slider.addEventListener('input', () => {
+      this.stop();
+      this.setHour(Number(this.slider.value));
+    });
+    this.playBtn = h('button', { type: 'button', class: 'meteo-play', 'aria-label': 'Riproduci le ore', onclick: () => (this.playing ? this.stop() : this.play()) }, ['▶']);
     this.tabs = h('div', { class: 'meteo-days' });
     this.detail = h('div', { class: 'meteo-detail', hidden: true });
     const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, []);
@@ -74,7 +80,7 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, this.slider, legend, this.tabs, this.detail]);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.slider]), legend, this.tabs, this.detail]);
     this.drag(head, grip);
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
     new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
@@ -106,6 +112,7 @@ export class MeteoPanel {
   close(): void {
     if (!this.open_) return;
     this.open_ = false;
+    this.stop();
     this.request++;
     this.pointRequest++;
     this.root.hidden = true;
@@ -173,19 +180,54 @@ export class MeteoPanel {
     return !keep;
   }
 
+  /** Scorre le ore del giorno scelto; la successiva parte quando la mappa ha finito di disegnare quella corrente. */
+  private play(): void {
+    if (!this.days[this.day]) return;
+    if (this.hour >= this.days[this.day].steps.length - 1) this.setHour(0);
+    this.playBtn.textContent = '❚❚';
+    this.playBtn.setAttribute('aria-label', 'Ferma');
+    const next = (): void => {
+      this.playing = window.setTimeout(() => {
+        const go = (): void => {
+          if (!this.playing) return;
+          if (this.hour >= this.days[this.day].steps.length - 1) return this.stop();
+          this.setHour(this.hour + 1);
+          next();
+        };
+        if (this.o.map.areTilesLoaded()) go();
+        else void this.o.map.once('idle', go);
+      }, 700);
+    };
+    next();
+  }
+
+  private stop(): void {
+    window.clearTimeout(this.playing);
+    this.playing = 0;
+    this.playBtn.textContent = '▶';
+    this.playBtn.setAttribute('aria-label', 'Riproduci le ore');
+  }
+
   private async loadTimes(): Promise<void> {
+    this.stop();
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
     this.tabs.replaceChildren();
     this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta']));
     try {
-      const res = await fetch(`${DATA_URL}/${this.model.id}/latest.json`, { signal: AbortSignal.timeout(20_000) });
+      const id = this.model.id;
+      const res = await fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const days = daysOf(((await res.json()) as { valid_times: string[] }).valid_times, Date.now());
+      const latest = (await res.json()) as Latest;
+      // Per le ore passate servono le corse degli ultimi tre giorni (UTC); se l'elenco non risponde si parte da adesso.
+      const runs = (await Promise.all([2, 1, 0].map((d) => runsOfDay(id, new Date(Date.now() - d * 86_400_000))))).flat();
+      const days = stepsByDay(id, latest, runs, Date.now());
       if (req !== this.request) return;
       if (!days.length) throw new Error('nessun istante futuro');
+      // Si apre su oggi, non su ieri.
+      const today = Math.max(0, days.findIndex((d) => d.date === localDate(new Date())));
       this.days = days;
-      this.setDay(Math.min(this.day, days.length - 1));
+      this.setDay(this.day ? Math.min(this.day, days.length - 1) : today);
       void this.loadPoint();
     } catch (e) {
       if (req !== this.request) return;
@@ -195,15 +237,19 @@ export class MeteoPanel {
   }
 
   private setDay(i: number): void {
+    this.stop();
     this.day = i;
     const steps = this.days[i].steps;
     this.slider.max = String(steps.length - 1);
-    // Oggi si parte da adesso; gli altri giorni da mezzogiorno.
-    const noon = steps.findIndex((s) => s.time.getHours() >= 12);
-    this.tabs.replaceChildren(
-      ...this.days.map((d, k) => h('button', { type: 'button', class: 'meteo-day', 'aria-pressed': String(k === i), onclick: () => this.setDay(k) }, [k === 0 ? 'oggi' : dayName(d.date)])),
-    );
-    this.setHour(i === 0 ? 0 : Math.max(0, noon));
+    const now = Date.now();
+    const today = localDate(new Date(now));
+    const yesterday = localDate(new Date(now - 86_400_000));
+    // Oggi si parte da adesso, gli altri giorni da mezzogiorno.
+    const from = this.days[i].date === today ? steps.findIndex((s) => s.time.getTime() >= now - 3_600_000) : steps.findIndex((s) => s.time.getHours() >= 12);
+    const name = (date: string): string => (date === today ? 'oggi' : date === yesterday ? 'ieri' : dayName(date));
+    this.tabs.replaceChildren(...this.days.map((d, k) => h('button', { type: 'button', class: 'meteo-day', 'aria-pressed': String(k === i), onclick: () => this.setDay(k) }, [name(d.date)])));
+    this.tabs.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.setHour(Math.max(0, from));
     this.renderDetail();
   }
 
@@ -212,8 +258,9 @@ export class MeteoPanel {
     this.slider.value = String(i);
     const s = this.days[this.day]?.steps[this.hour];
     if (!s) return;
-    this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00`;
-    void this.o.layers.show(this.model, s.index);
+    const past = s.time.getTime() < Date.now() - 3_600_000 ? ' · passato' : '';
+    this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${past}`;
+    void this.o.layers.show(this.model, s.base);
   }
 
   /** Previsione del centro della vista (API, una chiamata): solo con il pannello alzato. */
@@ -226,7 +273,7 @@ export class MeteoPanel {
     if (!p) this.detail.replaceChildren(h('p', {}, ['Carico la previsione…']));
     try {
       const elevation = await this.o.elevationAt(c.lng, c.lat);
-      const [data] = await fetchForecast([{ lat: c.lat, lng: c.lng, elevation }], POINT_VARS, 7);
+      const [data] = await fetchForecast([{ lat: c.lat, lng: c.lng, elevation }], POINT_VARS, 7, 1);
       if (req !== this.pointRequest) return;
       this.point = { days: byDay(data), elevation, lng: c.lng, lat: c.lat, at: Date.now() };
       this.renderDetail();

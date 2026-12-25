@@ -22,9 +22,9 @@ export interface Hourly {
   values: Record<string, (number | null)[]>;
 }
 
-export function forecastUrl(points: Point[], vars: readonly string[], days: number): string {
+export function forecastUrl(points: Point[], vars: readonly string[], days: number, pastDays = 0): string {
   const list = (f: (p: Point) => number, digits: number): string => points.map((p) => f(p).toFixed(digits)).join(',');
-  return `${OPEN_METEO_URL}?latitude=${list((p) => p.lat, 3)}&longitude=${list((p) => p.lng, 3)}&elevation=${list((p) => p.elevation, 0)}&hourly=${vars.join(',')}&forecast_days=${days}&timezone=auto`;
+  return `${OPEN_METEO_URL}?latitude=${list((p) => p.lat, 3)}&longitude=${list((p) => p.lng, 3)}&elevation=${list((p) => p.elevation, 0)}&hourly=${vars.join(',')}&forecast_days=${days}&timezone=auto${pastDays ? `&past_days=${pastDays}` : ''}`;
 }
 
 /** Risposta per uno o più punti (con più punti l'API restituisce una lista). Errore se la forma non è quella attesa. */
@@ -50,10 +50,10 @@ export function rateLimit(reason: string, now: number): { until: number; text: s
   return { until: now + 65_000, text: 'troppe richieste a Open-Meteo in un minuto, riprova tra poco' };
 }
 
-export async function fetchForecast(points: Point[], vars: readonly string[], days: number, signal?: AbortSignal): Promise<Hourly[]> {
+export async function fetchForecast(points: Point[], vars: readonly string[], days: number, pastDays = 0, signal?: AbortSignal): Promise<Hourly[]> {
   // Superato un limite non si insiste: nessuna richiesta finché non è passato.
   if (Date.now() < blockedUntil) throw new Error('limite di richieste Open-Meteo raggiunto, riprova più tardi');
-  const res = await fetch(forecastUrl(points, vars, days), { signal: signal ?? AbortSignal.timeout(20_000) });
+  const res = await fetch(forecastUrl(points, vars, days, pastDays), { signal: signal ?? AbortSignal.timeout(20_000) });
   if (res.status === 429) {
     const body = (await res.json().catch(() => ({}))) as { reason?: string };
     const limit = rateLimit(body.reason ?? '', Date.now());

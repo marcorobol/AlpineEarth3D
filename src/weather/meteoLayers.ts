@@ -37,7 +37,7 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
 /** Pioggia, neve e vento stesi sul terreno per un modello e un istante. */
 export class MeteoLayers {
   private model?: Model;
-  private step = 0;
+  private base = '';
   private on = false;
   private request = 0;
 
@@ -50,10 +50,10 @@ export class MeteoLayers {
     map.on('style.load', () => void this.draw());
   }
 
-  async show(model: Model, step: number): Promise<void> {
+  async show(model: Model, base: string): Promise<void> {
     this.on = true;
     this.model = model;
-    this.step = step;
+    this.base = base;
     await this.draw();
   }
 
@@ -82,7 +82,7 @@ export class MeteoLayers {
 
   private raster(id: string, variable: string): void {
     if (!this.on) return;
-    const url = `om://${fieldUrl(this.model!.id, this.step, variable)}`;
+    const url = `om://${fieldUrl(this.base, variable)}`;
     try {
       const src = this.map.getSource(id) as maplibregl.RasterTileSource | undefined;
       if (src) src.setUrl(url);
@@ -98,7 +98,7 @@ export class MeteoLayers {
     if (!this.on || !this.model) return;
     const req = ++this.request;
     const { lib: l, settings } = await load();
-    const url = fieldUrl(this.model.id, this.step, 'wind_speed_10m');
+    const url = fieldUrl(this.base, 'wind_speed_10m');
     const c = this.map.getCenter();
     const zoom = this.map.getZoom();
     try {
@@ -117,7 +117,7 @@ export class MeteoLayers {
       const y0 = Math.round(c.lat / dLat);
       const points: [number, number][] = [];
       for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
-      const values = await Promise.all(points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, url).catch(() => null)));
+      const values = await Promise.all(points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, `om://${url}`).catch(() => null)));
       if (req !== this.request || !this.on) return;
       const data: GeoJSON.FeatureCollection = {
         type: 'FeatureCollection',

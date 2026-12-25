@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo di ieri e tasto ▶ (richiesta dell'utente, 2026-12-25): scheda «ieri» e ore passate di oggi, lette dalla corsa del modello emessa subito prima di ciascuna ora (previsione a brevissimo termine, **non una misura**; scritto «passato» accanto all'ora). ▶ scorre le ore del giorno scelto, aspettando che la mappa abbia disegnato, e si ferma a fine giornata; ogni ora scarica nuovi dati (circa 1 MB con ICON 2I). Anche la tabella del punto comprende ieri. Difetto trovato provando: per i file delle corse passate la lettura del vento vuole l'indirizzo con `om://`.
 - Vento ancora più fitto (richiesta dell'utente, 2026-12-25): una freccia ogni 32 px (prima 46), lunga fino a due passi a 100 km/h, linee un po' più sottili. Calcolo sul telefono, nessun dato in più.
 - Meteo sulle Lyngen Alps (richiesta dell'utente, 2026-12-25): l'elenco dei modelli segue la zona guardata. Alpi: ICON 2I (predefinito), ICON-CH2, ECMWF; Nord Europa: **MET Nordic** (1 km) ed ECMWF; altrove ECMWF. Al più 7 giorni. MET Nordic non distingue la neve; ECMWF scarica molto di più (circa 11 MB sulla vista provata).
 - Meteo sul telefono (richiesta dell'utente, 2026-12-25): attribuzioni di nuovo in fondo allo schermo, con lo stesso fondo coprente del pannello (un blocco solo); maniglia più alta, lontana dalla tendina dei modelli.
