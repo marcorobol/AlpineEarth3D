@@ -54,7 +54,7 @@ export function daysOf(validTimes: string[], now: number): DaySteps[] {
 
 /** Velocità (km/h) a cui la freccia è più lunga (un passo di griglia e mezzo: con frecce fitte resta leggibile la differenza). */
 export const FULL_ARROW_KMH = 100;
-export const FULL_ARROW_STEPS = 1.5;
+export const FULL_ARROW_STEPS = 2;
 
 /**
  * Freccia del vento come linee: lunghezza proporzionale alla velocità (0–100 km/h su un passo di griglia), punta verso
@@ -68,7 +68,7 @@ export function arrowLines(lng: number, lat: number, kmh: number, from: number, 
   const at = (dist: number, angle: number, x: number, y: number): [number, number] => [x + Math.sin(angle) * dist * mLng, y + Math.cos(angle) * dist * mLat];
   const tail = at(-length / 2, to, lng, lat);
   const tip = at(length / 2, to, lng, lat);
-  const head = Math.min(length * 0.45, spacingM * 0.3);
+  const head = Math.min(length * 0.45, spacingM * 0.38);
   return [
     [tail, tip],
     [at(head, to + (150 * Math.PI) / 180, tip[0], tip[1]), tip, at(head, to - (150 * Math.PI) / 180, tip[0], tip[1])],

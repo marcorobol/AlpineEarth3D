@@ -56,7 +56,7 @@ describe('mappe meteo', () => {
     expect(shaft[1][0]).toBeGreaterThan(shaft[0][0]);
     expect(shaft[1][1]).toBeCloseTo(shaft[0][1], 6);
     const len = (l: [number, number][]): number => (l[1][0] - l[0][0]) * 111_320 * Math.cos((46 * Math.PI) / 180);
-    expect(len(shaft)).toBeCloseTo(750, 0);
-    expect(len(arrowLines(11, 46, 200, 270, 1000)[0])).toBeCloseTo(1500, 0);
+    expect(len(shaft)).toBeCloseTo(1000, 0);
+    expect(len(arrowLines(11, 46, 200, 270, 1000)[0])).toBeCloseTo(2000, 0);
   });
 });

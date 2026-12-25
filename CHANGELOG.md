@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Vento ancora più fitto (richiesta dell'utente, 2026-12-25): una freccia ogni 32 px (prima 46), lunga fino a due passi a 100 km/h, linee un po' più sottili. Calcolo sul telefono, nessun dato in più.
 - Meteo sulle Lyngen Alps (richiesta dell'utente, 2026-12-25): l'elenco dei modelli segue la zona guardata. Alpi: ICON 2I (predefinito), ICON-CH2, ECMWF; Nord Europa: **MET Nordic** (1 km) ed ECMWF; altrove ECMWF. Al più 7 giorni. MET Nordic non distingue la neve; ECMWF scarica molto di più (circa 11 MB sulla vista provata).
 - Meteo sul telefono (richiesta dell'utente, 2026-12-25): attribuzioni di nuovo in fondo allo schermo, con lo stesso fondo coprente del pannello (un blocco solo); maniglia più alta, lontana dalla tendina dei modelli.
 - Meteo, pannello compatto (richiesta dell'utente, 2026-12-25): testata con ora, modello e chiusura su una riga, legenda su una riga, tolto il pulsante «Previsione oraria» (si trascina in su la testata o si tocca la maniglia); lo sfondo delle attribuzioni arriva sotto gli angoli del pannello. Con il meteo la riga delle fonti mostra solo OpenStreetMap, OpenMapTiles, Open-Meteo, Mapterhorn e «altre fonti» (elenco completo a un tocco); OpenFreeMap è facoltativo per le sue condizioni (README del progetto, 2026-12-25). Sulla cartina non si scrive più «Nessuna foto».
