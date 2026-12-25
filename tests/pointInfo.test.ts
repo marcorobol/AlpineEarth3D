@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { PressDetector, PRESS_MS } from '../src/map/longPress';
 import { slopeText, terrainAt } from '../src/map/pointInfo';
+import { describePlace } from '../src/map/locality';
 import { buildShareUrl, parseShareHash, type ShareExtra } from '../src/lib/shareState';
 
 describe('pressione prolungata', () => {
@@ -59,5 +60,15 @@ describe('terreno nel punto', () => {
     const url = buildShareUrl('https://x.test/', '#1/2/3', { set: 'recenti', flags, sport: 'hiking', light: 'sun', palette: 'soglie', pin: [46.50851, 11.82851] });
     expect(parseShareHash(url.slice(url.indexOf('#'))).extra?.pin).toEqual([46.50851, 11.82851]);
     expect(parseShareHash('#1/2/3&pt=abc').extra?.pin).toBeUndefined();
+  });
+});
+
+describe('località del punto', () => {
+  const points = [{ name: 'Piz Boè', kind: 'peak', lng: 11.8279, lat: 46.5089 }];
+
+  it('il posto in cui si è, altrimenti il più vicino entro 3 km, altrimenti niente', () => {
+    expect(describePlace(11.828, 46.5088, points)).toBe('Piz Boè');
+    expect(describePlace(11.828, 46.527, points)).toBe('Piz Boè, a 2 km');
+    expect(describePlace(11.9, 46.6, points)).toBe('');
   });
 });

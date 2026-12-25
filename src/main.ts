@@ -47,7 +47,7 @@ import { PlaceTitle } from './ui/placeTitle';
 import { PlaceHistory, entryFromPlace } from './search/history';
 import { searchPlaces, type SearchResult } from './search/photon';
 import { searchNominatim } from './search/nominatim';
-import { distanceKm, pickLocality, type NamedPoint } from './map/locality';
+import { describePlace, distanceKm, pickLocality, type NamedPoint } from './map/locality';
 import { ControlRail, setCycleMode } from './ui/controlRail';
 import { SlopeLegend } from './ui/slopeLegend';
 import { ICON } from './ui/icons';
@@ -1520,7 +1520,7 @@ document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
 if (state.avalanche) avalancheLayer.setOn(true);
 
 // Quota del punto: pressione prolungata (o clic destro). Sempre dal terreno nudo.
-const pointInfo = new PointInfo(map, dtm, () => shareView());
+const pointInfo = new PointInfo(map, dtm, () => shareView(), (lng, lat) => describePlace(lng, lat, namedPointsInView()));
 onLongPress(map, (at) => void pointInfo.show(at));
 
 // Meteo: mappe di pioggia, neve e vento sul terreno. Aperto, nasconde il resto e lascia rilievo, nomi e strade.
@@ -1553,7 +1553,8 @@ app.append(meteo.root);
 // Punto, traccia o itinerario arrivati con il link.
 if (shared.extra?.pin) {
   const [lat, lng] = shared.extra.pin;
-  void map.once('load', () => void pointInfo.show(new maplibregl.LngLat(lng, lat)));
+  // A tessere caricate, così c'è anche il nome del posto.
+  void map.once('idle', () => void pointInfo.show(new maplibregl.LngLat(lng, lat)));
 }
 if (shared.extra?.track) sharedTrack.show(shared.extra.track, shared.extra.trackName);
 if (shared.extra?.route)

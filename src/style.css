@@ -2085,3 +2085,5 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .shared-pin-popup .point-elevation { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
 .point-source { font-size: 11px; color: var(--notte-2); }
 .point-coords { display: block; padding: 2px 0; border: 0; background: none; font: inherit; font-size: 12px; color: inherit; text-decoration: underline; cursor: copy; }
+.shared-pin-popup .point-place { font-weight: 600; }
+.point-place:empty { display: none; }

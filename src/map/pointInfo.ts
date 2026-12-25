@@ -56,6 +56,8 @@ export class PointInfo {
     /** Sempre il terreno nudo, anche con edifici e alberi in rilievo. */
     private readonly dem: HdDem,
     private readonly onShare: () => void,
+    /** Nome del posto dai nomi già caricati sulla mappa; vuoto se sconosciuto. */
+    private readonly placeAt: (lng: number, lat: number) => string = () => '',
   ) {}
 
   remove(): void {
@@ -79,10 +81,11 @@ export class PointInfo {
     const { lng, lat } = at.wrap();
     const elevation = h('strong', { class: 'point-elevation' }, ['…']);
     const slope = h('p', {}, []);
+    const place = h('p', { class: 'point-place' }, [this.placeAt(lng, lat)]);
     const source = h('p', { class: 'point-source' }, []);
     const coords = h('button', { type: 'button', class: 'point-coords', title: 'Copia le coordinate', onclick: () => void navigator.clipboard?.writeText(coordsText(lat, lng)).then(() => (coords.textContent = 'Copiate ✓')) }, [coordsText(lat, lng)]);
-    this.current = { at, lines: () => [elevation, slope, source, coords].map((e) => e.textContent ?? '').map((t) => (t.startsWith('Copiate') ? coordsText(lat, lng) : t)).filter(Boolean) };
-    const content = h('div', { class: 'point-info' }, [elevation, slope, source, coords, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
+    this.current = { at, lines: () => [elevation, place, slope, source, coords].map((e) => e.textContent ?? '').map((t) => (t.startsWith('Copiate') ? coordsText(lat, lng) : t)).filter(Boolean) };
+    const content = h('div', { class: 'point-info' }, [elevation, place, slope, source, coords, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
     this.marker = new maplibregl.Marker({ element: h('div', { class: 'shared-pin', role: 'img', 'aria-label': 'Punto scelto' }, [h('span')]), anchor: 'bottom' }).setLngLat(at).addTo(this.map);
     this.popup = new maplibregl.Popup({ offset: 26, className: 'shared-pin-popup', maxWidth: '260px' }).setLngLat(at).setDOMContent(content).addTo(this.map);
     this.popup.on('close', () => {

@@ -75,3 +75,20 @@ export function pickLocality(lng: number, lat: number, points: NamedPoint[], max
   if (nearest) return { name: nearest.p.name, meta: describe(nearest.p) };
   return null;
 }
+
+/** Oltre questa distanza un nome non dice dove si è. */
+const NEAR_KM = 3;
+
+/** Località di un punto: quella in cui si è, altrimenti il nome più vicino con la distanza; vuoto se non c'è nulla. */
+export function describePlace(lng: number, lat: number, points: NamedPoint[]): string {
+  // Solo se si è dentro il raggio del luogo (maxKm 0): il più vicino si scrive con la distanza.
+  const here = pickLocality(lng, lat, points, 0);
+  if (here) return here.name;
+  let best: NamedPoint | null = null;
+  let km = NEAR_KM;
+  for (const p of points) {
+    const d = distanceKm(lng, lat, p.lng, p.lat);
+    if (d < km) [best, km] = [p, d];
+  }
+  return best ? `${best.name}, a ${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km` : '';
+}
