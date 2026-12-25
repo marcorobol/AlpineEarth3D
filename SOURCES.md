@@ -558,3 +558,11 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Dati | FATTO: `https://openmeteo.s3.amazonaws.com/data_spatial/<modello>/latest.json` e file `.om`, CC BY 4.0, CORS e Range; conservati 7 giorni. IPOTESI: uso diretto da un sito di terzi ammesso (il README della libreria usa questo indirizzo; nessuna condizione né limite pubblicato). |
 | Modelli | FATTO (letti il 2026-12-25): ICON 2I (72 h, pioggia, neve in acqua equivalente, vento) e ICON-CH2 (120 h, senza neve distinta) coprono tutte le Alpi; DWD ICON-D2/EU non risponde sull'archivio. |
 | Unità e peso | MISURATO: vento in m/s con direzione di provenienza (coerente con l'API); circa 1 MB per vista e ora. |
+
+## Modelli per le Lyngen Alps (2026-12-25)
+| Voce | Esito |
+|---|---|
+| Copertura | FATTO (API Open-Meteo a 69,6° N 20,2° E): MET Nordic (MET Norway, 1 km, ~2,5 giorni), ECMWF IFS (9 km, 15 giorni), UKMO 10 km e ARPEGE hanno dati; DMI e KNMI HARMONIE no. |
+| File | FATTO: `metno_nordic_pp` non ha la neve distinta nei file; `ecmwf_ifs` ha `snowfall_water_equivalent`. |
+| Peso | MISURATO in Chromium, vista delle Lyngen: circa 2 MB con MET Nordic, circa 11 MB in più passando a ECMWF. |
+| Licenza | FATTO: dati Open-Meteo CC BY 4.0; la pagina delle licenze di Open-Meteo elenca MET Norway ed ECMWF come CC BY (non riletta per questi due modelli: IPOTESI). |

@@ -6,13 +6,23 @@ export interface Model {
   label: string;
   /** Il modello distingue la neve dalla pioggia. */
   snow: boolean;
+  /** Zona in cui si propone [O, S, E, N]; senza, ovunque. */
+  area?: [number, number, number, number];
 }
 
-/** Entrambi coprono tutte le Alpi (verificato il 2026-12-25). */
+/** Copertura verificata il 2026-12-25 (Alpi: ICON 2I e ICON-CH2; Lyngen: MET Nordic); ECMWF è globale, maglia 9 km. */
 export const MODELS: Model[] = [
-  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', snow: true },
-  { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', snow: false },
+  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', snow: true, area: [3, 42, 18, 50] },
+  { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', snow: false, area: [3, 42, 18, 50] },
+  { id: 'metno_nordic_pp', label: 'MET Nordic · 1 km', snow: false, area: [3, 54, 33, 73] },
+  { id: 'ecmwf_ifs', label: 'ECMWF · 9 km', snow: true },
 ];
+
+/** Modelli da proporre nel punto, il preferito per primo. */
+export const modelsAt = (lng: number, lat: number): Model[] => MODELS.filter((m) => !m.area || (lng >= m.area[0] && lat >= m.area[1] && lng <= m.area[2] && lat <= m.area[3]));
+
+/** Giorni mostrati al più (ECMWF arriva a 15). */
+export const MAX_DAYS = 7;
 
 /** Indirizzo di una variabile a un istante (indice in `valid_times`). */
 export const fieldUrl = (model: string, step: number, variable: string): string => `${DATA_URL}/${model}/latest.json?time_step=valid_times_${step}&variable=${variable}`;
@@ -39,7 +49,7 @@ export function daysOf(validTimes: string[], now: number): DaySteps[] {
     if (out.at(-1)?.date !== date) out.push({ date, steps: [] });
     out.at(-1)!.steps.push({ index, time });
   });
-  return out;
+  return out.slice(0, MAX_DAYS);
 }
 
 /** Velocità (km/h) a cui la freccia è più lunga (un passo di griglia e mezzo: con frecce fitte resta leggibile la differenza). */

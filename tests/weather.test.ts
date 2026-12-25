@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowLines, daysOf } from '../src/weather/maps';
+import { arrowLines, daysOf, modelsAt } from '../src/weather/maps';
 import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
@@ -30,6 +30,12 @@ describe('Open-Meteo', () => {
 });
 
 describe('mappe meteo', () => {
+  it('modelli secondo la zona: Alpi, Lyngen, altrove', () => {
+    expect(modelsAt(11.1, 46.1)[0].id).toBe('italia_meteo_arpae_icon_2i');
+    expect(modelsAt(20.2, 69.6).map((m) => m.id)).toEqual(['metno_nordic_pp', 'ecmwf_ifs']);
+    expect(modelsAt(-119.5, 37.7).map((m) => m.id)).toEqual(['ecmwf_ifs']);
+  });
+
   it('limite superato: si aspetta secondo il tipo', () => {
     const now = Date.UTC(2026, 11, 24, 10, 30);
     expect(rateLimit('Daily API request limit exceeded.', now).until).toBe(Date.UTC(2026, 11, 25));

@@ -3,7 +3,7 @@ import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
-import { DATA_URL, daysOf, MODELS, type DaySteps, type Model } from './maps';
+import { DATA_URL, daysOf, MODELS, modelsAt, type DaySteps, type Model } from './maps';
 import type { MapFocus } from './focus';
 
 const CACHE_MS = 30 * 60_000;
@@ -38,6 +38,7 @@ export class MeteoPanel {
   private readonly snowKey: HTMLElement;
   private readonly grip: HTMLElement;
   private model: Model = MODELS[0];
+  private readonly select: HTMLSelectElement;
   private days: DaySteps[] = [];
   private day = 0;
   private hour = 0;
@@ -53,7 +54,8 @@ export class MeteoPanel {
     this.slider.addEventListener('input', () => this.setHour(Number(this.slider.value)));
     this.tabs = h('div', { class: 'meteo-days' });
     this.detail = h('div', { class: 'meteo-detail', hidden: true });
-    const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, MODELS.map((m) => h('option', { value: m.id }, [m.label])));
+    const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, []);
+    this.select = model;
     model.addEventListener('change', () => {
       this.model = MODELS.find((m) => m.id === model.value) ?? MODELS[0];
       this.day = 0;
@@ -76,7 +78,10 @@ export class MeteoPanel {
     this.drag(head, grip);
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
     new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
-    o.map.on('moveend', () => void this.loadPoint());
+    o.map.on('moveend', () => {
+      if (this.open_ && this.pickModels()) void this.loadTimes();
+      void this.loadPoint();
+    });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open_) this.close();
     });
@@ -94,6 +99,7 @@ export class MeteoPanel {
     this.o.onOpen();
     this.o.focus.focus();
     this.expand(false);
+    this.pickModels();
     void this.loadTimes();
   }
 
@@ -151,6 +157,20 @@ export class MeteoPanel {
     this.root.classList.toggle('expanded', on);
     this.grip.setAttribute('aria-expanded', String(on));
     if (on) void this.loadPoint();
+  }
+
+  /** Modelli che coprono il centro della vista; true se quello scelto non va più bene ed è cambiato. */
+  private pickModels(): boolean {
+    const c = this.o.map.getCenter();
+    const here = modelsAt(c.lng, c.lat);
+    const keep = here.some((m) => m.id === this.model.id);
+    if (!keep) [this.model, this.day] = [here[0], 0];
+    if (this.select.dataset.list !== here.map((m) => m.id).join()) {
+      this.select.dataset.list = here.map((m) => m.id).join();
+      this.select.replaceChildren(...here.map((m) => h('option', { value: m.id }, [m.label])));
+    }
+    this.select.value = this.model.id;
+    return !keep;
   }
 
   private async loadTimes(): Promise<void> {
