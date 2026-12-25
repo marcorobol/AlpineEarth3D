@@ -968,7 +968,7 @@ const routeCard = new SkitourCard(map, WORKER_URL, () => shareView());
 const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)), () => shareView());
 
 /** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
-function shareView(pin?: [number, number]): void {
+function shareView(): void {
   const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack());
   const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
@@ -981,14 +981,18 @@ function shareView(pin?: [number, number]): void {
     route: routeCard.selected ?? undefined,
     track: mine?.coords,
     trackName: mine?.name,
-    pin,
+    pin: pointInfo.current ? [pointInfo.current.at.lat, pointInfo.current.at.lng] : undefined,
   });
   const what = mine ? 'Link copiato: contiene anche la traccia.' : routeCard.selected ? 'Link copiato, con l’itinerario scelto.' : 'Link della vista copiato.';
   const credit = document.querySelector<HTMLElement>('.maplibregl-ctrl-attrib .credits-owners')?.textContent ?? '© OpenStreetMap';
   const data = { title: `${mine?.name ?? (title.placeName || 'Alpine Earth 3D')} · Alpine Earth 3D`, url };
-  void snapshot(map, `Alpine Earth 3D · ${credit}`).then(async (image) => {
+  // Con l'immagine allegata il telefono offre «copia immagine»: il link si copia anche negli appunti (subito, finché il
+  // tocco vale).
+  const copied = navigator.clipboard?.writeText(url).then(() => true, () => false) ?? Promise.resolve(false);
+  void snapshot(map, `Alpine Earth 3D · ${credit}`, (g, width) => pointInfo.draw(g, width)).then(async (image) => {
     const r = await shareLink(data, navigator, legacyCopy, image);
     if (r === 'copied') notices.message('condividi', what, 4000);
+    else if (r !== 'failed' && (await copied)) notices.message('condividi', 'Link copiato anche negli appunti.', 4000);
     else if (r === 'failed') notices.message('condividi', 'Condivisione non riuscita: riprova da un browser che permette di copiare negli appunti.');
   });
 }
@@ -1516,7 +1520,7 @@ document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
 if (state.avalanche) avalancheLayer.setOn(true);
 
 // Quota del punto: pressione prolungata (o clic destro). Sempre dal terreno nudo.
-const pointInfo = new PointInfo(map, dtm, (lat, lng) => shareView([lat, lng]));
+const pointInfo = new PointInfo(map, dtm, () => shareView());
 onLongPress(map, (at) => void pointInfo.show(at));
 
 // Meteo: mappe di pioggia, neve e vento sul terreno. Aperto, nasconde il resto e lascia rilievo, nomi e strade.

@@ -8,7 +8,13 @@ const FONT_PX = 13;
  * attribuzioni scritte in basso (richieste dalle licenze anche sulle immagini). Senza segnaposto e pulsanti HTML.
  * null se il browser non la produce in tempo: si condivide solo il link.
  */
-export function snapshot(map: maplibregl.Map, credits: string, timeoutMs = 1500): Promise<File | null> {
+export function snapshot(
+  map: maplibregl.Map,
+  credits: string,
+  /** Disegna sopra la mappa ciò che sullo schermo è HTML (segnaposto, riquadro), in pixel CSS. */
+  overlay?: (g: CanvasRenderingContext2D, width: number, height: number) => void,
+  timeoutMs = 1500,
+): Promise<File | null> {
   return new Promise((resolve) => {
     const timer = setTimeout(() => resolve(null), timeoutMs);
     const done = (f: File | null): void => {
@@ -25,6 +31,13 @@ export function snapshot(map: maplibregl.Map, credits: string, timeoutMs = 1500)
         out.height = Math.round(src.height * scale);
         const g = out.getContext('2d')!;
         g.drawImage(src, 0, 0, out.width, out.height);
+        if (overlay) {
+          const k = out.width / src.clientWidth;
+          g.save();
+          g.scale(k, k);
+          overlay(g, src.clientWidth, src.clientHeight);
+          g.restore();
+        }
         g.font = `${FONT_PX}px system-ui, sans-serif`;
         const lines = wrap(credits, out.width - 16, (t) => g.measureText(t).width);
         const h = lines.length * (FONT_PX + 3) + 8;

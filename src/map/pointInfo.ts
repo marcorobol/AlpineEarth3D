@@ -48,11 +48,14 @@ export class PointInfo {
   private popup: maplibregl.Popup | null = null;
   private request = 0;
 
+  /** Punto e testi del riquadro aperto, per il link e per l'immagine condivisa. */
+  current: { at: maplibregl.LngLat; lines: () => string[] } | null = null;
+
   constructor(
     private readonly map: maplibregl.Map,
     /** Sempre il terreno nudo, anche con edifici e alberi in rilievo. */
     private readonly dem: HdDem,
-    private readonly onShare: (lat: number, lng: number) => void,
+    private readonly onShare: () => void,
   ) {}
 
   remove(): void {
@@ -60,6 +63,14 @@ export class PointInfo {
     this.popup?.remove();
     this.marker?.remove();
     this.popup = this.marker = null;
+    this.current = null;
+  }
+
+  /** Segnaposto e riquadro disegnati sull'immagine da condividere. */
+  draw(g: CanvasRenderingContext2D, width: number): void {
+    if (!this.current) return;
+    const { x, y } = this.map.project(this.current.at);
+    drawPoint(g, x, y, width, this.current.lines());
   }
 
   async show(at: maplibregl.LngLat): Promise<void> {
@@ -70,7 +81,8 @@ export class PointInfo {
     const slope = h('p', {}, []);
     const source = h('p', { class: 'point-source' }, []);
     const coords = h('button', { type: 'button', class: 'point-coords', title: 'Copia le coordinate', onclick: () => void navigator.clipboard?.writeText(coordsText(lat, lng)).then(() => (coords.textContent = 'Copiate ✓')) }, [coordsText(lat, lng)]);
-    const content = h('div', { class: 'point-info' }, [elevation, slope, source, coords, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare(lat, lng) }, ['Condividi questo punto'])]);
+    this.current = { at, lines: () => [elevation, slope, source, coords].map((e) => e.textContent ?? '').map((t) => (t.startsWith('Copiate') ? coordsText(lat, lng) : t)).filter(Boolean) };
+    const content = h('div', { class: 'point-info' }, [elevation, slope, source, coords, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
     this.marker = new maplibregl.Marker({ element: h('div', { class: 'shared-pin', role: 'img', 'aria-label': 'Punto scelto' }, [h('span')]), anchor: 'bottom' }).setLngLat(at).addTo(this.map);
     this.popup = new maplibregl.Popup({ offset: 26, className: 'shared-pin-popup', maxWidth: '260px' }).setLngLat(at).setDOMContent(content).addTo(this.map);
     this.popup.on('close', () => {
@@ -96,4 +108,41 @@ export class PointInfo {
       if (req === this.request) elevation.textContent = 'quota non disponibile';
     }
   }
+}
+
+/** Segnaposto in (x, y) e riquadro sopra (o sotto, se non c'è spazio), tenuto dentro l'immagine. Primo testo in grande. */
+export function drawPoint(g: CanvasRenderingContext2D, x: number, y: number, width: number, lines: string[]): void {
+  g.beginPath();
+  g.moveTo(x, y);
+  g.bezierCurveTo(x - 4, y - 10, x - 12, y - 14, x - 12, y - 22);
+  g.arc(x, y - 22, 12, Math.PI, 0);
+  g.bezierCurveTo(x + 12, y - 14, x + 4, y - 10, x, y);
+  g.fillStyle = '#e06c7d';
+  g.fill();
+  g.lineWidth = 2;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.beginPath();
+  g.arc(x, y - 22, 4.5, 0, 2 * Math.PI);
+  g.fillStyle = '#ffffff';
+  g.fill();
+
+  const font = (i: number): string => `${i === 0 ? '700 22px' : '13px'} system-ui, sans-serif`;
+  const step = (i: number): number => (i === 0 ? 28 : 18);
+  const w = Math.max(...lines.map((t, i) => ((g.font = font(i)), g.measureText(t).width))) + 24;
+  const height = lines.reduce((s, _, i) => s + step(i), 0) + 14;
+  const left = Math.max(8, Math.min(width - w - 8, x - w / 2));
+  const top = y - 44 - height > 8 ? y - 44 - height : y + 10;
+  g.fillStyle = 'rgba(240, 243, 246, 0.96)';
+  g.beginPath();
+  g.roundRect(left, top, w, height, 12);
+  g.fill();
+  g.fillStyle = '#1d2a36';
+  g.textBaseline = 'alphabetic';
+  let line = top + 8;
+  lines.forEach((t, i) => {
+    line += step(i);
+    g.font = font(i);
+    g.fillText(t, left + 12, line - 6);
+  });
 }
