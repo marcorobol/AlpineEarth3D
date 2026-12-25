@@ -16,6 +16,11 @@ export interface SheetCallbacks {
   onSeasonDate?(d: S2Date): void;
   /** Sul terreno (2026-12-14, prima nella colonna a destra): curve di livello e pendenze. */
   terrain?: {
+    /** Itinerari di alpinismo e scialpinismo (gruppo in cima; solo MapLibre). Si escludono: lo gestisce chi li accende. */
+    alpine?: boolean;
+    ski?: boolean;
+    onAlpine?(on: boolean): void;
+    onSki?(on: boolean): void;
     /** Senza `onContours` la scheda delle curve di livello non c'è (vista CesiumJS). */
     contours?: boolean;
     slope: boolean;
@@ -124,7 +129,12 @@ export class LayersSheet {
       });
       return b;
     };
+    const routes = [
+      ...(t.onSki ? [card('Scialpinismo', 'Itinerari e piste', 'ski', t.ski ?? false, t.onSki)] : []),
+      ...(t.onAlpine ? [card('Alpinismo', 'Itinerari Camptocamp', 'alpine', t.alpine ?? false, t.onAlpine)] : []),
+    ];
     return [
+      ...(routes.length ? [h('h3', { class: 'set-group' }, ['Itinerari']), h('div', { class: 'set-list with-thumbs terrain-list' }, routes)] : []),
       h('h3', { class: 'set-group' }, ['Sul terreno']),
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
         ...(t.onContours ? [card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours ?? false, t.onContours)] : []),

@@ -414,6 +414,30 @@ const sheet = new LayersSheet(
     onS2Date: (d) => applyS2Date(d),
     onSeasonDate: (d) => applySeasonDate(d),
     terrain: {
+      // Alpinismo e scialpinismo si escludono: accendere l'uno spegne l'altro.
+      alpine: state.alpine,
+      ski: state.ski,
+      onAlpine: (on) => {
+        state.alpine = on;
+        const turnedOffSki = on && state.ski;
+        if (turnedOffSki) {
+          state.ski = false;
+          sheet.setCardChecked('ski', false);
+        }
+        save();
+        applyAlpine();
+        if (turnedOffSki) applyTrails();
+      },
+      onSki: (on) => {
+        state.ski = on;
+        if (on && state.alpine) {
+          state.alpine = false;
+          sheet.setCardChecked('alpine', false);
+          applyAlpine();
+        }
+        save();
+        applyTrails();
+      },
       contours: state.contours,
       slope: state.slope,
       onContours: (on) => {
@@ -498,42 +522,9 @@ const menu = new MenuSheet(
   },
 );
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
-// mappa: contributi delle community (scialpinismo), nomi, sentieri (escursionismo/bici) e strade. Secondo, il terreno: pendenze, curve di
+// mappa: nomi, sentieri (escursionismo/bici) e strade (alpinismo e scialpinismo stanno in Livelli). Secondo, il terreno: pendenze, curve di
 // livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel Menu in alto a sinistra.
-const modeButtons = rail.addToggles([
-  {
-    label: 'Alpinismo: itinerari Camptocamp (punti e tracce dove esistono)',
-    icon: ICON.alpine,
-    on: state.alpine,
-    onChange: (on) => {
-      state.alpine = on;
-      // Alpinismo e scialpinismo si escludono: accendere l'uno spegne l'altro.
-      const turnedOffSki = on && state.ski;
-      if (turnedOffSki) {
-        state.ski = false;
-        modeButtons[1].setAttribute('aria-pressed', 'false');
-      }
-      save();
-      applyAlpine();
-      if (turnedOffSki) applyTrails();
-    },
-  },
-  {
-    label: 'Scialpinismo: itinerari Camptocamp, skitour.fr e OpenStreetMap, piste',
-    icon: ICON.ski,
-    on: state.ski,
-    onChange: (on) => {
-      state.ski = on;
-      const turnedOffAlpine = on && state.alpine;
-      if (turnedOffAlpine) {
-        state.alpine = false;
-        modeButtons[0].setAttribute('aria-pressed', 'false');
-        applyAlpine();
-      }
-      save();
-      applyTrails();
-    },
-  },
+rail.addToggles([
   {
     label: 'Nomi di cime, paesi e strade',
     icon: ICON.label,

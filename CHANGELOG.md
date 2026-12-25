@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Scialpinismo e alpinismo in Livelli (richiesta dell'utente, 2026-12-25): tolti i due pulsanti dalla colonna a destra; sono schede in cima al pannello, gruppo «Itinerari», sempre alternative tra loro. La colonna è più corta.
 - Livelli sul telefono (richiesta dell'utente, 2026-12-25): schede più piccole, almeno tre per riga (provato a 360 e 390 px); anteprime 4:3 e testi ridotti.
 - Nomi sui percorsi bici (richiesta dell'utente, 2026-12-25): in modalità mountain bike, da zoom 13, il nome di sentieri, sterrate e ciclabili lungo la linea (quello del tratto in OSM; molti tratti non ne hanno). I nomi degli itinerari (relazioni) non sono nell'archivio se hanno anche un numero.
 - Sentieri senza la fascia arancione dei percorsi di lunga percorrenza (richiesta dell'utente, 2026-12-25; dipendeva da come sono classificati in OSM: per esempio solo alcuni tratti del Sentiero della Pace sono segnati «nazionali»). Restano sentieri, difficoltà e numeri lungo la traccia, comprese le sigle (SdP, AV2). Un eventuale livello a parte è da valutare.
