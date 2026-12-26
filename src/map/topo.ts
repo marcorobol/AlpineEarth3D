@@ -1,5 +1,8 @@
 import type { ExpressionSpecification, LayerSpecification, Map as MapLibreMap } from 'maplibre-gl';
 import { HUT_LAYER_IDS, LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
+import { HD_DEM } from '../config/sources';
+import { HD_TILE_SIZE } from '../dem/hdDem';
+import { SLOPE_MINZOOM, SLOPE_PROTOCOL, slopeTilesUrl, TERRAIN_DEM_FACTOR } from '../dem/slopeTiles';
 
 /**
  * Mappa topografica («Solo rilievo»): boschi, prati, rocce, ghiacciai e acque dai dati OpenFreeMap (schema OpenMapTiles,
@@ -210,6 +213,18 @@ function applyTrailZoom(map: MapLibreMap, topo: boolean): void {
   }
 }
 
+/** Roccia sulla cartina: i pendii molto ripidi del DTM (LiDAR dove c'è) in grigio, con la trama del rilievo. */
+export const TOPO_ROCK_LAYER_ID = 'topo-rock';
+
+function applyRock(map: MapLibreMap, on: boolean): void {
+  if (map.getLayer(TOPO_ROCK_LAYER_ID)) return void map.setLayoutProperty(TOPO_ROCK_LAYER_ID, 'visibility', on ? 'visible' : 'none');
+  if (!on || !map.getLayer('hillshade')) return;
+  if (!map.getSource(TOPO_ROCK_LAYER_ID))
+    // Stesso passo dello strato delle pendenze: nessuna tessera DEM in più.
+    map.addSource(TOPO_ROCK_LAYER_ID, { type: 'raster', tiles: [slopeTilesUrl(SLOPE_PROTOCOL, 'rocce')], tileSize: HD_TILE_SIZE * TERRAIN_DEM_FACTOR, minzoom: SLOPE_MINZOOM, maxzoom: HD_DEM.maxzoom });
+  map.addLayer({ id: TOPO_ROCK_LAYER_ID, type: 'raster', source: TOPO_ROCK_LAYER_ID, paint: { 'raster-fade-duration': 0 } }, 'hillshade');
+}
+
 /**
  * Curve di livello: sulla cartina ci sono sempre da vicino; con le foto, o più lontano, solo se scelte in Livelli.
  */
@@ -224,10 +239,13 @@ function applyContours(map: MapLibreMap, topo: boolean, chosen: boolean): void {
 export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun', contours = false): void {
   applyContours(map, topo, contours);
   applyTrailZoom(map, topo);
+  // Con le pendenze o l'esposizione colorate il grigio confonderebbe.
+  applyRock(map, topo && !slope);
   // Con le pendenze colorate sopra la mappa topografica i verdi dei boschi e dei prati le rendono indistinguibili:
   // riempimenti di copertura del suolo molto attenuati, sfondo neutro, niente ombra delle pendenze forti (misurato a occhio, 2026-12-14).
   const muted = topo && slope;
-  if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', topo && !slope ? 'visible' : 'none');
+  // L'ombra delle pendenze forti è sostituita dallo strato della roccia (che senza DEM HD non c'è).
+  if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', 'none');
   if (map.getLayer('topo-landcover')) map.setPaintProperty('topo-landcover', 'fill-opacity', muted ? 0.12 : 1);
   if (map.getLayer('topo-landuse')) map.setPaintProperty('topo-landuse', 'fill-opacity', muted ? 0.3 : 1);
   if (map.getLayer('label-peak')) map.setLayoutProperty('label-peak', 'text-size', topo ? 15.5 : 12.5);
@@ -236,9 +254,10 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
     applyLight(map, topo, light);
-    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.85 : 0.35);
-    map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#343a38' : '#1d2a36');
-    map.setPaintProperty('hillshade', 'hillshade-highlight-color', '#ffffff');
+    // Sulla cartina ombra leggera e luci quasi trasparenti: più forti sbiadivano il verde del bosco e coprivano la roccia.
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.55 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#39423d' : '#1d2a36');
+    map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? 'rgba(255, 255, 255, 0.2)' : '#ffffff');
   }
   for (const r of RESTYLE) {
     if (!map.getLayer(r.id)) continue;

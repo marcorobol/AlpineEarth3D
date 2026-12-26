@@ -31,6 +31,19 @@ export const SLOPE_PALETTES: SlopePalette[] = [
     ],
   },
   {
+    // Roccia sulla cartina: solo i pendii molto ripidi, in grigio (non compare nella legenda delle pendenze).
+    id: 'rocce',
+    label: 'Roccia',
+    summary: 'Pendii oltre 34° in grigio, per la cartina',
+    classes: [
+      // Praticamente trasparente (0,001 × 255 = 0): sotto i 34° non è roccia.
+      { until: 34, color: '#c4c3bf', alpha: 0.001 },
+      { until: 39, color: '#c9c8c4', alpha: 0.6 },
+      { until: 48, color: '#b9b8b4', alpha: 0.95 },
+      { color: '#a2a19d', alpha: 1 },
+    ],
+  },
+  {
     id: 'soglie',
     label: '>30°',
     summary: 'Le foto restano visibili sotto i 30°; arancio 30–40°, viola da 40°',
