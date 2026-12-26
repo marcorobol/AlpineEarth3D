@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
 import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } from '../map/alpine';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
+import { dimTracks } from '../map/dimTracks';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from './bottomCard';
@@ -281,11 +282,13 @@ export class SkitourCard {
   /** Disegna l'itinerario scelto sopra gli altri strati, finché la scheda resta aperta. */
   private select(layers: maplibregl.LayerSpecification[]): void {
     for (const l of layers) this.map.addLayer(l);
+    dimTracks(this.map, this, true);
   }
 
   private clearTracks(): void {
     this.request++;
     this.selected = null;
+    dimTracks(this.map, this, false);
     for (const id of SELECTED_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of OUTINGS_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(OUTINGS_SOURCE_ID)) this.map.removeSource(OUTINGS_SOURCE_ID);

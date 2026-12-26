@@ -4,6 +4,7 @@ import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCar
 import { h } from '../ui/dom';
 import { decodePolyline } from '../strava/polyline';
 import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
+import { dimTracks } from '../map/dimTracks';
 import { trackLayers, trackSource, type TrackLayerIds } from './layers';
 
 export interface TrackOverlayOptions {
@@ -132,10 +133,12 @@ export class TrackOverlay {
     const before = this.o.beforeLayer();
     this.map.addLayer({ id: `${source}-selected-casing`, type: 'line', source, filter, layout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } }, before);
     this.map.addLayer({ id: `${source}-selected`, type: 'line', source, filter, layout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } }, before);
+    dimTracks(this.map, this, true);
   }
 
   private clearSelected(): void {
     this.selectedId = null;
+    dimTracks(this.map, this, false);
     const { source } = this.o.ids;
     for (const id of [`${source}-selected`, `${source}-selected-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
   }

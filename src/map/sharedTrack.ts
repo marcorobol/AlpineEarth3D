@@ -3,6 +3,7 @@ import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCar
 import { h } from '../ui/dom';
 import { SELECTED_COLOR } from '../ui/skitourCard';
 import { distanceKm } from './locality';
+import { dimTracks } from './dimTracks';
 
 const SOURCE = 'shared-track';
 const LAYERS = ['shared-track-casing', 'shared-track-line'] as const;
@@ -46,10 +47,12 @@ export class SharedTrack {
     const before = this.beforeLayer();
     this.map.addLayer({ id: LAYERS[0], type: 'line', source: SOURCE, layout, paint: { 'line-color': '#1b1b1b', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 6, 15, 12] } }, before);
     this.map.addLayer({ id: LAYERS[1], type: 'line', source: SOURCE, layout, paint: { 'line-color': SELECTED_COLOR, 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 3.5, 15, 7.5] } }, before);
+    dimTracks(this.map, this, true);
   }
 
   private clear(): void {
     this.track = null;
+    dimTracks(this.map, this, false);
     for (const id of LAYERS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(SOURCE)) this.map.removeSource(SOURCE);
   }

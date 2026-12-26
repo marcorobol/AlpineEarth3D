@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Itinerario o traccia scelta (richiesta dell'utente, 2026-12-26): le altre tracce (scialpinismo, alpinismo, skitour.fr, bici, Strava, importate) scendono al 15% di opacità finché la scheda è aperta, anche con una traccia arrivata da un link. I sentieri restano come sono.
+- Meteo (richiesta dell'utente, 2026-12-26): le tessere che tardano più di 250 ms, e all'apertura tutta la zona del modello, hanno una trama di rotelle di caricamento (ferme, non animate); fuori dalla zona coperta dal modello scelto ci sono righe oblique (ECMWF è globale: nessuna). I contorni sono quelli dichiarati dalla libreria di Open-Meteo, non misurati sui dati. Provato in Chromium con vista da telefono e richieste rallentate.
 - Sentieri da zoom 12 sia sulla cartina (prima 12,4) sia sulle foto (prima 9, segnalato dall'utente: da lontano erano una ragnatela rossa), insieme alle strade secondarie e alle forestali, che nei dati di OpenFreeMap compaiono da z12 (a zoom 11 i sentieri le precedevano). Le curve di livello sulla cartina restano da 12,4.
 - Corretto (2026-12-26): con le foto i sentieri OSM erano tornati più sottili e con l'alone più tenue, perché le regole solo-cartina annullavano quelle valide per entrambe le basi (introdotto con lo stile della cartina).
 - Cartina (richiesta dell'utente, 2026-12-26): sentieri segnati più sottili, a tratti rossi e bianchi; sentieri e curve di livello compaiono da zoom 12,4 (prima 13,2).

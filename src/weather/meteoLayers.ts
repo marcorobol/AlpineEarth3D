@@ -2,6 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
 import { arrowLines, fieldUrl, type Model } from './maps';
+import { MeteoMasks } from './masks';
 
 const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
@@ -19,6 +20,9 @@ export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
 export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];
 
+/** Coperture che seguono le richieste delle tessere (una sola mappa nell'app). */
+let masks: MeteoMasks | undefined;
+
 let lib: Promise<{ lib: Lib; settings: OmProtocolSettings }> | null = null;
 
 /** La libreria (GPL-2.0-only, vedi NOTICE.md) si carica solo quando si apre il meteo. */
@@ -28,7 +32,20 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Sotto la prima soglia trasparente: senza, l'asciutto resta velato.
     const scale = (colors: Rgba[]) => ({ type: 'breakpoint' as const, unit: 'mm/h', breakpoints: [0, ...RAIN_BREAKS], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
     const settings: OmProtocolSettings = { ...d, maxStatesWithData: 6, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS) } };
-    maplibregl.addProtocol('om', (params, abort) => l.omProtocol(params, abort, settings));
+    maplibregl.addProtocol('om', async (params, abort) => {
+      const done = masks?.track(params.url);
+      if (done) abort.signal.addEventListener('abort', done);
+      let failed = true;
+      try {
+        const res = await l.omProtocol(params, abort, settings);
+        failed = false;
+        return res;
+      } finally {
+        done?.();
+        // Anche un errore chiude il primo caricamento: la rotella non resta per sempre.
+        if (failed || params.type !== 'json') masks?.loaded();
+      }
+    });
     return { lib: l, settings };
   });
   return lib;
@@ -46,6 +63,7 @@ export class MeteoLayers {
     private readonly beforeLayer: () => string | undefined,
     private readonly notify: (text: string) => void,
   ) {
+    masks = new MeteoMasks(map, beforeLayer);
     map.on('moveend', () => void this.drawWind());
     map.on('style.load', () => void this.draw());
   }
@@ -60,6 +78,7 @@ export class MeteoLayers {
   hide(): void {
     this.on = false;
     this.request++;
+    masks?.hide();
     for (const id of [WIND, `${WIND}-casing`, SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of [WIND, SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
   }
@@ -67,7 +86,11 @@ export class MeteoLayers {
   private async draw(): Promise<void> {
     if (!this.on || !this.model) return;
     try {
-      await load();
+      const { lib: l, settings } = await load();
+      const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
+      if (!this.on) return;
+      // Prima delle tessere, così il caricamento si vede subito.
+      if (domain) masks?.setDomain(l.getDomainBoundary(domain));
       this.raster(RAIN, 'precipitation');
       if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
       else {
