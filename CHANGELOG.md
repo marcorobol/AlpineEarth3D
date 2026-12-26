@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo, vento a richiesta (scelta dell'utente, 2026-12-26): le frecce partono spente e si accendono dalla voce «vento» della legenda (la scelta si ricorda); spente, i dati del vento, i più pesanti, non si scaricano.
 - Edifici e alberi in rilievo: icona con casa e albero e un avviso al tocco (scelta dell'utente, 2026-12-26).
 - Meteo, ancora più svelto (richiesta dell'utente, 2026-12-26): si scaricano solo i dati della vista con un margine del 20% (prima l'intero dominio; circa un terzo di MB in meno per ora in Trentino), immagini di pioggia e neve a 256 px, libreria caricata insieme all'elenco delle ore, roccia della cartina spenta con il meteo. Misure in Chromium con rete 8 Mbit/s, 150 ms e CPU rallentata 4 volte: apertura circa 6,5 s, ora successiva 1 s, salto di più ore 3 s, cambio di zoom 6 s. Apertura e zoom restano lenti perché i dati meteo si contendono la rete con mappa e terreno e il disegno è sul telefono.
 - Meteo più svelto (richiesta dell'utente, 2026-12-26): l'ora successiva si scarica in anticipo (in Chromium da circa 3 s a 0,6 s passando all'ora dopo, con rete di un computer); l'indice dei file si legge a blocchi da 128 KB (4 richieste in fila diventano 2); l'elenco delle corse parte insieme a `latest.json`. Costo: circa 1 MB in più per ora guardata (ICON 2I, soprattutto il vento). Una riga sotto il cursore dice quando sta caricando e quando attorno al centro della vista non piove né nevica: la mappa mostra le precipitazioni, non le nuvole.

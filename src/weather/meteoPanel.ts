@@ -7,6 +7,7 @@ import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DayS
 import type { MapFocus } from './focus';
 
 const CACHE_MS = 30 * 60_000;
+const WIND_KEY = 'ae3d-meteo-wind';
 
 export interface MeteoPanelOptions {
   map: maplibregl.Map;
@@ -39,6 +40,7 @@ export class MeteoPanel {
   private run = 0;
   private readonly status: HTMLElement;
   private shown = 0;
+  private wind = localStorage.getItem(WIND_KEY) === '1';
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly snowKey: HTMLElement;
@@ -76,7 +78,7 @@ export class MeteoPanel {
     const legend = h('div', { class: 'meteo-legend' }, [
       h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS.at(-1)}+ mm/h`]),
       this.snowKey,
-      h('span', { class: 'meteo-key' }, ['vento', h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }), '100 km/h']),
+      this.windToggle(),
     ]);
     // La maniglia è un pulsante (tocco, clic o Invio); tutta la testata si trascina.
     const grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Previsione oraria: alza o abbassa il pannello', 'aria-expanded': 'false' });
@@ -97,6 +99,24 @@ export class MeteoPanel {
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open_) this.close();
     });
+  }
+
+  /** La voce «vento» della legenda è anche l'interruttore delle frecce: spente, i loro dati non si scaricano. */
+  private windToggle(): HTMLButtonElement {
+    this.o.layers.setWind(this.wind);
+    const b = h('button', { type: 'button', class: 'meteo-key meteo-wind', 'aria-pressed': String(this.wind), 'aria-label': 'Frecce del vento' }, [
+      'vento',
+      h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }),
+      '100 km/h',
+    ]);
+    b.addEventListener('click', () => {
+      this.wind = !this.wind;
+      localStorage.setItem(WIND_KEY, this.wind ? '1' : '0');
+      b.setAttribute('aria-pressed', String(this.wind));
+      this.o.layers.setWind(this.wind);
+      if (this.days.length) void this.follow();
+    });
+    return b;
   }
 
   get isOpen(): boolean {
@@ -275,7 +295,7 @@ export class MeteoPanel {
   /** Dice se l'ora scelta è ancora in arrivo o è asciutta, poi prepara quella dopo. */
   private async follow(): Promise<void> {
     const mine = ++this.shown;
-    this.status.textContent = 'Carico pioggia, neve e vento…';
+    this.status.textContent = this.wind ? 'Carico pioggia, neve e vento…' : 'Carico pioggia e neve…';
     this.status.classList.add('busy');
     await this.o.layers.ready();
     const wet = await this.o.layers.wet();

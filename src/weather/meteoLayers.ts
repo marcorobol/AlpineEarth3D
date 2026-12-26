@@ -59,6 +59,8 @@ export class MeteoLayers {
   private model?: Model;
   private base = '';
   private on = false;
+  /** Il vento è la parte più pesante dei dati: si scarica solo se chiesto. */
+  private windOn = false;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
@@ -105,13 +107,25 @@ export class MeteoLayers {
     }
   }
 
+  setWind(on: boolean): void {
+    this.windOn = on;
+    if (on) this.drawing = this.draw();
+    else this.removeWind();
+  }
+
+  private removeWind(): void {
+    this.request++;
+    for (const id of [WIND, `${WIND}-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
+    if (this.map.getSource(WIND)) this.map.removeSource(WIND);
+  }
+
   hide(): void {
     this.on = false;
     this.area = undefined;
-    this.request++;
     masks?.hide();
-    for (const id of [WIND, `${WIND}-casing`, SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
-    for (const id of [WIND, SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
+    this.removeWind();
+    for (const id of [SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
+    for (const id of [SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
   }
 
   /**
@@ -154,7 +168,7 @@ export class MeteoLayers {
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
   async warm(base: string): Promise<void> {
     if (!this.on || !this.model) return;
-    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), 'wind_speed_10m'];
+    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), ...(this.windOn ? ['wind_speed_10m'] : [])];
     // Se non riesce si caricherà al momento di mostrarlo.
     await Promise.all(variables.map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
   }
@@ -210,7 +224,7 @@ export class MeteoLayers {
 
   /** Velocità e direzione lette dai dati su una griglia attorno al centro della vista. */
   private async drawWind(): Promise<void> {
-    if (!this.on || !this.model) return;
+    if (!this.on || !this.windOn || !this.model) return;
     const req = ++this.request;
     const { lib: l } = await load();
     const url = fieldUrl(this.base, 'wind_speed_10m');
