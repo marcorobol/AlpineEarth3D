@@ -2,7 +2,7 @@ import * as maplibregl from 'maplibre-gl';
 import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
 import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } from '../map/alpine';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
-import { dimTracks } from '../map/dimTracks';
+import { DOT_LAYERS, dimTracks, tracksDimmed } from '../map/dimTracks';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from './bottomCard';
@@ -95,13 +95,17 @@ export class SkitourCard {
       if (e.key === 'Escape' && this.card) this.close();
     });
     for (const id of HIT_LAYERS) {
-      map.on('mouseenter', id, () => (map.getCanvas().style.cursor = 'pointer'));
+      map.on('mouseenter', id, () => {
+        if (!(tracksDimmed(map) && DOT_LAYERS.includes(id))) map.getCanvas().style.cursor = 'pointer';
+      });
       map.on('mouseleave', id, () => (map.getCanvas().style.cursor = ''));
     }
   }
 
   private open(e: maplibregl.MapMouseEvent): void {
-    const layers = HIT_LAYERS.filter((id) => this.map.getLayer(id));
+    // I pallini nascosti non si toccano; le tracce attenuate sì.
+    const hidden = tracksDimmed(this.map) ? DOT_LAYERS : [];
+    const layers = HIT_LAYERS.filter((id) => this.map.getLayer(id) && !hidden.includes(id));
     if (!layers.length) return;
     const box: [maplibregl.PointLike, maplibregl.PointLike] = [
       [e.point.x - 6, e.point.y - 6],

@@ -8,6 +8,7 @@ function fakeMap() {
     'strava-hit': { type: 'line', paint: { 'line-opacity': 0 } },
     'osm-trail': { type: 'line', paint: {} },
     'osm-mtb': { type: 'line', paint: {} },
+    'c2c-alpine-point': { type: 'circle', paint: {} },
     'route-selected': { type: 'line', paint: {} },
   };
   const map = {
@@ -33,6 +34,8 @@ describe('tracce attenuate', () => {
     dimTracks(map, a, true);
     dimTracks(map, b, true);
     expect(layers['c2c-skitour-track'].paint['line-opacity']).toBeCloseTo(0.8 * DIM);
+    expect(layers['c2c-alpine-point'].paint['circle-opacity']).toBe(0);
+    expect(layers['c2c-alpine-point'].paint['circle-stroke-opacity']).toBe(0);
     expect(layers['strava-hit'].paint['line-opacity']).toBe(0);
     expect(layers['osm-trail'].paint['line-opacity']).toBeUndefined();
     expect(layers['osm-mtb'].paint['line-opacity']).toBe(DIM);

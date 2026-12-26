@@ -69,13 +69,12 @@ export function setupFeatures(o: FeatureOptions) {
   // ---------------------------------------------------------------- sentieri
   let trailLayer: ImageryLayer | undefined;
   let trailMode: Sport | 'off' = 'off';
-  let trailRoads = true;
   async function applyTrails(): Promise<void> {
     if (trailLayer) layers.remove(trailLayer);
     trailLayer = undefined;
     if (trailMode === 'off') return;
     const mode = trailMode;
-    const provider = await createTrailProvider({ sport: mode, roads: trailRoads });
+    const provider = await createTrailProvider({ sport: mode, roads: true });
     if (mode !== trailMode) return; // nel frattempo cambiato
     trailLayer = new ImageryLayer(provider.asProvider(), { minimumTerrainLevel: 10 });
     layers.add(trailLayer);
@@ -336,10 +335,6 @@ export function setupFeatures(o: FeatureOptions) {
       }
     },
     setSun,
-    setRoads: (on: boolean): void => {
-      trailRoads = on;
-      void applyTrails();
-    },
     setTrails: (mode: Sport | 'off'): void => {
       trailMode = mode;
       void applyTrails();

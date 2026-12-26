@@ -124,8 +124,8 @@ export function setupCesiumUi(o: CesiumUiOptions): { sunClosed(): void; exclusiv
   scene.camera.changed.addEventListener(updateRail);
   scene.camera.moveEnd.addEventListener(updateRail);
 
-  // Sentieri: spenti → escursionismo → mountain bike, come il pulsante di MapLibre (solo i due sport).
-  const trailModes = [...SPORTS.map((s) => ({ id: s.id, label: s.label.replace(/ \(.*\)$/, '') })), { id: 'off', label: 'Sentieri spenti' }];
+  // Sentieri e strade: spenti → escursionismo → mountain bike, come il pulsante di MapLibre (solo i due sport).
+  const trailModes = [...SPORTS.map((s) => ({ id: s.id, label: s.label.replace(/ \(.*\)$/, '') })), { id: 'off', label: 'Sentieri e strade spenti' }];
   const buttons = rail.addToggles([
     { label: 'Nomi di cime, rifugi e località', icon: ICON.label, on: false, onChange: (on) => features.setNames(on) },
     {
@@ -135,7 +135,6 @@ export function setupCesiumUi(o: CesiumUiOptions): { sunClosed(): void; exclusiv
       value: 'off',
       onChange: (m) => features.setTrails(m as Sport | 'off'),
     },
-    { label: 'Strade', icon: ICON.road, on: true, onChange: (on) => features.setRoads(on) },
     ...(o.surfaceAvailable
       ? [{ label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)', icon: ICON.tree, on: false, onChange: (on: boolean) => o.setSurface(on) }]
       : []),

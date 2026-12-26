@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Con un itinerario o una traccia scelta i pallini degli altri itinerari (scialpinismo, alpinismo, skitour.fr) spariscono del tutto e non si toccano; le tracce attenuate restano toccabili (richiesta dell'utente, 2026-12-26). Gli itinerari senza traccia si ritrovano chiudendo la scheda.
+- Sentieri e strade: un solo pulsante nella colonna a destra (richiesta dell'utente, 2026-12-26). Con la bici accesa agisce solo sulle strade. Chi aveva acceso solo uno dei due (anche da un link) li ritrova entrambi. Nella vista CesiumJS il pulsante Strade è tolto: le strade seguono quello dei sentieri.
 - Itinerario o traccia scelta (richiesta dell'utente, 2026-12-26): le altre tracce (scialpinismo, alpinismo, skitour.fr, bici, Strava, importate) scendono al 15% di opacità finché la scheda è aperta, anche con una traccia arrivata da un link. I sentieri restano come sono.
 - Meteo (richiesta dell'utente, 2026-12-26): le tessere che tardano più di 250 ms, e all'apertura tutta la zona del modello, hanno una trama di rotelle di caricamento (ferme, non animate); fuori dalla zona coperta dal modello scelto ci sono righe oblique (ECMWF è globale: nessuna). I contorni sono quelli dichiarati dalla libreria di Open-Meteo, non misurati sui dati. Provato in Chromium con vista da telefono e richieste rallentate.
 - Sentieri da zoom 12 sia sulla cartina (prima 12,4) sia sulle foto (prima 9, segnalato dall'utente: da lontano erano una ragnatela rossa), insieme alle strade secondarie e alle forestali, che nei dati di OpenFreeMap compaiono da z12 (a zoom 11 i sentieri le precedevano). Le curve di livello sulla cartina restano da 12,4.

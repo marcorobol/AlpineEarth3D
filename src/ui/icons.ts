@@ -47,9 +47,7 @@ export const ICON = {
       '<path d="M9.5 3.5c.1 2.4.7 4 1.9 5.1.9.8 2 1 2.5 1.8.6.9.4 2.1 1.5 2.8 1.2.8 2.9 1.2 5.1 1.4"/>' +
       '<path d="M15.2 3.5c.1 1.5.5 2.5 1.4 3.2.8.6 1.7.6 2.2 1.3.4.5.6 1 1.7 1.2"/>',
   ),
-  /** Strade: carreggiata in prospettiva con la linea di mezzeria. */
   weather: s('<path d="M7 16a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17 9.5h.5a3.25 3.25 0 0 1 0 6.5"/><path d="M8 19l-1 2M12.5 19l-1 2M17 19l-1 2"/>'),
-  road: s('<path d="M9 3 4 21M15 3l5 18"/><path d="M12 4v2.5M12 10v3M12 17v3.5"/>'),
   /**
    * Luce dell'ombreggiatura (pulsante a quattro stati; il CSS mostra il gruppo di `data-mode`): sole da sud,
    * torcia da nord-ovest, torcia dalla camera (dal basso), spenta (sole barrato).

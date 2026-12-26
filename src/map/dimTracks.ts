@@ -8,6 +8,9 @@ export const DIM = 0.15;
 const TRACKS = /^(c2c-(skitour|alpine)-|skitour-fr-|osm-skitour|osm-mtb|strava-|mytracks-)/;
 export const isDimmable = (id: string): boolean => TRACKS.test(id) && !id.includes('-selected');
 
+/** Pallini da toccare per scegliere un itinerario: con una traccia scelta spariscono del tutto. */
+export const DOT_LAYERS: readonly string[] = ['c2c-skitour-point', 'c2c-alpine-point', 'skitour-fr-start'];
+
 /** Opacità attenuata: un numero si riduce in proporzione (gli strati invisibili restano tali). */
 export const dimmed = (opacity: unknown): number => DIM * (typeof opacity === 'number' ? opacity : 1);
 
@@ -19,6 +22,9 @@ interface State {
   saved: Map<string, { id: string; prop: PaintProp; original: unknown; value: number }>;
 }
 const states = new WeakMap<maplibregl.Map, State>();
+
+/** Qualche scheda tiene attenuate le tracce (e nascosti i pallini). */
+export const tracksDimmed = (map: maplibregl.Map): boolean => Boolean(states.get(map)?.owners.size);
 
 /** `owner` chiede (o non chiede più) di attenuare le tracce: tornano com'erano quando nessuno lo chiede. */
 export function dimTracks(map: maplibregl.Map, owner: object, on: boolean): void {
@@ -46,7 +52,7 @@ function apply(map: maplibregl.Map, state: State): void {
       // Senza il controllo su `saved`, un'opacità predefinita (undefined) sembrerebbe già attenuata.
       const saved = state.saved.get(key);
       if (saved && saved.value === now) continue;
-      const value = dimmed(now);
+      const value = DOT_LAYERS.includes(id) ? 0 : dimmed(now);
       state.saved.set(key, { id, prop, original: now, value });
       map.setPaintProperty(id, prop, value);
     }

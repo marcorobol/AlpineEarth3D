@@ -139,7 +139,7 @@ interface AppState {
   /** Strade e sentieri visibili, nello stile di `sport` (pulsante a tre stati: escursionismo, bici, spento). */
   trails: boolean;
   sport: Sport;
-  /** Strade asfaltate (interruttore a parte, sotto sentieri/bici). */
+  /** Strade asfaltate: stesso pulsante dei sentieri (restano accese anche con la bici). */
   roads: boolean;
   /** Scialpinismo: piste e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa (interruttore a parte). */
   ski: boolean;
@@ -240,6 +240,8 @@ if (shared.extra) {
   if (LIGHT_MODES.includes(x.light as LightMode)) state.light = x.light as LightMode;
   if (SLOPE_PALETTES.some((s) => s.id === x.palette)) state.slopePalette = x.palette!;
 }
+// Sentieri e strade hanno un solo pulsante (2026-12-26): uno stato o un link con uno solo dei due li accende entrambi.
+if (state.sport === 'hiking') state.trails = state.roads = state.trails || state.roads;
 /** Lo strato colorato delle pendenze è acceso (pendenze o esposizione) e con quale colorazione. */
 const slopeShown = (): boolean => state.slope || state.aspect;
 const shownPalette = (): string => (state.aspect ? ASPECT_PALETTE : state.slopePalette);
@@ -412,7 +414,7 @@ function leaveBike(): void {
   if (state.sport !== 'mtb') return;
   state.sport = 'hiking';
   sheet.setCardChecked('bike', false);
-  hikingButton.setAttribute('aria-pressed', String(state.trails));
+  state.trails = state.roads;
 }
 const stats = new StatsPanel(state.stats);
 const sheet = new LayersSheet(
@@ -433,10 +435,9 @@ const sheet = new LayersSheet(
       // Bici, scialpinismo e alpinismo si escludono: accenderne uno spegne gli altri.
       bike: state.trails && state.sport === 'mtb',
       onBike: (on) => {
-        // Spenta la bici tornano i sentieri a piedi.
+        // Spenta la bici tornano i sentieri a piedi, se il pulsante «Sentieri e strade» è acceso.
         state.sport = on ? 'mtb' : 'hiking';
-        state.trails = true;
-        hikingButton.setAttribute('aria-pressed', String(!on));
+        state.trails = on || state.roads;
         if (on) {
           state.ski = false;
           sheet.setCardChecked('ski', false);
@@ -560,7 +561,7 @@ const menu = new MenuSheet(
 // Colonna a destra come la pila degli strati: in alto quelli disegnati sopra, in basso la base. Primo gruppo, sopra la
 // mappa: nomi, sentieri a piedi e strade (bici, alpinismo e scialpinismo stanno in Livelli). Secondo, il terreno: pendenze, curve di
 // livello, rilievo di edifici e alberi e in fondo la base (terreno/foto). Alta qualità nel Menu in alto a sinistra.
-const [, hikingButton] = rail.addToggles([
+rail.addToggles([
   {
     label: 'Nomi di cime, paesi e strade',
     icon: ICON.label,
@@ -572,26 +573,14 @@ const [, hikingButton] = rail.addToggles([
     },
   },
   {
-    // Sentieri a piedi, forestali e impianti a fune; quelli per la bici stanno in Livelli («Itinerari»).
-    label: 'Sentieri per l’escursionismo (con forestali e impianti a fune)',
+    // Sentieri a piedi, forestali, impianti a fune e strade; i percorsi per la bici stanno in Livelli («Itinerari»):
+    // con la bici accesa il pulsante agisce solo sulle strade, senza toglierla.
+    label: 'Sentieri e strade (con forestali e impianti a fune)',
     icon: ICON.hiking,
-    on: state.trails && state.sport === 'hiking',
-    onChange: (on) => {
-      state.trails = on;
-      if (on) {
-        state.sport = 'hiking';
-        sheet.setCardChecked('bike', false);
-      }
-      save();
-      applyTrails();
-    },
-  },
-  {
-    label: 'Strade',
-    icon: ICON.road,
     on: state.roads,
     onChange: (on) => {
       state.roads = on;
+      if (state.sport === 'hiking') state.trails = on;
       save();
       applyTrails();
     },
