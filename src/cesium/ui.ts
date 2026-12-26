@@ -136,7 +136,10 @@ export function setupCesiumUi(o: CesiumUiOptions): { sunClosed(): void; exclusiv
       onChange: (m) => features.setTrails(m as Sport | 'off'),
     },
     ...(o.surfaceAvailable
-      ? [{ label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)', icon: ICON.tree, on: false, onChange: (on: boolean) => o.setSurface(on) }]
+      ? [{ label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)', icon: ICON.surface, on: false, onChange: (on: boolean) => {
+          notices.message('rilievo', on ? 'Edifici e alberi in rilievo (dove c’è il modello di superficie)' : 'Solo terreno, senza edifici e alberi', 4000);
+          o.setSurface(on);
+        } }]
       : []),
   ]);
 

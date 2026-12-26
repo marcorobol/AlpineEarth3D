@@ -21,6 +21,20 @@ export const MODELS: Model[] = [
 /** Modelli da proporre nel punto, il preferito per primo. */
 export const modelsAt = (lng: number, lat: number): Model[] => MODELS.filter((m) => !m.area || (lng >= m.area[0] && lat >= m.area[1] && lng <= m.area[2] && lat <= m.area[3]));
 
+type Box = [number, number, number, number];
+
+export const contains = (outer: Box, inner: Box): boolean => inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3];
+
+/**
+ * La vista [O, S, E, N] allargata di `margin` per lato, entro i limiti del mondo: con il margine i piccoli spostamenti
+ * non ricaricano.
+ */
+export function padded([w, s, e, n]: Box, margin = 0.2): Box {
+  const x = (e - w) * margin;
+  const y = (n - s) * margin;
+  return [Math.max(-180, w - x), Math.max(-85, s - y), Math.min(180, e + x), Math.min(85, n + y)];
+}
+
 const S3 = 'https://openmeteo.s3.amazonaws.com';
 
 /** Indirizzo di una variabile in un istante (`base`: file della corsa o `latest.json` con il passo). */

@@ -603,11 +603,13 @@ const railButtons = rail.addToggles([
   },
   {
     label: 'Edifici e alberi in rilievo (dove c’è il modello di superficie)',
-    icon: ICON.tree,
+    icon: ICON.surface,
     on: state.terrain === 'dsm',
     onChange: (on) => {
       const mode: TerrainMode = on ? 'dsm' : 'hd';
       state.terrain = mode;
+      // Sul telefono il nome del pulsante non si vede: lo dice un avviso.
+      notices.message('rilievo', on ? 'Edifici e alberi in rilievo (dove c’è il modello di superficie)' : 'Solo terreno, senza edifici e alberi', 4000);
       save();
       // Stesse sorgenti, altro protocollo: MapLibre ricarica le tessere e mostra le vecchie finché le nuove
       // non sono pronte, una alla volta. (Con il diff dello stile MapLibre 6.21 teneva il terreno della sorgente

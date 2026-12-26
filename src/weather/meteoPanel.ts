@@ -112,6 +112,7 @@ export class MeteoPanel {
     this.o.focus.focus();
     this.expand(false);
     this.pickModels();
+    this.o.layers.prepare();
     void this.loadTimes();
   }
 

@@ -19,8 +19,8 @@ export const ICON = {
   /** Condividi: tre nodi collegati. */
   share: s('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>'),
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
-  /** Edifici e alberi in rilievo. */
-  tree: s('<path d="M12 3 6.5 11H9l-4 6.5h14L15 11h2.5z"/><path d="M12 17.5V21"/>'),
+  /** Edifici e alberi in rilievo: una casa e un albero. */
+  surface: s('<path d="M2.5 21V11.5L7.5 7l5 4.5V21"/><path d="M6 21v-4.5h3V21"/><path d="M17.5 7l-3.5 6h2l-3 4.5h9L19.5 13h2z"/><path d="M17.5 17.5V21M2 21h20"/>'),
   /** Alpinismo: scarpone (gambale con i lacci, punta e suola con il tassello). */
   alpine: s(BOOT_ICON_PATHS.map((d) => `<path d="${d}"${d.startsWith('M14.3') ? ' stroke-width="1.5"' : ''}/>`).join('')),
   /** Scialpinismo: uno sci verticale e uno inclinato, larghi. */

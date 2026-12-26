@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
-import { arrowLines, fieldUrl, type Model } from './maps';
+import { arrowLines, contains, fieldUrl, padded, type Model } from './maps';
 import { MeteoMasks } from './masks';
 
 const RAIN = 'meteo-rain';
@@ -61,6 +61,10 @@ export class MeteoLayers {
   private on = false;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
+  /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
+  private lib?: Lib;
+  /** Zona [O, S, E, N] di cui si scaricano i dati: la vista con un margine. */
+  private area?: [number, number, number, number];
 
   constructor(
     private readonly map: maplibregl.Map,
@@ -68,8 +72,17 @@ export class MeteoLayers {
     private readonly notify: (text: string) => void,
   ) {
     masks = new MeteoMasks(map, beforeLayer);
-    map.on('moveend', () => void this.drawWind());
+    // Usciti dalla zona scaricata si ricarica tutto, altrimenti bastano le frecce.
+    map.on('moveend', () => {
+      if (this.frame()) this.drawing = this.draw();
+      else void this.drawWind();
+    });
     map.on('style.load', () => void this.draw());
+  }
+
+  /** La libreria si scarica mentre si leggono le ore disponibili. */
+  prepare(): void {
+    void load().catch(() => undefined);
   }
 
   async show(model: Model, base: string): Promise<void> {
@@ -94,10 +107,26 @@ export class MeteoLayers {
 
   hide(): void {
     this.on = false;
+    this.area = undefined;
     this.request++;
     masks?.hide();
     for (const id of [WIND, `${WIND}-casing`, SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of [WIND, SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
+  }
+
+  /**
+   * Limita i dati scaricati alla vista (con un margine) invece che all'intero dominio del modello. True se la zona è
+   * cambiata: le tessere già disegnate vanno rifatte.
+   */
+  private frame(): boolean {
+    if (!this.on || !this.lib) return false;
+    const b = this.map.getBounds();
+    // Entro i limiti del mondo, altrimenti a zoom minimo la vista non starebbe mai nella zona.
+    const view = padded([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()], 0);
+    if (this.area && contains(this.area, view)) return false;
+    this.area = padded(view);
+    this.lib.updateCurrentBounds(this.area);
+    return true;
   }
 
   private async draw(): Promise<void> {
@@ -106,6 +135,8 @@ export class MeteoLayers {
       const { lib: l, settings } = await load();
       const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
       if (!this.on) return;
+      this.lib = l;
+      this.frame();
       // Prima delle tessere, così il caricamento si vede subito.
       if (domain) masks?.setDomain(l.getDomainBoundary(domain));
       this.raster(RAIN, 'precipitation');
@@ -138,7 +169,7 @@ export class MeteoLayers {
     return known.length ? known.some((v) => v >= RAIN_BREAKS[0]) : null;
   }
 
-  /** I dati di una variabile si caricano chiedendone i metadati e una tessera. */
+  /** I dati di una variabile si caricano chiedendone i metadati e una tessera (la più piccola: non si mostra). */
   private async fetchData(url: string): Promise<void> {
     const { lib: l, settings } = await load();
     const c = this.map.getCenter();
@@ -146,7 +177,7 @@ export class MeteoLayers {
     const x = Math.floor(((c.lng + 180) / 360) * 2 ** z);
     const y = Math.floor(((1 - Math.asinh(Math.tan((c.lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
     await l.omProtocol({ url: `om://${url}`, type: 'json' }, new AbortController(), settings);
-    await l.omProtocol({ url: `om://${url}/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
+    await l.omProtocol({ url: `om://${url}&tile_size=64/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
   }
 
   /** Reticolo di punti attorno al centro della vista: fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate. */
@@ -165,7 +196,8 @@ export class MeteoLayers {
 
   private raster(id: string, variable: string): void {
     if (!this.on) return;
-    const url = `om://${fieldUrl(this.base, variable)}`;
+    // Immagini da 256 px ingrandite su tessere da 512: la maglia del modello è di 1–2 km, e il telefono disegna un quarto dei pixel.
+    const url = `om://${fieldUrl(this.base, variable)}&tile_size=256`;
     try {
       const src = this.map.getSource(id) as maplibregl.RasterTileSource | undefined;
       if (src) src.setUrl(url);

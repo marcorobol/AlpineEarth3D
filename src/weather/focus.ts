@@ -1,7 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 
 /** Strati nascosti con il meteo aperto: restano foto o cartina, rilievo, nomi e strade. */
-const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|contour|avalanche|snow-|mytracks|strava|route-selected|shared-track|outing)/;
+const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|contour|avalanche|snow-|mytracks|strava|route-selected|shared-track|outing)/;
 
 /** Nasconde il resto e mostra nomi e strade; `restore` rimette com'era. */
 export class MapFocus {

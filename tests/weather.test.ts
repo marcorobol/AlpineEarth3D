@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowLines, modelsAt, runFile, runsOfDay, stepsByDay } from '../src/weather/maps';
+import { arrowLines, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay } from '../src/weather/maps';
 import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
@@ -71,5 +71,14 @@ describe('mappe meteo', () => {
     const len = (l: [number, number][]): number => (l[1][0] - l[0][0]) * 111_320 * Math.cos((46 * Math.PI) / 180);
     expect(len(shaft)).toBeCloseTo(1000, 0);
     expect(len(arrowLines(11, 46, 200, 270, 1000)[0])).toBeCloseTo(2000, 0);
+  });
+});
+
+describe('zona dei dati', () => {
+  it('allarga la vista e resta nel mondo', () => {
+    expect(padded([10, 45, 12, 47])).toEqual([9.6, 44.6, 12.4, 47.4]);
+    expect(padded([-200, -89, 10, 89], 0)).toEqual([-180, -85, 10, 85]);
+    expect(contains(padded([10, 45, 12, 47]), [10.2, 45.2, 12.2, 47])).toBe(true);
+    expect(contains([10, 45, 12, 47], [9, 45, 12, 47])).toBe(false);
   });
 });
