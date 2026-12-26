@@ -107,9 +107,11 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   // Sentieri ufficiali (con numero di segnavia, campo `hk`) rossi; le tracce senza numero nere.
   { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#c8102e', '#1d1d1b'], always: true },
   // Cartina come le carte escursionistiche (richiesta dell'utente, 2026-12-26, riferimento bergfex): solo senza foto.
-  { id: 'osm-trail', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.9, 1.1], 16, ['case', ['has', 'hk'], 3.6, 2], 18, ['case', ['has', 'hk'], 6, 3.4]] },
-  { id: 'osm-trail', prop: 'line-dasharray', topo: ['case', ['has', 'hk'], ['literal', [3.2, 1.2]], ['literal', [3.5, 2.5]]] },
-  { id: 'osm-trail-casing', prop: 'line-opacity', topo: ['case', ['has', 'hk'], 0.95, 0.25] },
+  // Sentieri segnati a tratti rossi e bianchi: il bianco è il bordo sotto, largo poco più della linea.
+  { id: 'osm-trail', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.2, 0.8], 16, ['case', ['has', 'hk'], 2.3, 1.5], 18, ['case', ['has', 'hk'], 4, 2.6]] },
+  { id: 'osm-trail', prop: 'line-dasharray', topo: ['case', ['has', 'hk'], ['literal', [3, 2.4]], ['literal', [3.5, 2.5]]] },
+  { id: 'osm-trail-casing', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.9, 1.4], 16, ['case', ['has', 'hk'], 3.3, 2.6], 18, ['case', ['has', 'hk'], 5.4, 4.2]] },
+  { id: 'osm-trail-casing', prop: 'line-opacity', topo: ['case', ['has', 'hk'], 1, 0.25] },
   { id: 'road-major', prop: 'line-color', topo: ['match', ['get', 'class'], ['motorway', 'trunk'], '#ff8614', '#ffd21f'] },
   { id: 'road-major-casing', prop: 'line-color', topo: '#8a5a14' },
   { id: 'road-major-casing', prop: 'line-opacity', topo: 0.85 },
@@ -199,7 +201,7 @@ export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): v
 }
 
 /** Sulla cartina sentieri e curve di livello compaiono da qui (nelle viste larghe restano strade, paesi e cime). */
-export const TOPO_DETAIL_ZOOM = 13.2;
+export const TOPO_DETAIL_ZOOM = 12.4;
 const DETAIL_TRAILS = ['osm-trail', 'osm-trail-casing', 'osm-trail-ref', 'osm-trail-sac', 'osm-ferrata', 'osm-mtb', 'osm-mtb-casing', 'osm-mtb-route', 'osm-mtb-name', 'osm-mtb-ref', 'trail-path', 'trail-path-casing', 'trail-ref'] as const;
 /** Zoom minimi originali degli strati ristretti sulla cartina. */
 const trailZoom = new Map<string, number>();
@@ -259,13 +261,18 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#39423d' : '#1d2a36');
     map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? 'rgba(255, 255, 255, 0.2)' : '#ffffff');
   }
+  // Una proprietà può avere un valore per entrambe le basi (`always`) e uno solo per la cartina: con le foto vale il primo
+  // (senza questo, la regola della cartina riportava il valore originale e i sentieri sulle foto si assottigliavano).
+  const wanted = new Map<string, { r: (typeof RESTYLE)[number]; value: unknown }>();
   for (const r of RESTYLE) {
     if (!map.getLayer(r.id)) continue;
     const key = `${r.id}|${r.prop}`;
     if (!photoPaint.has(key)) photoPaint.set(key, map.getPaintProperty(r.id, r.prop as never));
     if (r.onlyIfString && typeof photoPaint.get(key) !== 'string') continue;
-    map.setPaintProperty(r.id, r.prop as never, (topo || r.always ? r.topo : photoPaint.get(key)) as never);
+    if (topo || r.always) wanted.set(key, { r, value: r.topo });
+    else if (!wanted.has(key)) wanted.set(key, { r, value: photoPaint.get(key) });
   }
+  for (const { r, value } of wanted.values()) map.setPaintProperty(r.id, r.prop as never, value as never);
   for (const id of LABEL_LAYER_IDS) {
     if (!map.getLayer(id) || HUT_LAYER_IDS.includes(id)) continue;
     if (!photoLabelPaint.has(id)) photoLabelPaint.set(id, [map.getPaintProperty(id, 'text-color'), map.getPaintProperty(id, 'text-halo-color')]);
