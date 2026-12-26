@@ -33,9 +33,8 @@ export const ICON = {
     '<svg viewBox="0 0 40 24" width="34" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
     '<g class="g-hiking"><circle cx="11" cy="3.3" r="2"/><path d="M10 6.6 8 13"/><path d="M8 13l3.6 1.8-1.2 5.2M8 13l-2.4 3.4-3.4.4"/><path d="M9.6 8.2 12.4 10l2.6-2.2M9.6 8.2 6.6 9.6 5 7.6"/></g>' +
     '<g class="g-mtb"><circle cx="24.5" cy="16" r="4"/><circle cx="35" cy="16" r="4"/><path d="M24.5 16 28 9.5h5.5L35 16M28 9.5l2.5 6.5 3-6.5M26.5 7.5h3"/></g></svg>',
-  hiking:
-    '<svg viewBox="2 0 14 22" width="20" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-    '<circle cx="11" cy="3.3" r="2"/><path d="M10 6.6 8 13"/><path d="M8 13l3.6 1.8-1.2 5.2M8 13l-2.4 3.4-3.4.4"/><path d="M9.6 8.2 12.4 10l2.6-2.2M9.6 8.2 6.6 9.6 5 7.6"/></svg>',
+  /** Sentieri e strade: palo segnavia con due frecce. */
+  signpost: s('<path d="M12 2.5v19M9 21.5h6"/><path d="M12 4.5h6.5l2.5 2.5-2.5 2.5H12"/><path d="M12 12H5.5L3 14.5 5.5 17H12"/>'),
   /** Nomi di cime e paesi. */
   label: s('<path d="M3.5 12.5V4.5h8l9 9-8 8z"/><circle cx="7.8" cy="8.8" r="1.3"/>'),
   /**

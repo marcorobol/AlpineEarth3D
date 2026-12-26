@@ -27,11 +27,14 @@ let lib: Promise<{ lib: Lib; settings: OmProtocolSettings }> | null = null;
 
 /** La libreria (GPL-2.0-only, vedi NOTICE.md) si carica solo quando si apre il meteo. */
 function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
-  lib ??= import('@openmeteo/weather-map-layer').then((l) => {
+  lib ??= Promise.all([import('@openmeteo/weather-map-layer'), import('@openmeteo/file-reader')]).then(([l, reader]) => {
     const d = l.defaultOmProtocolSettings;
     // Sotto la prima soglia trasparente: senza, l'asciutto resta velato.
     const scale = (colors: Rgba[]) => ({ type: 'breakpoint' as const, unit: 'mm/h', breakpoints: [0, ...RAIN_BREAKS], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
-    const settings: OmProtocolSettings = { ...d, maxStatesWithData: 6, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS) } };
+    // Blocchi da 128 KB invece di 32: l'indice del file si legge con meno richieste una dopo l'altra (il bucket è
+    // lontano); 9 stati in memoria: l'ora mostrata, la successiva preparata e una di margine.
+    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 192) };
+    const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS) } };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
       if (done) abort.signal.addEventListener('abort', done);
@@ -117,6 +120,49 @@ export class MeteoLayers {
     }
   }
 
+  /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
+  async warm(base: string): Promise<void> {
+    if (!this.on || !this.model) return;
+    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), 'wind_speed_10m'];
+    // Se non riesce si caricherà al momento di mostrarlo.
+    await Promise.all(variables.map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
+  }
+
+  /** Piove o nevica in qualche punto attorno al centro della vista; null se non si può dire. */
+  async wet(): Promise<boolean | null> {
+    if (!this.on || !this.model) return null;
+    const { lib: l } = await load();
+    const url = `om://${fieldUrl(this.base, 'precipitation')}`;
+    const values = await Promise.all(this.grid().points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, url).catch(() => null)));
+    const known = values.flatMap((v) => (v && Number.isFinite(v.value) ? [v.value] : []));
+    return known.length ? known.some((v) => v >= RAIN_BREAKS[0]) : null;
+  }
+
+  /** I dati di una variabile si caricano chiedendone i metadati e una tessera. */
+  private async fetchData(url: string): Promise<void> {
+    const { lib: l, settings } = await load();
+    const c = this.map.getCenter();
+    const z = 4;
+    const x = Math.floor(((c.lng + 180) / 360) * 2 ** z);
+    const y = Math.floor(((1 - Math.asinh(Math.tan((c.lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
+    await l.omProtocol({ url: `om://${url}`, type: 'json' }, new AbortController(), settings);
+    await l.omProtocol({ url: `om://${url}/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
+  }
+
+  /** Reticolo di punti attorno al centro della vista: fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate. */
+  private grid(): { points: [number, number][]; spacing: number } {
+    const c = this.map.getCenter();
+    const spacing = (ARROW_PX * 40_075_016.7 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** this.map.getZoom());
+    const dLat = spacing / 111_320;
+    const dLng = spacing / (111_320 * Math.cos((c.lat * Math.PI) / 180));
+    const half = 17;
+    const x0 = Math.round(c.lng / dLng);
+    const y0 = Math.round(c.lat / dLat);
+    const points: [number, number][] = [];
+    for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
+    return { points, spacing };
+  }
+
   private raster(id: string, variable: string): void {
     if (!this.on) return;
     const url = `om://${fieldUrl(this.base, variable)}`;
@@ -134,26 +180,11 @@ export class MeteoLayers {
   private async drawWind(): Promise<void> {
     if (!this.on || !this.model) return;
     const req = ++this.request;
-    const { lib: l, settings } = await load();
+    const { lib: l } = await load();
     const url = fieldUrl(this.base, 'wind_speed_10m');
-    const c = this.map.getCenter();
-    const zoom = this.map.getZoom();
     try {
-      // I dati di una variabile si caricano chiedendone i metadati e una tessera.
-      const z = 4;
-      const x = Math.floor(((c.lng + 180) / 360) * 2 ** z);
-      const y = Math.floor(((1 - Math.asinh(Math.tan((c.lat * Math.PI) / 180)) / Math.PI) / 2) * 2 ** z);
-      await l.omProtocol({ url: `om://${url}`, type: 'json' }, new AbortController(), settings);
-      await l.omProtocol({ url: `om://${url}/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
-      const spacing = (ARROW_PX * 40_075_016.7 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** zoom);
-      const dLat = spacing / 111_320;
-      const dLng = spacing / (111_320 * Math.cos((c.lat * Math.PI) / 180));
-      // Reticolo fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate.
-      const half = 17;
-      const x0 = Math.round(c.lng / dLng);
-      const y0 = Math.round(c.lat / dLat);
-      const points: [number, number][] = [];
-      for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
+      await this.fetchData(url);
+      const { points, spacing } = this.grid();
       const values = await Promise.all(points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, `om://${url}`).catch(() => null)));
       if (req !== this.request || !this.on) return;
       const data: GeoJSON.FeatureCollection = {

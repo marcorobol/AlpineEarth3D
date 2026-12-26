@@ -37,6 +37,8 @@ export class MeteoPanel {
   private playing = false;
   /** Cambia a ogni avvio o stop: il giro di riproduzione precedente si ferma. */
   private run = 0;
+  private readonly status: HTMLElement;
+  private shown = 0;
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly snowKey: HTMLElement;
@@ -61,6 +63,7 @@ export class MeteoPanel {
     });
     this.playBtn = h('button', { type: 'button', class: 'meteo-play', 'aria-label': 'Riproduci le ore', onclick: () => (this.playing ? this.stop() : this.play()) }, ['▶']);
     this.tabs = h('div', { class: 'meteo-days' });
+    this.status = h('div', { class: 'meteo-status', role: 'status' });
     this.detail = h('div', { class: 'meteo-detail', hidden: true });
     const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, []);
     this.select = model;
@@ -82,13 +85,14 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.slider]), legend, this.tabs, this.detail]);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.slider]), this.status, legend, this.tabs, this.detail]);
     this.drag(head, grip);
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
     new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
     o.map.on('moveend', () => {
       if (this.open_ && this.pickModels()) void this.loadTimes();
       void this.loadPoint();
+      if (this.open_ && this.days.length) void this.follow();
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open_) this.close();
@@ -217,12 +221,14 @@ export class MeteoPanel {
     this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta']));
     try {
       const id = this.model.id;
-      const res = await fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const latest = (await res.json()) as Latest;
+      const newest = fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) }).then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return (await res.json()) as Latest;
+      });
       // Per le ore passate servono le corse degli ultimi tre giorni (UTC); se l'elenco non risponde si parte da adesso.
-      const runs = (await Promise.all([2, 1, 0].map((d) => runsOfDay(id, new Date(Date.now() - d * 86_400_000))))).flat();
-      const days = stepsByDay(id, latest, runs, Date.now());
+      const [latest, ...listed] = await Promise.all([newest, ...[2, 1, 0].map((d) => runsOfDay(id, new Date(Date.now() - d * 86_400_000)))]);
+      const runs = (listed as Date[][]).flat();
+      const days = stepsByDay(id, latest as Latest, runs, Date.now());
       if (req !== this.request) return;
       if (!days.length) throw new Error('nessun istante futuro');
       // Si apre su oggi, non su ieri.
@@ -262,6 +268,21 @@ export class MeteoPanel {
     const past = s.time.getTime() < Date.now() - 3_600_000 ? ' · passato' : '';
     this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${past}`;
     void this.o.layers.show(this.model, s.base);
+    void this.follow();
+  }
+
+  /** Dice se l'ora scelta è ancora in arrivo o è asciutta, poi prepara quella dopo. */
+  private async follow(): Promise<void> {
+    const mine = ++this.shown;
+    this.status.textContent = 'Carico pioggia, neve e vento…';
+    this.status.classList.add('busy');
+    await this.o.layers.ready();
+    const wet = await this.o.layers.wet();
+    if (mine !== this.shown || !this.open_) return;
+    this.status.classList.remove('busy');
+    this.status.textContent = wet === false ? 'Nessuna pioggia né neve attorno al centro della vista' : '';
+    const next = this.days[this.day]?.steps[this.hour + 1];
+    if (next) await this.o.layers.warm(next.base);
   }
 
   /** Previsione del centro della vista (API, una chiamata): solo con il pannello alzato. */

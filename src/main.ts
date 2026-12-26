@@ -38,6 +38,7 @@ import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, aspectRose } from './dem/aspect';
 import { legendClose } from './ui/legendClose';
+import { routeChips } from './ui/routeChips';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
 import { civilMinutes, civilToDate, inUserZone, sunPosition, sunTimes, timeZoneAt, todayCivil, zoneLabel } from './lib/sun';
@@ -577,7 +578,7 @@ rail.addToggles([
     // Sentieri a piedi, forestali, impianti a fune e strade; i percorsi per la bici stanno in Livelli («Itinerari»):
     // con la bici accesa il pulsante agisce solo sulle strade, senza toglierla.
     label: 'Sentieri e strade (con forestali e impianti a fune)',
-    icon: ICON.hiking,
+    icon: ICON.signpost,
     on: state.roads,
     onChange: (on) => {
       state.roads = on;
@@ -882,7 +883,7 @@ sunBar.setVisible(state.sun);
 app.append(
   h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, slopeLegend.root, aspectLegend, sunBar.root])]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, routeChips(sheet.root, (card) => sheet.switchOff(card)), slopeLegend.root, aspectLegend, sunBar.root])]),
   stats.root,
 );
 

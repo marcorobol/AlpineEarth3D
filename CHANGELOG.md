@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Meteo più svelto (richiesta dell'utente, 2026-12-26): l'ora successiva si scarica in anticipo (in Chromium da circa 3 s a 0,6 s passando all'ora dopo, con rete di un computer); l'indice dei file si legge a blocchi da 128 KB (4 richieste in fila diventano 2); l'elenco delle corse parte insieme a `latest.json`. Costo: circa 1 MB in più per ora guardata (ICON 2I, soprattutto il vento). Una riga sotto il cursore dice quando sta caricando e quando attorno al centro della vista non piove né nevica: la mappa mostra le precipitazioni, non le nuvole.
+- Sentieri e strade: il pulsante ha un segnavia al posto dell'omino (scelta dell'utente fra cinque proposte, 2026-12-26).
+- Itinerari accesi (bici, scialpinismo, alpinismo): etichetta in basso con la crocetta per spegnerli.
 - Legende degli strati sul terreno (pendenze, esposizione, neve, neve bagnata, valanghe) con una crocetta per spegnerli senza riaprire Livelli (richiesta dell'utente, 2026-12-26).
 - Meteo, riproduzione: l'ora successiva parte solo quando vento e tessere della vista di quella corrente sono arrivati (richiesta dell'utente, 2026-12-26; prima avanzava quasi subito), con un limite di 30 s.
 - Esposizione: due sole tinte, blu a nord e rosso a sud, più chiare a est (bianco) e più scure a ovest (quasi nero), più coprenti; legenda a rosa dei venti e nuova anteprima (richiesta dell'utente, 2026-12-26, su esempio di un'altra app).
