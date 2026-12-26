@@ -1313,10 +1313,10 @@ output,
 /* Accanto a Livelli, solo con lo strato delle pendenze acceso. */
 .slope-legend {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 2px 10px;
-  width: 330px;
+  width: 360px;
   max-width: calc(100vw - 130px);
   padding: 7px 10px;
   border-radius: var(--r-m);
@@ -1367,7 +1367,7 @@ output,
 
 @media (max-width: 760px) {
   .slope-legend {
-    width: 260px;
+    width: 290px;
   }
 
   .slope-ticks [data-minor] {
@@ -1992,6 +1992,13 @@ output,
 .snow-detail { display: block; color: var(--notte-2); }
 .snow-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
 .snow-key i { width: 10px; height: 10px; border-radius: 2px; }
+.legend-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: rgba(29, 42, 54, 0.08); }
+.legend-close svg { width: 16px; height: 16px; }
+.snow-legend .legend-close { float: right; margin: -2px -4px 0 8px; }
+.aspect-legend { display: flex; align-items: center; gap: 10px; }
+.aspect-legend:not([hidden]) > svg { flex: none; width: 76px; height: 76px; }
+.aspect-legend > div { flex: 1; }
+.aspect-legend .legend-close { flex: none; align-self: flex-start; }
 @media (max-width: 760px) {
   .bottom-tools:has(.snow-legend:not([hidden])) { flex-wrap: wrap; }
   .snow-legend { max-width: none; flex: 1; }

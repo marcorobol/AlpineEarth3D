@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Legende degli strati sul terreno (pendenze, esposizione, neve, neve bagnata, valanghe) con una crocetta per spegnerli senza riaprire Livelli (richiesta dell'utente, 2026-12-26).
+- Meteo, riproduzione: l'ora successiva parte solo quando vento e tessere della vista di quella corrente sono arrivati (richiesta dell'utente, 2026-12-26; prima avanzava quasi subito), con un limite di 30 s.
+- Esposizione: due sole tinte, blu a nord e rosso a sud, più chiare a est (bianco) e più scure a ovest (quasi nero), più coprenti; legenda a rosa dei venti e nuova anteprima (richiesta dell'utente, 2026-12-26, su esempio di un'altra app).
 - Con un itinerario o una traccia scelta i pallini degli altri itinerari (scialpinismo, alpinismo, skitour.fr) spariscono del tutto e non si toccano; le tracce attenuate restano toccabili (richiesta dell'utente, 2026-12-26). Gli itinerari senza traccia si ritrovano chiudendo la scheda.
 - Sentieri e strade: un solo pulsante nella colonna a destra (richiesta dell'utente, 2026-12-26). Con la bici accesa agisce solo sulle strade. Chi aveva acceso solo uno dei due (anche da un link) li ritrova entrambi. Nella vista CesiumJS il pulsante Strade è tolto: le strade seguono quello dei sentieri.
 - Itinerario o traccia scelta (richiesta dell'utente, 2026-12-26): le altre tracce (scialpinismo, alpinismo, skitour.fr, bici, Strava, importate) scendono al 15% di opacità finché la scheda è aperta, anche con una traccia arrivata da un link. I sentieri restano come sono.

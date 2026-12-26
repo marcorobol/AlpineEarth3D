@@ -34,7 +34,9 @@ export class MeteoPanel {
   private readonly when: HTMLElement;
   private readonly slider: HTMLInputElement;
   private readonly playBtn: HTMLButtonElement;
-  private playing = 0;
+  private playing = false;
+  /** Cambia a ogni avvio o stop: il giro di riproduzione precedente si ferma. */
+  private run = 0;
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly snowKey: HTMLElement;
@@ -180,30 +182,29 @@ export class MeteoPanel {
     return !keep;
   }
 
-  /** Scorre le ore del giorno scelto; la successiva parte quando la mappa ha finito di disegnare quella corrente. */
+  /** Scorre le ore del giorno scelto; la successiva parte quando le tessere di quella corrente sono arrivate. */
   private play(): void {
     if (!this.days[this.day]) return;
     if (this.hour >= this.days[this.day].steps.length - 1) this.setHour(0);
+    this.playing = true;
     this.playBtn.textContent = '❚❚';
     this.playBtn.setAttribute('aria-label', 'Ferma');
-    const next = (): void => {
-      this.playing = window.setTimeout(() => {
-        const go = (): void => {
-          if (!this.playing) return;
-          if (this.hour >= this.days[this.day].steps.length - 1) return this.stop();
-          this.setHour(this.hour + 1);
-          next();
-        };
-        if (this.o.map.areTilesLoaded()) go();
-        else void this.o.map.once('idle', go);
-      }, 700);
-    };
-    next();
+    const run = ++this.run;
+    void (async () => {
+      for (;;) {
+        await this.o.layers.ready();
+        // Il tempo per guardare l'ora, a tessere arrivate.
+        await new Promise((done) => window.setTimeout(done, 700));
+        if (run !== this.run) return;
+        if (this.hour >= this.days[this.day].steps.length - 1) return this.stop();
+        this.setHour(this.hour + 1);
+      }
+    })();
   }
 
   private stop(): void {
-    window.clearTimeout(this.playing);
-    this.playing = 0;
+    this.run++;
+    this.playing = false;
     this.playBtn.textContent = '▶';
     this.playBtn.setAttribute('aria-label', 'Riproduci le ore');
   }

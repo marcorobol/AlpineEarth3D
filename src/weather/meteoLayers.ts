@@ -57,6 +57,7 @@ export class MeteoLayers {
   private base = '';
   private on = false;
   private request = 0;
+  private drawing: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly map: maplibregl.Map,
@@ -72,7 +73,20 @@ export class MeteoLayers {
     this.on = true;
     this.model = model;
     this.base = base;
-    await this.draw();
+    this.drawing = this.draw();
+    await this.drawing;
+  }
+
+  /** Si risolve quando vento e tessere della vista per l'istante corrente sono arrivati (al più dopo `timeoutMs`). */
+  async ready(timeoutMs = 30_000): Promise<void> {
+    const until = Date.now() + timeoutMs;
+    await this.drawing;
+    // Due controlli buoni di fila: tra una tessera e l'altra può non esserci per un attimo niente in attesa.
+    for (let ok = 0; this.on && ok < 2 && Date.now() < until; ) {
+      await new Promise((done) => setTimeout(done, 150));
+      const loaded = [RAIN, SNOW].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
+      ok = loaded && !masks?.busy ? ok + 1 : 0;
+    }
   }
 
   hide(): void {

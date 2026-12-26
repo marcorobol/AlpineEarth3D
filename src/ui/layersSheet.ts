@@ -170,6 +170,12 @@ export class LayersSheet {
     this.panel.querySelector(`[data-card="${card}"]`)?.setAttribute('aria-checked', String(on));
   }
 
+  /** Spegne uno strato «Sul terreno» come un tocco sulla sua scheda. */
+  switchOff(card: string): void {
+    const b = this.panel.querySelector<HTMLButtonElement>(`[data-card="${card}"]`);
+    if (b?.getAttribute('aria-checked') === 'true') b.click();
+  }
+
   setSunChecked(on: boolean): void {
     this.panel.querySelector('[data-card="shadows"]')?.setAttribute('aria-checked', String(on));
   }

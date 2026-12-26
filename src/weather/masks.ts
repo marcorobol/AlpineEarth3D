@@ -119,6 +119,11 @@ export class MeteoMasks {
     };
   }
 
+  /** Ci sono tessere in attesa. */
+  get busy(): boolean {
+    return this.pending.size > 0;
+  }
+
   /** La prima tessera è arrivata: da qui contano solo quelle in attesa. */
   loaded(): void {
     this.first = false;

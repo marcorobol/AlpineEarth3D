@@ -36,7 +36,8 @@ import { SWISS_BOUNDS } from './dem/swissDsm';
 import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
 import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
-import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, ASPECT_SECTORS } from './dem/aspect';
+import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, aspectRose } from './dem/aspect';
+import { legendClose } from './ui/legendClose';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
 import { civilMinutes, civilToDate, inUserZone, sunPosition, sunTimes, timeZoneAt, todayCivil, zoneLabel } from './lib/sun';
@@ -83,7 +84,7 @@ import { fmtMB, trackNetBytes } from './lib/netBytes';
 import { CreditsControl } from './ui/credits';
 import { drewAny } from './map/credits';
 import { TN_DSM_REGION_ARCHIVES } from './config/demArchives';
-import { fmt, h } from './ui/dom';
+import { fmt, h, svg } from './ui/dom';
 import { StravaPanel } from './ui/stravaPanel';
 import { StravaClient } from './strava/api';
 import { StravaController } from './strava/controller';
@@ -831,10 +832,11 @@ const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
   applySlopePalette();
 });
 slopeLegend.setVisible(state.slope);
-const aspectLegend = h('section', { class: 'snow-legend', 'aria-label': 'Esposizione', hidden: !state.aspect }, [
-  h('strong', {}, ['Esposizione dei versanti']),
-  h('span', { class: 'snow-detail' }, [`Dove scende il pendio, oltre ${ASPECT_MIN_SLOPE}°`]),
-  ...ASPECT_SECTORS.map((s) => h('span', { class: 'snow-key' }, [h('i', { style: `background:${s.color}` }), s.label])),
+slopeLegend.root.append(legendClose('le pendenze', () => sheet.switchOff('slope')));
+const aspectLegend = h('section', { class: 'snow-legend aspect-legend', 'aria-label': 'Esposizione', hidden: !state.aspect }, [
+  svg(aspectRose()),
+  h('div', {}, [h('strong', {}, ['Esposizione dei versanti']), h('span', { class: 'snow-detail' }, [`Dove scende il pendio, oltre ${ASPECT_MIN_SLOPE}°`])]),
+  legendClose('l’esposizione', () => sheet.switchOff('aspect')),
 ]);
 
 // Il sole disegnato nel cielo, dove cade la sua direzione nella vista (visibile solo se la camera lo inquadra).
@@ -1492,7 +1494,12 @@ window.addEventListener('keydown', (e) => {
 });
 
 // Neve dal satellite: sul terreno, sotto curve, sentieri e nomi.
-const snowLayers: SnowLayers = new SnowLayers(map, WORKER_URL, () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined));
+const snowLayers: SnowLayers = new SnowLayers(
+  map,
+  WORKER_URL,
+  () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
+  (kind) => sheet.switchOff(kind === 'snow' ? 'snow' : 'wet-snow'),
+);
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
@@ -1505,6 +1512,7 @@ const avalancheLayer: AvalancheLayer = new AvalancheLayer(
   () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
   (pt) => map.queryRenderedFeatures([[pt.x - 6, pt.y - 6], [pt.x + 6, pt.y + 6]]).some((f) => TRACK_HITS.has(f.layer.id) || TRACK_HIT.test(f.layer.id)),
 );
+avalancheLayer.legend.prepend(legendClose('il bollettino valanghe', () => sheet.switchOff('avalanche')));
 document.querySelector('.bottom-tools')!.append(avalancheLayer.legend);
 if (state.avalanche) avalancheLayer.setOn(true);
 

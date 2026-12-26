@@ -1,5 +1,6 @@
 import type * as maplibregl from 'maplibre-gl';
 import { h } from '../ui/dom';
+import { legendClose } from '../ui/legendClose';
 import { SNOW_ATTRIBUTION, SNOW_BOUNDS, SNOW_PRODUCTS, SNOW_VERSION, type SnowKind } from './snowProducts';
 
 const KINDS: SnowKind[] = ['snow', 'wet'];
@@ -27,6 +28,7 @@ export class SnowLayers {
     private readonly map: maplibregl.Map,
     private readonly workerUrl: string | undefined,
     private readonly beforeLayer: () => string | undefined,
+    private readonly onClose: (kind: SnowKind) => void = () => undefined,
   ) {
     const swatch = (color: string, label: string): HTMLElement => h('span', { class: 'snow-key' }, [h('i', { style: `background:${color}` }), label]);
     this.lines = {
@@ -55,7 +57,7 @@ export class SnowLayers {
   }
 
   private describe(kind: SnowKind, status: string): void {
-    this.lines[kind].replaceChildren(h('strong', {}, [`${SNOW_PRODUCTS[kind].label}: ${status}`]), h('span', { class: 'snow-detail' }, [SNOW_PRODUCTS[kind].detail]), ...this.keys[kind]);
+    this.lines[kind].replaceChildren(legendClose(SNOW_PRODUCTS[kind].label.toLowerCase(), () => this.onClose(kind)), h('strong', {}, [`${SNOW_PRODUCTS[kind].label}: ${status}`]), h('span', { class: 'snow-detail' }, [SNOW_PRODUCTS[kind].detail]), ...this.keys[kind]);
   }
 
   private async refresh(kind: SnowKind): Promise<void> {

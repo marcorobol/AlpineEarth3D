@@ -10,17 +10,28 @@ const ASPECT_WINDOW_M = 40;
 /** Almeno 3×3 pixel: anche dove un pixel è già largo, il pixel singolo dà un mosaico illeggibile. */
 export const aspectRadius = (cellM: number): number => Math.max(2, Math.round((ASPECT_WINDOW_M / cellM - 1) / 2));
 
-/** Otto settori di 45°, in senso orario da nord. Nord freddo (blu), sud caldo (rosso). */
+/**
+ * Otto settori di 45°, in senso orario da nord. Due sole tinte: blu verso nord, rosso verso sud; più chiaro verso est
+ * (bianco), più scuro verso ovest (quasi nero).
+ */
 export const ASPECT_SECTORS: { label: string; color: string }[] = [
-  { label: 'N', color: '#1f4fd1' },
-  { label: 'NE', color: '#27b3d9' },
-  { label: 'E', color: '#3fbf5a' },
-  { label: 'SE', color: '#e6d21f' },
-  { label: 'S', color: '#e3261f' },
-  { label: 'SO', color: '#f0801a' },
-  { label: 'O', color: '#c63fb0' },
-  { label: 'NO', color: '#6a3fd1' },
+  { label: 'N', color: '#0a6ee8' },
+  { label: 'NE', color: '#8fc2ff' },
+  { label: 'E', color: '#ffffff' },
+  { label: 'SE', color: '#ffa99f' },
+  { label: 'S', color: '#e5231b' },
+  { label: 'SO', color: '#7a120e' },
+  { label: 'O', color: '#14090c' },
+  { label: 'NO', color: '#063b82' },
 ];
+
+/** Rosa dei venti con i colori dei settori: la legenda dell'esposizione. */
+export function aspectRose(): string {
+  const at = (deg: number, r: number): string => `${(50 + r * Math.sin((deg * Math.PI) / 180)).toFixed(2)} ${(50 - r * Math.cos((deg * Math.PI) / 180)).toFixed(2)}`;
+  const wedges = ASPECT_SECTORS.map((s, i) => `<path d="M50 50L${at(i * 45 - 22.5, 32)}A32 32 0 0 1 ${at(i * 45 + 22.5, 32)}Z" fill="${s.color}"/>`).join('');
+  const names = ['N', 'E', 'S', 'O'].map((t, i) => `<text x="${at(i * 90, 42).split(' ')[0]}" y="${at(i * 90, 42).split(' ')[1]}" dy=".36em">${t}</text>`).join('');
+  return `<svg viewBox="0 0 100 100" role="img" aria-label="Rosa dei venti: nord blu, est bianco, sud rosso, ovest quasi nero">${wedges}<circle cx="50" cy="50" r="32" fill="none" stroke="rgba(29,42,54,0.45)"/><g font-size="13" font-weight="700" text-anchor="middle" fill="currentColor">${names}</g></svg>`;
+}
 
 export const aspectSector = (deg: number): number => Math.round((((deg % 360) + 360) % 360) / 45) % 8;
 
@@ -65,6 +76,6 @@ export function colorizeAspect(padded: Float32Array, n: number, cellM: number, r
       rgba[o] = c[0];
       rgba[o + 1] = c[1];
       rgba[o + 2] = c[2];
-      rgba[o + 3] = 150;
+      rgba[o + 3] = 215;
     }
 }
