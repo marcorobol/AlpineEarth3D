@@ -16,7 +16,7 @@ import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
 import { Protocol as PmtilesProtocol } from 'pmtiles';
-import { CONTOUR_LAYER_IDS, CONTOURS_SOURCE_ID, setupContours } from './map/contours';
+import { CONTOURS_SOURCE_ID, setupContours } from './map/contours';
 import { buildStyle, trailStack, drawRank, isCascaded, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, imageryLayerId, imageryTiles, SHADOW_LAYER_ID, SHADOW_SOURCE_ID, SLOPE_LAYER_ID, SLOPE_SOURCE_ID, TERRAIN_SOURCE_ID, type TerrainMode } from './map/style';
 import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
@@ -479,7 +479,7 @@ const sheet = new LayersSheet(
       onContours: (on) => {
         state.contours = on;
         save();
-        for (const id of CONTOUR_LAYER_IDS) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+        applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, on);
       },
       onSlope: (on) => {
         state.slope = on;
@@ -950,7 +950,7 @@ function applyTrails(): void {
   for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
 }
 
 /** Accende o spegne gli itinerari di alpinismo; l'archivio si apre solo la prima volta. */
@@ -1161,7 +1161,7 @@ function applySlope(): void {
   slopeLegend.setVisible(state.slope);
   aspectLegend.hidden = !state.aspect;
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
 }
 
 /**
@@ -1175,7 +1175,7 @@ function applySlopePalette(): void {
 
 function applyImageryVisibility(): void {
   applyHillshade();
-  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light);
+  applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
   const set = currentSet();
   const visible = set.layers.filter((id) => id !== S2_RECENT_ID || s2Date !== null);
   for (const id of [BASE_WORLD_ID, BASE_LOWRES_ID]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible.includes(BASE_LOWRES_SOURCE_ID) ? 'visible' : 'none');

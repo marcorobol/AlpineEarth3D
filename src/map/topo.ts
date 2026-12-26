@@ -5,7 +5,7 @@ import { HUT_LAYER_IDS, LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './labels';
  * Mappa topografica («Solo rilievo»): boschi, prati, rocce, ghiacciai e acque dai dati OpenFreeMap (schema OpenMapTiles,
  * dati OSM), sotto l'ombreggiatura. I riempimenti si vedono solo senza foto; con le foto restano spenti.
  */
-export const TOPO_BACKGROUND = '#dfe5c8';
+export const TOPO_BACKGROUND = '#e6e7d3';
 export const PHOTO_BACKGROUND = '#c9ced3';
 /** Luce dell'ombreggiatura sulle foto: da sud (180°), come il sole che ha fatto le ombre fotografate; altezza 45°. */
 export const PHOTO_LIGHT_DIRECTION = 180;
@@ -29,14 +29,14 @@ export const TOPO_SLOPE_BACKGROUND = '#eceeea';
 const LANDCOVER: ExpressionSpecification = [
   'match',
   ['get', 'class'],
-  'wood', '#86ad76',
-  'grass', '#d3e0a3',
-  'farmland', '#e6ebc0',
-  'rock', '#cfccc4',
-  'ice', '#eef3f5',
+  'wood', '#9cc283',
+  'grass', '#dbe6b4',
+  'farmland', '#ebeacb',
+  'rock', '#c6c6c3',
+  'ice', '#f3f8fa',
   'sand', '#e8e0c0',
   'wetland', '#bcd6b5',
-  '#dfe5c8',
+  '#e6e7d3',
 ];
 
 /** Ombreggiatura dall'alto che annerisce le pendenze forti: solo nella mappa topografica. */
@@ -56,9 +56,9 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
       minzoom: 10,
       filter: ['in', ['get', 'class'], ['literal', ['residential', 'commercial', 'industrial', 'cemetery']]],
       layout,
-      paint: { 'fill-color': '#e2ded6' },
+      paint: { 'fill-color': '#f0ede6' },
     },
-    { id: 'topo-water', type: 'fill', source: LABELS_SOURCE_ID, 'source-layer': 'water', layout, paint: { 'fill-color': '#a8cce0' } },
+    { id: 'topo-water', type: 'fill', source: LABELS_SOURCE_ID, 'source-layer': 'water', layout, paint: { 'fill-color': '#8fc4f2' } },
     {
       id: 'topo-waterway',
       type: 'line',
@@ -66,7 +66,7 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
       'source-layer': 'waterway',
       minzoom: 10,
       layout,
-      paint: { 'line-color': '#7fb2d4', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 2.2] },
+      paint: { 'line-color': '#5fa8e8', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 2.2] },
     },
   ];
 }
@@ -75,7 +75,7 @@ const w = (z12: number, z16: number): ExpressionSpecification => ['interpolate',
 
 /** Altri strati che cambiano colore sulla mappa topografica: curve e piste carrozzabili scure (sulle foto sono chiare). */
 const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean; always?: boolean }[] = [
-  { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(92, 70, 40, 0.65)', 'rgba(92, 70, 40, 0.32)'] },
+  { id: 'contour-line', prop: 'line-color', topo: ['match', ['get', 'level'], 1, 'rgba(80, 66, 45, 0.6)', 'rgba(80, 66, 45, 0.34)'] },
   { id: 'contour-label', prop: 'text-color', topo: '#5c4628' },
   { id: 'contour-label', prop: 'text-halo-color', topo: 'rgba(255, 255, 255, 0.85)' },
   // Forestali bianche con bordo, come nelle carte escursionistiche (tratteggio continuo).
@@ -102,7 +102,18 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   { id: 'osm-trail-ref', prop: 'text-halo-width', topo: 3, always: true },
   { id: 'hut-name', prop: 'text-color', topo: '#2b2118' },
   // Sentieri ufficiali (con numero di segnavia, campo `hk`) rossi; le tracce senza numero nere.
-  { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#d4281f', '#2b2118'], always: true },
+  { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#c8102e', '#1d1d1b'], always: true },
+  // Cartina come le carte escursionistiche (richiesta dell'utente, 2026-12-26, riferimento bergfex): solo senza foto.
+  { id: 'osm-trail', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.9, 1.1], 16, ['case', ['has', 'hk'], 3.6, 2], 18, ['case', ['has', 'hk'], 6, 3.4]] },
+  { id: 'osm-trail', prop: 'line-dasharray', topo: ['case', ['has', 'hk'], ['literal', [3.2, 1.2]], ['literal', [3.5, 2.5]]] },
+  { id: 'osm-trail-casing', prop: 'line-opacity', topo: ['case', ['has', 'hk'], 0.95, 0.25] },
+  { id: 'road-major', prop: 'line-color', topo: ['match', ['get', 'class'], ['motorway', 'trunk'], '#ff8614', '#ffd21f'] },
+  { id: 'road-major-casing', prop: 'line-color', topo: '#8a5a14' },
+  { id: 'road-major-casing', prop: 'line-opacity', topo: 0.85 },
+  { id: 'road-minor-casing', prop: 'line-color', topo: '#77776f' },
+  { id: 'road-minor', prop: 'line-width', topo: w(1.8, 4.2) },
+  { id: 'road-minor-casing', prop: 'line-width', topo: w(3.2, 6.2) },
+  { id: 'road-track-casing', prop: 'line-color', topo: '#6f6f68' },
 ];
 const photoPaint = new Map<string, unknown>();
 
@@ -110,9 +121,49 @@ const photoPaint = new Map<string, unknown>();
 export function forgetTopoPaint(ids: Iterable<string>): void {
   const set = new Set(ids);
   for (const key of [...photoPaint.keys()]) if (set.has(key.split('|')[0])) photoPaint.delete(key);
+  for (const id of set) trailZoom.delete(id);
 }
 
-const TOPO_LABELS = { text: '#26323c', halo: 'rgba(255, 255, 255, 0.9)', water: '#2f6f9a' };
+const TOPO_LABELS = { text: '#111417', halo: '#ffffff', water: '#1667c0' };
+/** Numeri dei sentieri sulla cartina: cartellino rosso (nero per le ferrate) con bordo bianco, che si allarga col testo. */
+const BADGES: [string, string][] = [['ref-badge', '#c8102e'], ['ref-badge-ferrata', '#111111']];
+
+function badgeImage(color: string): ImageData | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.fillStyle = '#ffffff';
+  g.beginPath();
+  g.roundRect(0, 0, 32, 32, 9);
+  g.fill();
+  g.fillStyle = color;
+  g.beginPath();
+  g.roundRect(3, 3, 26, 26, 6);
+  g.fill();
+  return g.getImageData(0, 0, 32, 32);
+}
+
+/** Cartellini sui numeri dei sentieri (cartina) o alone come prima (foto). */
+function applyBadges(map: MapLibreMap, topo: boolean): void {
+  for (const [name, color] of BADGES) {
+    if (!topo || map.hasImage(name)) continue;
+    const img = badgeImage(color);
+    if (img) map.addImage(name, img, { pixelRatio: 2, stretchX: [[10, 22]], stretchY: [[10, 22]], content: [6, 6, 26, 26] });
+  }
+  for (const id of ['osm-trail-ref', 'trail-ref']) {
+    if (!map.getLayer(id)) continue;
+    const image = id === 'osm-trail-ref' ? ['case', ['==', ['get', 'ferrata'], 1], 'ref-badge-ferrata', 'ref-badge'] : 'ref-badge';
+    map.setLayoutProperty(id, 'icon-image', (topo ? image : undefined) as never);
+    map.setLayoutProperty(id, 'icon-text-fit', topo ? 'both' : 'none');
+    map.setLayoutProperty(id, 'icon-text-fit-padding', [0, 2, 0, 2]);
+    map.setLayoutProperty(id, 'icon-rotation-alignment', 'viewport');
+    map.setLayoutProperty(id, 'icon-pitch-alignment', 'viewport');
+    if (topo) map.setPaintProperty(id, 'text-halo-width', 0);
+  }
+}
 
 /** Colori originali dei nomi (chiari con alone scuro, per le foto), salvati alla prima volta. */
 const photoLabelPaint = new Map<string, [unknown, unknown]>();
@@ -144,7 +195,35 @@ export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): v
   map.setPaintProperty('hillshade', 'hillshade-illumination-altitude', l.altitude);
 }
 
-export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun'): void {
+/** Sulla cartina sentieri e curve di livello compaiono da qui (nelle viste larghe restano strade, paesi e cime). */
+export const TOPO_DETAIL_ZOOM = 13.2;
+const DETAIL_TRAILS = ['osm-trail', 'osm-trail-casing', 'osm-trail-ref', 'osm-trail-sac', 'osm-ferrata', 'osm-mtb', 'osm-mtb-casing', 'osm-mtb-route', 'osm-mtb-name', 'osm-mtb-ref', 'trail-path', 'trail-path-casing', 'trail-ref'] as const;
+/** Zoom minimi originali degli strati ristretti sulla cartina. */
+const trailZoom = new Map<string, number>();
+
+function applyTrailZoom(map: MapLibreMap, topo: boolean): void {
+  for (const id of DETAIL_TRAILS) {
+    const layer = map.getLayer(id);
+    if (!layer) continue;
+    if (!trailZoom.has(id)) trailZoom.set(id, layer.minzoom ?? 0);
+    map.setLayerZoomRange(id, topo ? Math.max(TOPO_DETAIL_ZOOM, trailZoom.get(id)!) : trailZoom.get(id)!, 24);
+  }
+}
+
+/**
+ * Curve di livello: sulla cartina ci sono sempre da vicino; con le foto, o più lontano, solo se scelte in Livelli.
+ */
+function applyContours(map: MapLibreMap, topo: boolean, chosen: boolean): void {
+  for (const [id, from] of [['contour-line', TOPO_DETAIL_ZOOM], ['contour-label', TOPO_DETAIL_ZOOM + 0.3]] as const) {
+    if (!map.getLayer(id)) continue;
+    map.setLayoutProperty(id, 'visibility', topo || chosen ? 'visible' : 'none');
+    map.setLayerZoomRange(id, topo && !chosen ? from : id === 'contour-line' ? 10 : 12, 24);
+  }
+}
+
+export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun', contours = false): void {
+  applyContours(map, topo, contours);
+  applyTrailZoom(map, topo);
   // Con le pendenze colorate sopra la mappa topografica i verdi dei boschi e dei prati le rendono indistinguibili:
   // riempimenti di copertura del suolo molto attenuati, sfondo neutro, niente ombra delle pendenze forti (misurato a occhio, 2026-12-14).
   const muted = topo && slope;
@@ -157,9 +236,9 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);
   if (map.getLayer('hillshade')) {
     applyLight(map, topo, light);
-    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.8 : 0.35);
-    map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#2b3430' : '#1d2a36');
-    map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? '#fffbe3' : '#ffffff');
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.85 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#343a38' : '#1d2a36');
+    map.setPaintProperty('hillshade', 'hillshade-highlight-color', '#ffffff');
   }
   for (const r of RESTYLE) {
     if (!map.getLayer(r.id)) continue;
@@ -176,6 +255,8 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
     map.setPaintProperty(id, 'text-color', topo ? (water ? TOPO_LABELS.water : TOPO_LABELS.text) : (color as string));
     map.setPaintProperty(id, 'text-halo-color', topo ? TOPO_LABELS.halo : (halo as string));
   }
+  if (map.getLayer('label-place-minor')) map.setLayoutProperty('label-place-minor', 'text-font', [topo ? 'Noto Sans Bold' : 'Noto Sans Regular']);
+  applyBadges(map, topo);
 }
 
 /** Icona del rifugio (quadrato arancione arrotondato con casetta bianca), disegnata al volo: nessun file di sprite. */
