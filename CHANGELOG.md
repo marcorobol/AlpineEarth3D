@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Sentieri da zoom 12 sia sulla cartina (prima 12,4) sia sulle foto (prima 9, segnalato dall'utente: da lontano erano una ragnatela rossa), insieme alle strade secondarie e alle forestali, che nei dati di OpenFreeMap compaiono da z12 (a zoom 11 i sentieri le precedevano). Le curve di livello sulla cartina restano da 12,4.
 - Corretto (2026-12-26): con le foto i sentieri OSM erano tornati più sottili e con l'alone più tenue, perché le regole solo-cartina annullavano quelle valide per entrambe le basi (introdotto con lo stile della cartina).
 - Cartina (richiesta dell'utente, 2026-12-26): sentieri segnati più sottili, a tratti rossi e bianchi; sentieri e curve di livello compaiono da zoom 12,4 (prima 13,2).
 - Cartina: rocce e bosco più vicini al riferimento (richiesta dell'utente, 2026-12-26): i pendii oltre 34° del DTM (LiDAR dove c'è) in grigio con la trama del rilievo; ombreggiatura più leggera e luci quasi trasparenti, che prima sbiadivano il verde del bosco (copertura OpenStreetMap). La «roccia» è ricavata dalla pendenza, non da una mappa geologica: un pendio ripido erboso o boscato appare comunque grigio. Calcolo sul telefono, stesse tessere DEM.

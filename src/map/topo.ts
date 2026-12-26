@@ -200,18 +200,23 @@ export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): v
   map.setPaintProperty('hillshade', 'hillshade-illumination-altitude', l.altitude);
 }
 
-/** Sulla cartina sentieri e curve di livello compaiono da qui (nelle viste larghe restano strade, paesi e cime). */
-export const TOPO_DETAIL_ZOOM = 12.4;
+/**
+ * I sentieri compaiono da qui, sulla cartina e sulle foto: più lontano erano una ragnatela rossa, e prima delle strade
+ * secondarie e delle forestali, che i dati hanno solo da z12 (misurato 2026-12-26).
+ */
+export const TRAIL_ZOOM = 12;
+/** Curve di livello sulla cartina: da qui (più lontano sono troppo fitte). */
+export const TOPO_CONTOUR_ZOOM = 12.4;
 const DETAIL_TRAILS = ['osm-trail', 'osm-trail-casing', 'osm-trail-ref', 'osm-trail-sac', 'osm-ferrata', 'osm-mtb', 'osm-mtb-casing', 'osm-mtb-route', 'osm-mtb-name', 'osm-mtb-ref', 'trail-path', 'trail-path-casing', 'trail-ref'] as const;
-/** Zoom minimi originali degli strati ristretti sulla cartina. */
+/** Zoom minimi originali degli strati ristretti. */
 const trailZoom = new Map<string, number>();
 
-function applyTrailZoom(map: MapLibreMap, topo: boolean): void {
+function applyTrailZoom(map: MapLibreMap): void {
   for (const id of DETAIL_TRAILS) {
     const layer = map.getLayer(id);
     if (!layer) continue;
     if (!trailZoom.has(id)) trailZoom.set(id, layer.minzoom ?? 0);
-    map.setLayerZoomRange(id, topo ? Math.max(TOPO_DETAIL_ZOOM, trailZoom.get(id)!) : trailZoom.get(id)!, 24);
+    map.setLayerZoomRange(id, Math.max(TRAIL_ZOOM, trailZoom.get(id)!), 24);
   }
 }
 
@@ -231,7 +236,7 @@ function applyRock(map: MapLibreMap, on: boolean): void {
  * Curve di livello: sulla cartina ci sono sempre da vicino; con le foto, o più lontano, solo se scelte in Livelli.
  */
 function applyContours(map: MapLibreMap, topo: boolean, chosen: boolean): void {
-  for (const [id, from] of [['contour-line', TOPO_DETAIL_ZOOM], ['contour-label', TOPO_DETAIL_ZOOM + 0.3]] as const) {
+  for (const [id, from] of [['contour-line', TOPO_CONTOUR_ZOOM], ['contour-label', TOPO_CONTOUR_ZOOM + 0.3]] as const) {
     if (!map.getLayer(id)) continue;
     map.setLayoutProperty(id, 'visibility', topo || chosen ? 'visible' : 'none');
     map.setLayerZoomRange(id, topo && !chosen ? from : id === 'contour-line' ? 10 : 12, 24);
@@ -240,7 +245,7 @@ function applyContours(map: MapLibreMap, topo: boolean, chosen: boolean): void {
 
 export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, light: LightMode = 'sun', contours = false): void {
   applyContours(map, topo, contours);
-  applyTrailZoom(map, topo);
+  applyTrailZoom(map);
   // Con le pendenze o l'esposizione colorate il grigio confonderebbe.
   applyRock(map, topo && !slope);
   // Con le pendenze colorate sopra la mappa topografica i verdi dei boschi e dei prati le rendono indistinguibili:
