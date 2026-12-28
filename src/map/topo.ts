@@ -262,9 +262,10 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
   if (map.getLayer('hillshade')) {
     applyLight(map, topo, light);
     // Sulla cartina ombra leggera e luci quasi trasparenti: più forti sbiadivano il verde del bosco e coprivano la roccia.
-    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.45 : topo ? 0.55 : 0.35);
+    map.setPaintProperty('hillshade', 'hillshade-exaggeration', muted ? 0.35 : topo ? 0.4 : 0.25);
     map.setPaintProperty('hillshade', 'hillshade-shadow-color', topo ? '#39423d' : '#1d2a36');
-    map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? 'rgba(255, 255, 255, 0.2)' : '#ffffff');
+    // Le luci bianche piene sbiadivano la mappa (segnalato il 2026-12-28): ora quasi trasparenti anche sulle foto.
+    map.setPaintProperty('hillshade', 'hillshade-highlight-color', topo ? 'rgba(255, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.18)');
   }
   // Una proprietà può avere un valore per entrambe le basi (`always`) e uno solo per la cartina: con le foto vale il primo
   // (senza questo, la regola della cartina riportava il valore originale e i sentieri sulle foto si assottigliavano).

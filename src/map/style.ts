@@ -228,7 +228,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
     source: HILLSHADE_SOURCE_ID,
     layout: { visibility: o.hillshade ? 'visible' : 'none' },
     paint: {
-      'hillshade-exaggeration': 0.35,
+      'hillshade-exaggeration': 0.25,
       'hillshade-shadow-color': '#1d2a36',
       // Luce fissa alla geografia (non allo schermo: ruotando la vista i versanti non cambiano) e da sud, come il sole
       // nelle ortofoto (le ombre fotografate cadono a nord). Nella mappa topografica NW, come nelle carte (topo.ts).

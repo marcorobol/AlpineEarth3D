@@ -4,6 +4,7 @@ import type { HdDem } from '../dem/hdDem';
 import { lngLatTo3857 } from '../lib/mercator';
 import { h } from '../ui/dom';
 import { coordsText } from './sharedPin';
+import { appLinks, sendGpx, waypointGpx } from './openIn';
 import { mapterhornSourceAt } from './terrainCoverage';
 
 /** Zoom del DEM per il punto: pixel di ~1,6 m a 46°. */
@@ -85,7 +86,13 @@ export class PointInfo {
     const source = h('p', { class: 'point-source' }, []);
     const coords = h('button', { type: 'button', class: 'point-coords', title: 'Copia le coordinate', onclick: () => void navigator.clipboard?.writeText(coordsText(lat, lng)).then(() => (coords.textContent = 'Copiate ✓')) }, [coordsText(lat, lng)]);
     this.current = { at, lines: () => [elevation, place, slope, source, coords].map((e) => e.textContent ?? '').map((t) => (t.startsWith('Copiate') ? coordsText(lat, lng) : t)).filter(Boolean) };
-    const content = h('div', { class: 'point-info' }, [elevation, place, slope, source, coords, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
+    let metres: number | null = null;
+    const apps = h('div', { class: 'point-apps' }, [
+      h('span', {}, ['Apri in']),
+      ...appLinks(lat, lng, /Android/i.test(navigator.userAgent)).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, [l.label])),
+      h('button', { type: 'button', title: 'Il punto come file GPX, da aprire con un’altra app', onclick: () => void sendGpx(waypointGpx(lat, lng, place.textContent || 'Punto', metres), 'punto.gpx') }, ['File GPX']),
+    ]);
+    const content = h('div', { class: 'point-info' }, [elevation, place, slope, source, coords, apps, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
     this.marker = new maplibregl.Marker({ element: h('div', { class: 'shared-pin', role: 'img', 'aria-label': 'Punto scelto' }, [h('span')]), anchor: 'bottom' }).setLngLat(at).addTo(this.map);
     this.popup = new maplibregl.Popup({ offset: 26, className: 'shared-pin-popup', maxWidth: '260px' }).setLngLat(at).setDOMContent(content).addTo(this.map);
     this.popup.on('close', () => {
@@ -102,6 +109,7 @@ export class PointInfo {
       if (req !== this.request) return;
       const cellM = (tile / 256) * Math.cos((lat * Math.PI) / 180);
       const t = terrainAt(heights, 256, Math.floor((tx % 1) * 256), Math.floor((ty % 1) * 256), cellM);
+      metres = t.elevation;
       elevation.textContent = t.elevation === null ? 'quota non disponibile' : `${Math.round(t.elevation).toLocaleString('it-IT')} m`;
       slope.textContent = slopeText(t);
       const layer = this.dem.layerAt(lng, lat, Z)?.layer;

@@ -21,8 +21,25 @@ export const ridgeSource = (url?: string): SourceSpecification => ({
 
 export const labelSource = (): SourceSpecification => ({ type: 'vector', url: LABELS.tilejson });
 
-/** Nome italiano se presente, altrimenti quello locale (in Alto Adige spesso già "Bolzano - Bozen"). */
-const NAME: ExpressionSpecification = ['coalesce', ['get', 'name:it'], ['get', 'name']];
+/** Nome italiano se presente, altrimenti quello locale. */
+const MAIN: ExpressionSpecification = ['coalesce', ['get', 'name:it'], ['get', 'name']];
+
+/**
+ * Secondo nome, nella lingua del posto, o vuoto. Il tedesco se fa parte del nome locale ("Sterzing - Vipiteno") e, per
+ * le cime (`peak`), anche quando non ne fa parte (in Alto Adige diverse hanno il nome locale solo italiano o ladino);
+ * altrimenti il nome locale, se è un altro da quello italiano ("Wien" sotto "Vienna").
+ */
+const second = (peak: boolean): ExpressionSpecification => [
+  'case',
+  ['all', ['has', 'name:de'], ['!=', ['get', 'name:de'], MAIN], peak ? true : ['in', ['get', 'name:de'], ['get', 'name']]],
+  ['get', 'name:de'],
+  ['all', ['has', 'name:it'], ['has', 'name'], ['!', ['in', ['get', 'name:it'], ['get', 'name']]]],
+  ['get', 'name'],
+  '',
+];
+
+/** Italiano e, sotto, il nome in lingua originale quando è diverso. */
+const NAME: ExpressionSpecification = ['concat', MAIN, ['case', ['==', second(false), ''], '', ['concat', '\n', second(false)]]];
 
 const REGULAR = ['Noto Sans Regular'];
 const BOLD = ['Noto Sans Bold'];
@@ -187,7 +204,8 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         // "▲ Piz Boè" e sotto la quota; i passi (saddle) senza triangolo.
         'text-field': [
           'format',
-          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], NAME], { 'text-font': ['literal', BOLD] },
+          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN], { 'text-font': ['literal', BOLD] },
+          ['case', ['==', second(true), ''], '', ['concat', '\n', second(true)]], { 'font-scale': 0.88, 'text-font': ['literal', REGULAR] },
           ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.82, 'text-font': ['literal', REGULAR] },
         ],
         'text-font': BOLD,

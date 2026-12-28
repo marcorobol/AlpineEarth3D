@@ -2108,3 +2108,6 @@ button.meteo-wind[aria-pressed='false'] i { filter: grayscale(1); opacity: 0.5; 
 
 .route-card-risk { display: block; margin-top: 8px; font-size: 13px; font-weight: 600; color: inherit; }
 .club-route { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.07); font: inherit; font-size: 13px; text-align: left; }
+.point-apps { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; font-size: 12px; }
+.point-apps > span { color: var(--notte-2); }
+.point-apps a, .point-apps button { padding: 5px 9px; border: 0; border-radius: 999px; background: rgba(29, 42, 54, 0.08); font: inherit; font-weight: 600; color: inherit; text-decoration: none; cursor: pointer; }

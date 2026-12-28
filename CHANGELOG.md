@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Nomi in due lingue (richiesta dell'utente, 2026-12-28): sotto il nome italiano quello tedesco o locale, quando è diverso (per le cime, il tedesco anche se il nome locale è solo italiano o ladino). Dai campi `name`, `name:it`, `name:de` di OpenStreetMap.
+- Riquadro del punto: «Apri in» Google Maps, Apple Maps, le app di mappe del telefono (Android) o file GPX (richiesta dell'utente, 2026-12-28). Le coordinate escono solo al tocco.
+- Ombreggiatura più leggera: luci bianche quasi trasparenti e ombre ridotte, sbiadivano la mappa (richiesta dell'utente, 2026-12-28).
 - Scialpinismo: itinerari dei club alpini per Austria, Alto Adige e Baviera (ÖAV, DAV, AVS, CC BY-ND 4.0), Svizzera (swisstopo/SAC, dati aperti) e Francia (Petzl Foundation e Skitourenguru, CC BY-ND 4.0), in verde; scheda con nome, difficoltà SAC, titolare e licenza, scelta fra gli itinerari che passano dallo stesso tratto, link di condivisione (richiesta dell'utente, 2026-12-28). Italia esclusa (licenza privata). Geometrie riproiettate e tagliate in tessere, senza lisciarle né modificarle: quelle francesi restano più spigolose. Il repository avverte che la copertura è incompleta. Archivio `club-ski.pmtiles` (20 MiB), da caricare sul bucket R2 prima della pubblicazione.
 - Scheda degli itinerari di scialpinismo (richiesta dell'utente, 2026-12-28): link alla stessa zona su Skitourenguru per il loro indice di rischio. Solo un collegamento, nessun dato loro nell'app; solo sulle Alpi.
 - Meteo, vento a richiesta (scelta dell'utente, 2026-12-26): le frecce partono spente e si accendono dalla voce «vento» della legenda (la scelta si ricorda); spente, i dati del vento, i più pesanti, non si scaricano.
