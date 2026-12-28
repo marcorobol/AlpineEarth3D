@@ -1,3 +1,4 @@
+import { skitourenguruUrl } from '../src/ui/skitourCard';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
 import { describe, expect, it } from 'vitest';
 import { IMAGERY_SETS } from '../src/config/sources';
@@ -35,5 +36,12 @@ describe('Camptocamp ski tours', () => {
     ]);
     expect(skitourFacts({ id: 2 })).toEqual(['Difficoltà non indicata']);
     expect(skitourUrl(1899853)).toBe('https://www.camptocamp.org/routes/1899853/it');
+  });
+});
+
+describe('link a Skitourenguru', () => {
+  it('porta le coordinate, solo sulle Alpi', () => {
+    expect(skitourenguruUrl(11.55, 46.15)).toBe('https://www.skitourenguru.com/?x=11.55000&y=46.15000&z=13&epsg=4326');
+    expect(skitourenguruUrl(20.2, 69.6)).toBeNull();
   });
 });

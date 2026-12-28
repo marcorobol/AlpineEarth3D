@@ -568,3 +568,7 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Licenza | FATTO: dati Open-Meteo CC BY 4.0; la pagina delle licenze di Open-Meteo elenca MET Norway ed ECMWF come CC BY (non riletta per questi due modelli: IPOTESI). |
 
 Ore passate (2026-12-25): FATTO, l'archivio elenca le corse dal browser (`?list-type=2&prefix=data_spatial/<modello>/AAAA/MM/GG/&delimiter=/`, CORS `*`) e conserva i file `.om` di ogni corsa (7 giorni secondo il README). Corse al giorno: ICON 2I 2, ICON-CH2 e ECMWF 4, MET Nordic circa 24.
+
+## Skitourenguru (solo link)
+
+Verificato il 2026-12-28. FATTO: il sito legge dall'indirizzo `x`, `y`, `z`, `epsg` (provato con `epsg=4326`) e `id` (un suo itinerario). Manuale ufficiale: https://www.skitourenguru.com/calc_data2/doc/Intro_IT.pdf (2024). Nelle parti lette non ci sono una licenza di riuso né un'API pubblica: l'app non scarica né mostra dati loro, apre soltanto il sito. Le condizioni d'uso (strumento aggiuntivo, senza garanzie, dati anonimi raccolti) si accettano sul loro sito. IPOTESI: i parametri non sono documentati e possono cambiare.

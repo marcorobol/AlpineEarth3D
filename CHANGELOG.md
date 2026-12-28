@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Scheda degli itinerari di scialpinismo (richiesta dell'utente, 2026-12-28): link alla stessa zona su Skitourenguru per il loro indice di rischio. Solo un collegamento, nessun dato loro nell'app; solo sulle Alpi.
 - Meteo, vento a richiesta (scelta dell'utente, 2026-12-26): le frecce partono spente e si accendono dalla voce «vento» della legenda (la scelta si ricorda); spente, i dati del vento, i più pesanti, non si scaricano.
 - Edifici e alberi in rilievo: icona con casa e albero e un avviso al tocco (scelta dell'utente, 2026-12-26).
 - Meteo, ancora più svelto (richiesta dell'utente, 2026-12-26): si scaricano solo i dati della vista con un margine del 20% (prima l'intero dominio; circa un terzo di MB in meno per ora in Trentino), immagini di pioggia e neve a 256 px, libreria caricata insieme all'elenco delle ore, roccia della cartina spenta con il meteo. Misure in Chromium con rete 8 Mbit/s, 150 ms e CPU rallentata 4 volte: apertura circa 6,5 s, ora successiva 1 s, salto di più ore 3 s, cambio di zoom 6 s. Apertura e zoom restano lenti perché i dati meteo si contendono la rete con mappa e terreno e il disegno è sul telefono.

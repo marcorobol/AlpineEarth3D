@@ -19,6 +19,15 @@ const fmtDate = (iso: string): string => {
 const LICENSE_URL: Record<string, string> = { 'CC-BY-NC-ND-3.0': 'https://creativecommons.org/licenses/by-nc-nd/3.0/deed.it', 'CC-BY-SA-3.0': 'https://creativecommons.org/licenses/by-sa/3.0/deed.it' };
 export const SKI_GRADE_URL = 'https://www.camptocamp.org/articles/107675/it/aiuto-guida-valutazione-delle-difficolta-in-sci-snowboard-ciaspole';
 
+/**
+ * Mappa di Skitourenguru (rischio valanghe degli itinerari, calcolato da loro) centrata sul punto; null fuori dalle Alpi.
+ * Solo un link: i parametri `x`, `y`, `z`, `epsg` sono quelli letti dal sito (verificati il 2026-12-28).
+ */
+export function skitourenguruUrl(lng: number, lat: number): string | null {
+  if (lng < 5 || lng > 16.5 || lat < 43.5 || lat > 48.3) return null;
+  return `https://www.skitourenguru.com/?x=${lng.toFixed(5)}&y=${lat.toFixed(5)}&z=13&epsg=4326`;
+}
+
 /** Righe della scheda: bollino e grado sciistico rimandano alla spiegazione della scala. */
 export function gradeFact(row: string, ski?: string): HTMLElement {
   if (!ski || !row.startsWith(`Sci ${ski}`)) return h('div', {}, [row]);
@@ -146,7 +155,7 @@ export class SkitourCard {
   private showFeature(f: maplibregl.MapGeoJSONFeature, at?: maplibregl.LngLat): void {
     if (f.source === SKITOUR_FR_SOURCE_ID) {
       const fp = f.properties as SkitourFrProps;
-      this.show(skitourFrContent(fp));
+      this.show(this.withRisk(skitourFrContent(fp), at));
       this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
       this.selected = `f.${Number(fp.id)}`;
       if (at) this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), at);
@@ -177,11 +186,19 @@ export class SkitourCard {
         '.',
       ]),
     ]);
-    this.show(content);
+    this.show(this.withRisk(content, at));
     this.select(selectedLayers(SKITOURS_SOURCE_ID, Number(p.id), 'point'));
     this.selected = `s.${Number(p.id)}`;
     if (at) this.reveal(SKITOURS_SOURCE_ID, Number(p.id), at);
     if (this.workerUrl) void this.loadOutings(p.id, outings);
+  }
+
+  /** Aggiunge il link alla zona su Skitourenguru: il punto toccato, o il centro della vista per un itinerario da link. */
+  private withRisk(content: HTMLElement, at?: maplibregl.LngLat): HTMLElement {
+    const c = at ?? this.map.getCenter();
+    const url = skitourenguruUrl(c.lng, c.lat);
+    if (url) content.append(h('a', { class: 'route-card-risk', href: url, target: '_blank', rel: 'noopener' }, ['Rischio valanghe in questa zona su Skitourenguru ↗']));
+    return content;
   }
 
   private show(content: HTMLElement): void {
