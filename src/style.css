@@ -2120,3 +2120,7 @@ button.meteo-wind[aria-pressed='false'] i { filter: grayscale(1); opacity: 0.5; 
 .route-profile-key i { width: 10px; height: 10px; border-radius: 2px; margin-left: 6px; }
 .route-profile-alert { margin: 4px 0; padding: 6px 8px; border-left: 3px solid #d6162a; background: rgba(214, 22, 42, 0.08); font-size: 12px; line-height: 1.4; }
 .profile-dot { width: 14px; height: 14px; border-radius: 50%; background: #1d2a36; border: 3px solid #fff; box-shadow: 0 0 4px rgba(0, 0, 0, 0.5); }
+.route-offline { margin-top: 10px; }
+.route-offline-btn { width: 100%; padding: 8px; border: 1px solid rgba(29, 42, 54, 0.3); border-radius: var(--r-s); background: none; font: inherit; font-size: 13px; font-weight: 600; color: inherit; cursor: pointer; }
+.route-offline-btn:disabled { opacity: 0.5; cursor: default; }
+.route-offline-btn[hidden] { display: none; }

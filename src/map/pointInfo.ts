@@ -4,7 +4,7 @@ import type { HdDem } from '../dem/hdDem';
 import { lngLatTo3857 } from '../lib/mercator';
 import { h } from '../ui/dom';
 import { coordsText } from './sharedPin';
-import { appLinks, sendGpx, waypointGpx } from './openIn';
+import { downloadGpx, geoUrl, waypointGpx, webMapUrl } from './openIn';
 import { mapterhornSourceAt } from './terrainCoverage';
 
 /** Zoom del DEM per il punto: pixel di ~1,6 m a 46°. */
@@ -87,10 +87,14 @@ export class PointInfo {
     const coords = h('button', { type: 'button', class: 'point-coords', title: 'Copia le coordinate', onclick: () => void navigator.clipboard?.writeText(coordsText(lat, lng)).then(() => (coords.textContent = 'Copiate ✓')) }, [coordsText(lat, lng)]);
     this.current = { at, lines: () => [elevation, place, slope, source, coords].map((e) => e.textContent ?? '').map((t) => (t.startsWith('Copiate') ? coordsText(lat, lng) : t)).filter(Boolean) };
     let metres: number | null = null;
+    const other = /Android/i.test(navigator.userAgent)
+      ? h('a', { href: geoUrl(lat, lng) }, ['Apri in altre app'])
+      : typeof navigator.share === 'function'
+        ? h('button', { type: 'button', onclick: () => void navigator.share({ title: place.textContent || 'Punto', url: webMapUrl(lat, lng) }).catch(() => undefined) }, ['Apri in altre app'])
+        : null;
     const apps = h('div', { class: 'point-apps' }, [
-      h('span', {}, ['Apri in']),
-      ...appLinks(lat, lng, /Android/i.test(navigator.userAgent)).map((l) => h('a', { href: l.url, target: '_blank', rel: 'noopener' }, [l.label])),
-      h('button', { type: 'button', title: 'Il punto come file GPX, da aprire con un’altra app', onclick: () => void sendGpx(waypointGpx(lat, lng, place.textContent || 'Punto', metres), 'punto.gpx') }, ['File GPX']),
+      other,
+      h('button', { type: 'button', onclick: () => downloadGpx(waypointGpx(lat, lng, place.textContent || 'Punto', metres), 'punto.gpx') }, ['Scarica punto GPX']),
     ]);
     const content = h('div', { class: 'point-info' }, [elevation, place, slope, source, coords, apps, h('button', { type: 'button', class: 'card-share', onclick: () => this.onShare() }, ['Condividi questo punto'])]);
     this.marker = new maplibregl.Marker({ element: h('div', { class: 'shared-pin', role: 'img', 'aria-label': 'Punto scelto' }, [h('span')]), anchor: 'bottom' }).setLngLat(at).addTo(this.map);

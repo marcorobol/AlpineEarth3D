@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { appLinks, waypointGpx } from '../src/map/openIn';
+import { geoUrl, waypointGpx, webMapUrl } from '../src/map/openIn';
 
 describe('apri un punto in altre app', () => {
-  it('collegamenti, con «geo:» solo su Android', () => {
-    expect(appLinks(46.5, 11.25, false).map((l) => l.url)).toEqual(['https://www.google.com/maps/search/?api=1&query=46.50000,11.25000', 'https://maps.apple.com/?ll=46.50000,11.25000&q=46.50000,11.25000']);
-    expect(appLinks(46.5, 11.25, true).at(-1)?.url).toBe('geo:46.50000,11.25000?q=46.50000,11.25000');
+  it('indirizzo geo: e collegamento web', () => {
+    expect(geoUrl(46.5, 11.25)).toBe('geo:46.50000,11.25000?q=46.50000,11.25000');
+    expect(webMapUrl(46.5, 11.25)).toContain('query=46.50000,11.25000');
   });
 
   it('GPX con quota e nome protetto', () => {

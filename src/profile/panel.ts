@@ -18,12 +18,15 @@ const H = 110;
 
 export type Sample = Along & PointTerrain & { problems: string[] };
 
-let setup: { map: maplibregl.Map; dem: HdDem } | undefined;
+/** Blocco «salva la mappa per l'offline» del percorso (main.ts, src/offline/route.ts). */
+export type OfflineBlock = (lines: Line[]) => HTMLElement;
+
+let setup: { map: maplibregl.Map; dem: HdDem; offline?: OfflineBlock } | undefined;
 let current = 0;
 let marker: maplibregl.Marker | undefined;
 
-export function initRouteProfile(map: maplibregl.Map, dem: HdDem): void {
-  setup = { map, dem };
+export function initRouteProfile(map: maplibregl.Map, dem: HdDem, offline?: OfflineBlock): void {
+  setup = { map, dem, offline };
 }
 
 export function clearRouteProfile(): void {
@@ -96,18 +99,32 @@ export function profileSvg(samples: Sample[]): string {
   const total = samples[samples.length - 1].d || 1;
   const x = (d: number): string => ((d / total) * W).toFixed(1);
   const y = (e: number): string => (4 + (1 - (e - lo) / Math.max(1, hi - lo)) * (H - 18)).toFixed(1);
+  // Pochi tracciati lunghi (uno per colore), non uno per campione: con migliaia di elementi il browser componeva male la pagina.
   let area = '';
-  let lines = '';
+  const lines = new Map<string, string>();
   let marks = '';
+  let open = false;
+  let last = '';
   for (let i = 1; i < samples.length; i++) {
     const a = samples[i - 1];
     const b = samples[i];
-    if (a.elevation === null || b.elevation === null) continue;
-    area += `<path d="M${x(a.d)} ${H - 12}L${x(a.d)} ${y(a.elevation)}L${x(b.d)} ${y(b.elevation)}L${x(b.d)} ${H - 12}Z"/>`;
-    lines += `<path d="M${x(a.d)} ${y(a.elevation)}L${x(b.d)} ${y(b.elevation)}" stroke="${slopeColor(b.slope)}"/>`;
-    if (b.problems.length) marks += `<rect x="${x(a.d)}" y="${H - 10}" width="${Math.max(1.2, ((b.d - a.d) / total) * W).toFixed(1)}" height="8"/>`;
+    if (a.elevation === null || b.elevation === null) {
+      if (open) area += `L${x(a.d)} ${H - 12}Z`;
+      open = false;
+      last = '';
+      continue;
+    }
+    if (!open) area += `M${x(a.d)} ${H - 12}L${x(a.d)} ${y(a.elevation)}`;
+    open = true;
+    area += `L${x(b.d)} ${y(b.elevation)}`;
+    const color = slopeColor(b.slope);
+    lines.set(color, `${lines.get(color) ?? ''}${color === last ? '' : `M${x(a.d)} ${y(a.elevation)}`}L${x(b.d)} ${y(b.elevation)}`);
+    last = color;
+    if (b.problems.length) marks += `M${x(a.d)} ${H - 10}h${Math.max(1.2, ((b.d - a.d) / total) * W).toFixed(1)}v8h-${Math.max(1.2, ((b.d - a.d) / total) * W).toFixed(1)}z`;
   }
-  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Profilo altimetrico da ${num(lo)} a ${num(hi)} metri"><g fill="rgba(91,107,122,0.14)">${area}</g><g fill="none" stroke-width="2.5" stroke-linecap="round" vector-effect="non-scaling-stroke">${lines}</g><g fill="#d6162a">${marks}</g><line class="cursor" x1="-1" x2="-1" y1="0" y2="${H}" stroke="#1d2a36" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
+  if (open) area += `L${x(samples[samples.length - 1].d)} ${H - 12}Z`;
+  const strokes = [...lines].map(([color, d]) => `<path d="${d}" stroke="${color}"/>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Profilo altimetrico da ${num(lo)} a ${num(hi)} metri"><path d="${area}" fill="rgba(91,107,122,0.14)"/><g fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${strokes}</g><path d="${marks}" fill="#d6162a"/><line class="cursor" x1="-1" x2="-1" y1="0" y2="${H}" stroke="#1d2a36" stroke-width="1" vector-effect="non-scaling-stroke"/></svg>`;
 }
 
 /** Tratti consecutivi di campioni critici, come linee da disegnare sulla mappa. */
@@ -137,7 +154,7 @@ export function addRouteProfile(content: HTMLElement, lines: () => Promise<Line[
 }
 
 async function fill(box: HTMLElement, lines: () => Promise<Line[]>, mine: number): Promise<void> {
-  const { map, dem } = setup!;
+  const { map, dem, offline } = setup!;
   const chains = chain(await lines());
   if (!chains.length) throw new Error('nessuna geometria');
   let raw = await sample(dem, resample(chains[0]));
@@ -204,6 +221,7 @@ async function fill(box: HTMLElement, lines: () => Promise<Line[]>, mine: number
       h('a', { href: BULLETIN_SITE, target: '_blank', rel: 'noopener' }, ['Leggi il bollettino']),
       ' (CC BY 4.0).',
     ]),
+    ...(offline ? [offline(chains)] : []),
   );
 
   const data: GeoJSON.Feature = { type: 'Feature', properties: {}, geometry: { type: 'MultiLineString', coordinates: criticalLines(samples) } };

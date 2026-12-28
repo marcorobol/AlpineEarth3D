@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Scheda di itinerari e tracce: «Salva la mappa per l'uso offline», con stima prima di scaricare; salva foto o cartina, terreno, nomi e sentieri nel riquadro del percorso (700 m di margine, fino a zoom 15) fra le aree salvate (richiesta dell'utente, 2026-12-28). Meteo e bollettino richiedono la rete.
+- Riquadro del punto: tolti Google Maps e Apple Maps; restano «Apri in altre app» e «Scarica punto GPX» (richiesta dell'utente, 2026-12-28).
 - Sentieri più sottili, da zoom 13 (prima 12) e sotto le strade asfaltate, con cui si confondevano (richiesta dell'utente, 2026-12-28); restano sopra le forestali. I percorsi bici restano da zoom 12.
 - Profilo altimetrico dell'itinerario o della traccia scelta (richiesta dell'utente, 2026-12-28): lunghezza, salita, discesa, pendenza del terreno colorata (30–40°, oltre 40°), lettura punto per punto. Geometria intera dalle tessere dell'archivio, quote dal DEM (LiDAR dove c'è).
 - Tratti critici rispetto al bollettino valanghe Euregio: punti del percorso con pendio di almeno 30° nelle esposizioni e quote di un problema valanghivo valido, in rosso sul profilo e sulla mappa. Non è un indice di rischio; non considera i pendii a monte. Il «limite del bosco» è preso a 2000 m (ipotesi nostra). Fuori dall'Euregio o senza bollettino valido si mostra solo il profilo.
