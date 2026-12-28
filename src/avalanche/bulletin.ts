@@ -45,7 +45,17 @@ interface CaamlBulletin {
   tendency?: { highlights?: string }[];
 }
 
+/** Un problema valanghivo con le sue quote ed esposizioni, per confrontarlo col terreno. */
+export interface Hazard {
+  label: string;
+  lower?: string;
+  upper?: string;
+  /** N, NE, … NW come nel bollettino; vuoto = tutte o non indicate. */
+  aspects: string[];
+}
+
 export interface RegionReport {
+  hazards: Hazard[];
   id: string;
   name: string;
   level: number;
@@ -84,6 +94,9 @@ export function parseBulletin(json: unknown): Map<string, RegionReport> {
     const base = {
       level: Math.max(0, ...ratings.map((r) => r.level)),
       ratings,
+      hazards: (b.avalancheProblems ?? [])
+        .filter((p) => p.problemType !== 'no_distinct_avalanche_problem' && p.problemType !== 'favourable_situation')
+        .map((p) => ({ label: PROBLEMS[p.problemType] ?? p.problemType, lower: p.elevation?.lowerBound, upper: p.elevation?.upperBound, aspects: p.aspects ?? [] })),
       problems: (b.avalancheProblems ?? []).map((p) => `${PROBLEMS[p.problemType] ?? p.problemType} (${elevationText(p.elevation)}${aspects(p.aspects)}${when(p.validTimePeriod)})`),
       texts: [
         { title: 'In breve', text: clean(b.avalancheActivity?.highlights) },

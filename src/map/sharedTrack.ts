@@ -3,6 +3,7 @@ import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCar
 import { h } from '../ui/dom';
 import { SELECTED_COLOR } from '../ui/skitourCard';
 import { distanceKm } from './locality';
+import { addRouteProfile, clearRouteProfile } from '../profile/panel';
 import { dimTracks } from './dimTracks';
 
 const SOURCE = 'shared-track';
@@ -36,6 +37,7 @@ export class SharedTrack {
       this.card = null;
       this.clear();
     });
+    addRouteProfile(content, async () => [track], content.querySelector('.card-share'));
     if (this.map.isStyleLoaded()) this.draw();
     else void this.map.once('idle', () => this.draw());
   }
@@ -53,6 +55,7 @@ export class SharedTrack {
   private clear(): void {
     this.track = null;
     dimTracks(this.map, this, false);
+    clearRouteProfile();
     for (const id of LAYERS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(SOURCE)) this.map.removeSource(SOURCE);
   }

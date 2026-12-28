@@ -4,6 +4,7 @@ import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCar
 import { h } from '../ui/dom';
 import { decodePolyline } from '../strava/polyline';
 import { CATEGORIES, fmtActivity, sportCategory, toFeatureCollection, tracksBounds, type ActivitySummary, type TrackProps } from '../strava/activities';
+import { addRouteProfile, clearRouteProfile } from '../profile/panel';
 import { dimTracks } from '../map/dimTracks';
 import { trackLayers, trackSource, type TrackLayerIds } from './layers';
 
@@ -121,6 +122,8 @@ export class TrackOverlay {
       this.clearSelected();
     });
     this.select(String((f.properties as { id: number | string }).id));
+    const track = this.selectedTrack();
+    if (track) addRouteProfile(content, async () => [track.coords], content.querySelector('.card-share'));
   }
 
   /** Traccia scelta più grossa, in giallo su bordo scuro come per gli itinerari (src/ui/skitourCard.ts, SELECTED_COLOR). */
@@ -139,6 +142,7 @@ export class TrackOverlay {
   private clearSelected(): void {
     this.selectedId = null;
     dimTracks(this.map, this, false);
+    clearRouteProfile();
     const { source } = this.o.ids;
     for (const id of [`${source}-selected`, `${source}-selected-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
   }

@@ -38,6 +38,7 @@ import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, aspectRose } from './dem/aspect';
 import { legendClose } from './ui/legendClose';
+import { initRouteProfile } from './profile/panel';
 import { routeChips } from './ui/routeChips';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
@@ -964,6 +965,7 @@ function applyAlpine(): void {
 }
 
 /** Scheda di un itinerario Camptocamp (punto o traccia), con le ultime uscite con traccia GPS via Worker. */
+initRouteProfile(map, dtm);
 const routeCard = new SkitourCard(map, WORKER_URL, () => shareView());
 const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)), () => shareView());
 

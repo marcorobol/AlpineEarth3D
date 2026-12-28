@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Profilo altimetrico dell'itinerario o della traccia scelta (richiesta dell'utente, 2026-12-28): lunghezza, salita, discesa, pendenza del terreno colorata (30–40°, oltre 40°), lettura punto per punto. Geometria intera dalle tessere dell'archivio, quote dal DEM (LiDAR dove c'è).
+- Tratti critici rispetto al bollettino valanghe Euregio: punti del percorso con pendio di almeno 30° nelle esposizioni e quote di un problema valanghivo valido, in rosso sul profilo e sulla mappa. Non è un indice di rischio; non considera i pendii a monte. Il «limite del bosco» è preso a 2000 m (ipotesi nostra). Fuori dall'Euregio o senza bollettino valido si mostra solo il profilo.
 - Nomi in due lingue (richiesta dell'utente, 2026-12-28): sotto il nome italiano quello tedesco o locale, quando è diverso (per le cime, il tedesco anche se il nome locale è solo italiano o ladino). Dai campi `name`, `name:it`, `name:de` di OpenStreetMap.
 - Riquadro del punto: «Apri in» Google Maps, Apple Maps, le app di mappe del telefono (Android) o file GPX (richiesta dell'utente, 2026-12-28). Le coordinate escono solo al tocco.
 - Ombreggiatura più leggera: luci bianche quasi trasparenti e ombre ridotte, sbiadivano la mappa (richiesta dell'utente, 2026-12-28).

@@ -4,6 +4,8 @@ import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } fr
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
 import { CLUB_SKI_COLOR, CLUB_SKI_HIT_LAYERS, CLUB_SKI_SOURCE_ID, clubRoutes, clubZone, sacGrade, type ClubRoute, type ClubSegmentProps } from '../map/clubSki';
 import { CLUB_REPO_URL } from '../config/clubSki';
+import { addRouteProfile, clearRouteProfile } from '../profile/panel';
+import { routeFromTiles, type Match } from '../profile/tiles';
 import { DOT_LAYERS, dimTracks, tracksDimmed } from '../map/dimTracks';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
@@ -55,6 +57,8 @@ export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollec
 }
 
 // L'ordine non conta per il tocco: decide lo strato disegnato più in alto.
+const byId = (id: number): Match => (q) => Number(q.id) === id;
+
 const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...CLUB_SKI_HIT_LAYERS, ...ALPINE_HIT_LAYERS];
 /** Itinerario della scheda aperta, in grassetto sopra gli altri. */
 export const SELECTED_LAYER_IDS = ['route-selected-casing', 'route-selected', 'route-selected-point'] as const;
@@ -208,6 +212,7 @@ export class SkitourCard {
     this.show(this.withRisk(content, at));
     this.select(clubSelectedLayers(route.id));
     this.selected = `c.${route.id}`;
+    this.profile(CLUB_SKI_SOURCE_ID, (q) => String(q.r).includes(` ${route.id} `), at);
   }
 
   private showFeature(f: maplibregl.MapGeoJSONFeature, at?: maplibregl.LngLat): void {
@@ -217,6 +222,7 @@ export class SkitourCard {
       this.show(this.withRisk(skitourFrContent(fp), at));
       this.select(selectedLayers(SKITOUR_FR_SOURCE_ID, Number(fp.id)));
       this.selected = `f.${Number(fp.id)}`;
+      this.profile(SKITOUR_FR_SOURCE_ID, byId(Number(fp.id)), at);
       if (at) this.reveal(SKITOUR_FR_SOURCE_ID, Number(fp.id), at);
       return;
     }
@@ -226,6 +232,7 @@ export class SkitourCard {
       this.show(alpineContent(ap, outings));
       this.select(selectedLayers(ALPINE_SOURCE_ID, Number(ap.id), 'point'));
       this.selected = `a.${Number(ap.id)}`;
+      this.profile(ALPINE_SOURCE_ID, byId(Number(ap.id)), at);
       if (at) this.reveal(ALPINE_SOURCE_ID, Number(ap.id), at);
       if (this.workerUrl) void this.loadOutings(ap.id, outings);
       return;
@@ -248,6 +255,7 @@ export class SkitourCard {
     this.show(this.withRisk(content, at));
     this.select(selectedLayers(SKITOURS_SOURCE_ID, Number(p.id), 'point'));
     this.selected = `s.${Number(p.id)}`;
+    this.profile(SKITOURS_SOURCE_ID, byId(Number(p.id)), at);
     if (at) this.reveal(SKITOURS_SOURCE_ID, Number(p.id), at);
     if (this.workerUrl) void this.loadOutings(p.id, outings);
   }
@@ -258,6 +266,27 @@ export class SkitourCard {
     const url = skitourenguruUrl(c.lng, c.lat);
     if (url) content.append(h('a', { class: 'route-card-risk', href: url, target: '_blank', rel: 'noopener' }, ['Rischio valanghe in questa zona su Skitourenguru ↗']));
     return content;
+  }
+
+  /** Profilo dell'itinerario scelto, dalle tessere dell'archivio (quelle a schermo ne hanno solo dei pezzi). */
+  private profile(source: string, match: Match, at?: maplibregl.LngLat): void {
+    const content = this.card?.el.querySelector<HTMLElement>('.strava-pop');
+    const url = (this.map.getStyle().sources[source] as { url?: string } | undefined)?.url?.replace('pmtiles://', '');
+    if (!content || !url) return;
+    addRouteProfile(
+      content,
+      async () => {
+        const seeds: [number, number][] = at ? [[at.lng, at.lat]] : [];
+        for (const f of this.map.querySourceFeatures(source, { sourceLayer: 'track' })) {
+          if (!match(f.properties ?? {})) continue;
+          const g = f.geometry;
+          const lines = g.type === 'LineString' ? [g.coordinates] : g.type === 'MultiLineString' ? g.coordinates : [];
+          for (const l of lines) for (const c of l) seeds.push([c[0], c[1]]);
+        }
+        return routeFromTiles(url, seeds, match);
+      },
+      content.querySelector('.skitour-credit'),
+    );
   }
 
   private show(content: HTMLElement, share = true): void {
@@ -369,6 +398,7 @@ export class SkitourCard {
     this.request++;
     this.selected = null;
     dimTracks(this.map, this, false);
+    clearRouteProfile();
     for (const id of SELECTED_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     for (const id of OUTINGS_LAYER_IDS) if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(OUTINGS_SOURCE_ID)) this.map.removeSource(OUTINGS_SOURCE_ID);
