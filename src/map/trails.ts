@@ -98,7 +98,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       minzoom: 12,
       filter: outside(['all', classIn(['path']), notTunnel]),
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-opacity': 0.5, 'line-width': width(2.2, 4.4) },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.5, 'line-width': width(1.5, 3.2) },
     },
     {
       // Sentieri rossi tratteggiati, come nelle carte escursionistiche.
@@ -112,7 +112,7 @@ export function trailLayers(visible: boolean, exclude?: GeoJSON.Polygon | GeoJSO
       // In scialpinismo come in escursionismo (gli itinerari hanno un interruttore a parte).
       paint: mtb
         ? { 'line-color': MTB_COLOR(mtbScale('mtb_scale')), 'line-opacity': 0.9, 'line-width': widthIf(['>=', mtbScale('mtb_scale'), 0], [1, 2.6], [0.5, 1.2]) }
-        : { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.7, 1.8), 'line-dasharray': [2, 1.4] },
+        : { 'line-color': '#e2382f', 'line-opacity': 0.95, 'line-width': width(0.5, 1.4), 'line-dasharray': [2, 1.4] },
     },
     {
       ...base,

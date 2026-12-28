@@ -240,7 +240,7 @@ function hikingLayers(visible: boolean): LayerSpecification[] {
       minzoom: 12,
       filter: ['all', footOrRoute, ['!', isFerrata]],
       layout: { visibility, 'line-cap': 'round', 'line-join': 'round' },
-      paint: { 'line-color': '#ffffff', 'line-opacity': 0.35, 'line-width': width(2, 4.5) },
+      paint: { 'line-color': '#ffffff', 'line-opacity': 0.35, 'line-width': width(1.4, 3.2) },
     },
     {
       ...base,
@@ -251,7 +251,7 @@ function hikingLayers(visible: boolean): LayerSpecification[] {
       paint: {
         'line-color': SAC_COLOR,
         'line-opacity': 0.95,
-        'line-width': width(0.7, 1.9),
+        'line-width': width(0.5, 1.4),
         // Più fitto per i tratti alpinistici (T4+).
         'line-dasharray': ['step', sac, ['literal', [2, 1.4]], 4, ['literal', [0.8, 1.2]]],
       },

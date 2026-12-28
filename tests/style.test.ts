@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { HD_DEM, IMAGERY, IMAGERY_SETS, MAPTERHORN, imageryById } from '../src/config/sources';
 import { validateStyleMin } from '@maplibre/maplibre-gl-style-spec';
-import { buildStyle, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, HQ_MESH_FACTOR, imageryLayerId, SLOPE_LAYER_ID, TERRAIN_SOURCE_ID } from '../src/map/style';
+import { buildStyle, HILLSHADE_LAYER_ID, HILLSHADE_SOURCE_ID, HQ_MESH_FACTOR, imageryLayerId, SLOPE_LAYER_ID, TERRAIN_SOURCE_ID, trailStack } from '../src/map/style';
 import { LABEL_LAYER_IDS } from '../src/map/labels';
 import { CONTOUR_LAYER_IDS, CONTOUR_THRESHOLDS } from '../src/map/contours';
 import { TERRAIN_DEM_FACTOR } from '../src/dem/slopeTiles';
@@ -257,5 +257,16 @@ describe('roads and trails', () => {
     expect(match(tour, 'downhill')).toBe(false);
     expect(match(downhill, 'downhill')).toBe(true);
     expect(match(downhill, 'downhill;skitour')).toBe(false);
+  });
+});
+
+describe('sentieri e strade', () => {
+  it('i sentieri stanno sotto le strade asfaltate e sopra le forestali', () => {
+    for (const osm of [true, false]) {
+      const ids = trailStack(true, 'hiking', osm).map((l) => l.id);
+      expect(ids.indexOf('trail-path')).toBeGreaterThan(ids.indexOf('road-track'));
+      expect(ids.indexOf('trail-path')).toBeLessThan(ids.indexOf('road-minor-casing'));
+      if (osm) expect(ids.indexOf('osm-trail')).toBeLessThan(ids.indexOf('road-minor-casing'));
+    }
   });
 });

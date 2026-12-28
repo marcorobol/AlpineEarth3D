@@ -88,8 +88,8 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   { id: 'road-track', prop: 'line-width', topo: w(1.3, 3.2), always: true },
   { id: 'road-track-casing', prop: 'line-width', topo: w(2.4, 4.8), always: true },
   // Sentieri più marcati (nelle carte di riferimento sono ~2 px già a zoom 14).
-  { id: 'trail-path', prop: 'line-width', topo: w(1.3, 3), onlyIfString: true, always: true },
-  { id: 'osm-trail', prop: 'line-width', topo: w(1.4, 3), always: true },
+  { id: 'trail-path', prop: 'line-width', topo: w(0.8, 2), onlyIfString: true, always: true },
+  { id: 'osm-trail', prop: 'line-width', topo: w(0.8, 2), always: true },
   { id: 'osm-trail-casing', prop: 'line-opacity', topo: 0.6, always: true },
   { id: 'road-minor', prop: 'line-color', topo: '#ffffff', always: true },
   { id: 'road-minor', prop: 'line-opacity', topo: 1, always: true },
@@ -108,9 +108,9 @@ const RESTYLE: { id: string; prop: string; topo: unknown; onlyIfString?: boolean
   { id: 'osm-trail', prop: 'line-color', topo: ['case', ['has', 'hk'], '#c8102e', '#1d1d1b'], always: true },
   // Cartina come le carte escursionistiche (richiesta dell'utente, 2026-12-26, riferimento bergfex): solo senza foto.
   // Sentieri segnati a tratti rossi e bianchi: il bianco è il bordo sotto, largo poco più della linea.
-  { id: 'osm-trail', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.2, 0.8], 16, ['case', ['has', 'hk'], 2.3, 1.5], 18, ['case', ['has', 'hk'], 4, 2.6]] },
+  { id: 'osm-trail', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 0.9, 0.6], 16, ['case', ['has', 'hk'], 1.7, 1.1], 18, ['case', ['has', 'hk'], 3, 2]] },
   { id: 'osm-trail', prop: 'line-dasharray', topo: ['case', ['has', 'hk'], ['literal', [3, 2.4]], ['literal', [3.5, 2.5]]] },
-  { id: 'osm-trail-casing', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.9, 1.4], 16, ['case', ['has', 'hk'], 3.3, 2.6], 18, ['case', ['has', 'hk'], 5.4, 4.2]] },
+  { id: 'osm-trail-casing', prop: 'line-width', topo: ['interpolate', ['exponential', 1.5], ['zoom'], 12, ['case', ['has', 'hk'], 1.5, 1.1], 16, ['case', ['has', 'hk'], 2.6, 2], 18, ['case', ['has', 'hk'], 4.2, 3.2]] },
   { id: 'osm-trail-casing', prop: 'line-opacity', topo: ['case', ['has', 'hk'], 1, 0.25] },
   { id: 'road-major', prop: 'line-color', topo: ['match', ['get', 'class'], ['motorway', 'trunk'], '#ff8614', '#ffd21f'] },
   { id: 'road-major-casing', prop: 'line-color', topo: '#8a5a14' },
@@ -204,7 +204,9 @@ export function applyLight(map: MapLibreMap, topo: boolean, light: LightMode): v
  * I sentieri compaiono da qui, sulla cartina e sulle foto: più lontano erano una ragnatela rossa, e prima delle strade
  * secondarie e delle forestali, che i dati hanno solo da z12 (misurato 2026-12-26).
  */
-export const TRAIL_ZOOM = 12;
+export const TRAIL_ZOOM = 13;
+/** I percorsi per la bici sono un itinerario scelto in Livelli: restano da qui. */
+export const MTB_ZOOM = 12;
 /** Curve di livello sulla cartina: da qui (più lontano sono troppo fitte). */
 export const TOPO_CONTOUR_ZOOM = 12.4;
 const DETAIL_TRAILS = ['osm-trail', 'osm-trail-casing', 'osm-trail-ref', 'osm-trail-sac', 'osm-ferrata', 'osm-mtb', 'osm-mtb-casing', 'osm-mtb-route', 'osm-mtb-name', 'osm-mtb-ref', 'trail-path', 'trail-path-casing', 'trail-ref'] as const;
@@ -216,7 +218,7 @@ function applyTrailZoom(map: MapLibreMap): void {
     const layer = map.getLayer(id);
     if (!layer) continue;
     if (!trailZoom.has(id)) trailZoom.set(id, layer.minzoom ?? 0);
-    map.setLayerZoomRange(id, Math.max(TRAIL_ZOOM, trailZoom.get(id)!), 24);
+    map.setLayerZoomRange(id, Math.max(id.startsWith('osm-mtb') ? MTB_ZOOM : TRAIL_ZOOM, trailZoom.get(id)!), 24);
   }
 }
 

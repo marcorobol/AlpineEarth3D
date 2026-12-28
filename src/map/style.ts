@@ -165,9 +165,23 @@ export function drawRank(s: ImagerySource): number {
  * mappa senza ricostruire lo stile.
  */
 export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible, clubSki = false): LayerSpecification[] {
-  const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads);
+  const base = underRoads(osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads));
   if (!ski) return base;
   return [...base, ...(osmTrails ? [...osmPisteLayers(true), ...osmSkiRouteLayers(true)] : []), ...(clubSki ? clubSkiLayers(true) : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
+}
+
+/**
+ * Linee dei sentieri a piedi: stanno sotto le strade asfaltate, dove si sovrappongono si legge la strada; restano
+ * sopra le forestali, dove spesso passa il segnavia.
+ */
+const FOOT_LINES = new Set(['trail-path-casing', 'trail-path', 'osm-trail-casing', 'osm-trail']);
+
+function underRoads(layers: LayerSpecification[]): LayerSpecification[] {
+  const asphalt = (l: LayerSpecification): boolean => /^road-(minor|major)/.test(l.id);
+  const rest = layers.filter((l) => !asphalt(l));
+  const last = rest.reduce((at, l, i) => (FOOT_LINES.has(l.id) ? i : at), -1);
+  if (last < 0) return layers;
+  return [...rest.slice(0, last + 1), ...layers.filter(asphalt), ...rest.slice(last + 1)];
 }
 
 export function buildStyle(o: StyleOptions): StyleSpecification {
