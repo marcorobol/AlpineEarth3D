@@ -20,6 +20,7 @@
     "tiles:region:pack": "rolldown scripts/pack-tn-region.ts -p node -f esm -o node_modules/.cache/pack-tn-region.mjs && node --max-old-space-size=8192 node_modules/.cache/pack-tn-region.mjs",
     "tiles:trails": "rolldown scripts/build-trail-tiles.ts -p node -f esm -o node_modules/.cache/build-trail-tiles.mjs && node --max-old-space-size=8192 node_modules/.cache/build-trail-tiles.mjs",
     "tiles:skitour": "rolldown scripts/build-skitour-tiles.ts -p node -f esm -o node_modules/.cache/build-skitour-tiles.mjs && node --max-old-space-size=8192 node_modules/.cache/build-skitour-tiles.mjs",
+    "tiles:club": "rolldown scripts/build-club-ski-tiles.ts -p node -f esm -e proj4 -o node_modules/.cache/build-club-ski-tiles.mjs && node --max-old-space-size=8192 node_modules/.cache/build-club-ski-tiles.mjs",
     "tiles:c2c": "rolldown scripts/build-c2c-tiles.ts -p node -f esm -o node_modules/.cache/build-c2c-tiles.mjs && node node_modules/.cache/build-c2c-tiles.mjs"
   },
   "dependencies": {

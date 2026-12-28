@@ -138,6 +138,9 @@ const RULES: { test: RegExp; credit: (full: string) => ShortCredit }[] = [
   { test: /OpenStreetMap/, credit: () => OSM },
   // Itinerari e uscite: solo il sito nella riga breve; autori e licenze nell'elenco completo.
   { test: /Camptocamp/, credit: () => ({ text: 'Camptocamp.org', href: 'https://www.camptocamp.org' }) },
+  // Itinerari dei club alpini: la licenza CC BY-ND chiede il titolare in vista.
+  { test: /ÖAV/, credit: () => ({ text: 'ÖAV, DAV, AVS' }) },
+  { test: /Petzl/, credit: () => ({ text: 'Petzl Foundation' }) },
   { test: /skitour\.fr/, credit: () => ({ text: 'skitour.fr', href: 'https://skitour.fr' }) },
 ];
 

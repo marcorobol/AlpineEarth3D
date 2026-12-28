@@ -2,6 +2,8 @@ import * as maplibregl from 'maplibre-gl';
 import { SKITOUR_HIT_LAYERS, SKITOURS_SOURCE_ID, skiGradeColor, skitourAuthorsUrl, skitourFacts, skitourUrl, type SkitourProps } from '../map/skitours';
 import { ALPINE_HIT_LAYERS, ALPINE_SOURCE_ID, alpineFacts, type AlpineProps } from '../map/alpine';
 import { LICENSE_CC_BY_SA_4, SKITOUR_FR_COLOR, SKITOUR_FR_HIT_LAYERS, SKITOUR_FR_SOURCE_ID, skitourFrFacts, skitourFrUrl, type SkitourFrProps } from '../map/skitourFr';
+import { CLUB_SKI_COLOR, CLUB_SKI_HIT_LAYERS, CLUB_SKI_SOURCE_ID, clubRoutes, clubZone, sacGrade, type ClubRoute, type ClubSegmentProps } from '../map/clubSki';
+import { CLUB_REPO_URL } from '../config/clubSki';
 import { DOT_LAYERS, dimTracks, tracksDimmed } from '../map/dimTracks';
 import type { OutingTrack } from '../../worker/c2c';
 import { h } from './dom';
@@ -28,6 +30,12 @@ export function skitourenguruUrl(lng: number, lat: number): string | null {
   return `https://www.skitourenguru.com/?x=${lng.toFixed(5)}&y=${lat.toFixed(5)}&z=13&epsg=4326`;
 }
 
+/** Tutti i tratti di un itinerario dei club alpini, evidenziati come gli altri itinerari scelti. */
+export function clubSelectedLayers(route: number): maplibregl.LayerSpecification[] {
+  const filter: maplibregl.ExpressionSpecification = ['in', ` ${route} `, ['get', 'r']];
+  return selectedLayers(CLUB_SKI_SOURCE_ID, 0).map((l) => ({ ...l, filter }) as maplibregl.LayerSpecification);
+}
+
 /** Righe della scheda: bollino e grado sciistico rimandano alla spiegazione della scala. */
 export function gradeFact(row: string, ski?: string): HTMLElement {
   if (!ski || !row.startsWith(`Sci ${ski}`)) return h('div', {}, [row]);
@@ -46,7 +54,8 @@ export function outingsCollection(outings: OutingTrack[]): GeoJSON.FeatureCollec
   };
 }
 
-const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...ALPINE_HIT_LAYERS];
+// L'ordine non conta per il tocco: decide lo strato disegnato più in alto.
+const HIT_LAYERS = [...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...CLUB_SKI_HIT_LAYERS, ...ALPINE_HIT_LAYERS];
 /** Itinerario della scheda aperta, in grassetto sopra gli altri. */
 export const SELECTED_LAYER_IDS = ['route-selected-casing', 'route-selected', 'route-selected-point'] as const;
 
@@ -130,6 +139,7 @@ export class SkitourCard {
    */
   async openRoute(code: string): Promise<boolean> {
     const [kind, id] = code.split('.');
+    if (kind === 'c') return this.openClubRoute(Number(id));
     const source = kind === 'a' ? ALPINE_SOURCE_ID : kind === 'f' ? SKITOUR_FR_SOURCE_ID : SKITOURS_SOURCE_ID;
     const same: maplibregl.ExpressionSpecification = ['==', ['to-number', ['get', 'id']], Number(id)];
     for (let attempt = 0; attempt < 6; attempt++) {
@@ -152,7 +162,56 @@ export class SkitourCard {
     return false;
   }
 
+  /** Aspetta una pausa della mappa (al più 5 s), perché le tessere dell'inquadratura arrivino. */
+  private async settle(): Promise<void> {
+    await new Promise<void>((done) => {
+      const t = setTimeout(done, 5000);
+      void this.map.once('idle', () => {
+        clearTimeout(t);
+        done();
+      });
+      this.map.triggerRepaint();
+    });
+  }
+
+  private async openClubRoute(route: number): Promise<boolean> {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await this.settle();
+      if (!this.map.getSource(CLUB_SKI_SOURCE_ID)) continue;
+      const [f] = this.map.querySourceFeatures(CLUB_SKI_SOURCE_ID, { sourceLayer: 'track', filter: ['in', ` ${route} `, ['get', 'r']] });
+      if (!f) continue;
+      const p = f.properties as ClubSegmentProps;
+      const found = clubRoutes(p.routes).find((r) => r.id === route);
+      if (!found) continue;
+      this.showClub(found, p.zone);
+      return true;
+    }
+    return false;
+  }
+
+  /** Un tratto può essere comune a più itinerari: in quel caso la scheda li elenca e si sceglie. */
+  private showClubSegment(p: ClubSegmentProps, at?: maplibregl.LngLat): void {
+    const routes = clubRoutes(p.routes);
+    if (!routes.length) return;
+    if (routes.length === 1) return this.showClub(routes[0], p.zone, at);
+    const list = routes.map((r) => h('button', { type: 'button', class: 'club-route', onclick: () => this.showClub(r, p.zone, at) }, [sacGrade(r.diff) ? `${r.name} · ${sacGrade(r.diff)}` : r.name]));
+    this.show(h('div', { class: 'strava-pop' }, [h('strong', {}, [`${routes.length} itinerari passano di qui`]), ...list, clubCredit(p.zone)]), false);
+  }
+
+  private showClub(route: ClubRoute, zone: string, at?: maplibregl.LngLat): void {
+    const grade = sacGrade(route.diff);
+    const content = h('div', { class: 'strava-pop' }, [
+      h('strong', {}, [route.name]),
+      h('div', {}, [grade ? `Difficoltà scialpinistica ${grade}` : 'Difficoltà non indicata']),
+      clubCredit(zone),
+    ]);
+    this.show(this.withRisk(content, at));
+    this.select(clubSelectedLayers(route.id));
+    this.selected = `c.${route.id}`;
+  }
+
   private showFeature(f: maplibregl.MapGeoJSONFeature, at?: maplibregl.LngLat): void {
+    if (f.source === CLUB_SKI_SOURCE_ID) return this.showClubSegment(f.properties as ClubSegmentProps, at);
     if (f.source === SKITOUR_FR_SOURCE_ID) {
       const fp = f.properties as SkitourFrProps;
       this.show(this.withRisk(skitourFrContent(fp), at));
@@ -201,9 +260,9 @@ export class SkitourCard {
     return content;
   }
 
-  private show(content: HTMLElement): void {
+  private show(content: HTMLElement, share = true): void {
     this.close();
-    content.append(h('button', { type: 'button', class: 'card-share', onclick: this.onShare }, ['Condividi questo itinerario']));
+    if (share) content.append(h('button', { type: 'button', class: 'card-share', onclick: this.onShare }, ['Condividi questo itinerario']));
     // Sui telefoni la scheda è un foglio in basso come il menu Livelli, e trascinarla giù la chiude.
     this.card = openBottomCard(this.map, content, 'Itinerario scelto', this, () => {
       this.card = null;
@@ -349,5 +408,18 @@ export function alpineContent(p: AlpineProps, outings: HTMLElement): HTMLElement
       h('a', { href: LICENSE_URL['CC-BY-SA-3.0'], target: '_blank', rel: 'noopener' }, ['CC BY-SA 3.0']),
       '.',
     ]),
+  ]);
+}
+
+/** Titolare e licenza della zona, con il collegamento alla fonte. */
+export function clubCredit(zone: string): HTMLElement {
+  const z = clubZone(zone);
+  return h('div', { class: 'skitour-credit' }, [
+    h('span', { class: 'strava-swatch', style: `background:${CLUB_SKI_COLOR}` }),
+    ` ${z.credit}, `,
+    h('a', { href: z.licenseUrl, target: '_blank', rel: 'noopener' }, [z.license]),
+    ' (',
+    h('a', { href: CLUB_REPO_URL, target: '_blank', rel: 'noopener' }, ['dati']),
+    ').',
   ]);
 }

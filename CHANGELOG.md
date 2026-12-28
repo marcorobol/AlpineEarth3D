@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Scialpinismo: itinerari dei club alpini per Austria, Alto Adige e Baviera (ÖAV, DAV, AVS, CC BY-ND 4.0), Svizzera (swisstopo/SAC, dati aperti) e Francia (Petzl Foundation e Skitourenguru, CC BY-ND 4.0), in verde; scheda con nome, difficoltà SAC, titolare e licenza, scelta fra gli itinerari che passano dallo stesso tratto, link di condivisione (richiesta dell'utente, 2026-12-28). Italia esclusa (licenza privata). Geometrie riproiettate e tagliate in tessere, senza lisciarle né modificarle: quelle francesi restano più spigolose. Il repository avverte che la copertura è incompleta. Archivio `club-ski.pmtiles` (20 MiB), da caricare sul bucket R2 prima della pubblicazione.
 - Scheda degli itinerari di scialpinismo (richiesta dell'utente, 2026-12-28): link alla stessa zona su Skitourenguru per il loro indice di rischio. Solo un collegamento, nessun dato loro nell'app; solo sulle Alpi.
 - Meteo, vento a richiesta (scelta dell'utente, 2026-12-26): le frecce partono spente e si accendono dalla voce «vento» della legenda (la scelta si ricorda); spente, i dati del vento, i più pesanti, non si scaricano.
 - Edifici e alberi in rilievo: icona con casa e albero e un avviso al tocco (scelta dell'utente, 2026-12-26).

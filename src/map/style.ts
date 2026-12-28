@@ -8,6 +8,7 @@ import { ALPINE_SOURCE_ID, alpineLayers, alpineSource } from './alpine';
 import { labelLayers, labelSource, LABELS_SOURCE_ID, ridgeSource, RIDGES_SOURCE_ID } from './labels';
 import { trailLayers } from './trails';
 import { skitourLayers, skitoursSource, SKITOURS_SOURCE_ID } from './skitours';
+import { clubSkiLayers, clubSkiSource, CLUB_SKI_SOURCE_ID } from './clubSki';
 import { skitourFrLayers, skitourFrSource, SKITOUR_FR_SOURCE_ID } from './skitourFr';
 import { osmPisteLayers, osmSkiRouteLayers, osmTrailLayers, osmTrailsSource, OSM_TRAILS_POLYGON, OSM_TRAILS_SOURCE_ID, type Sport } from './osmTrails';
 import { PHOTO_LIGHT_ALTITUDE, PHOTO_LIGHT_DIRECTION, topoLayers, TOPO_SLOPE_LAYER_ID } from './topo';
@@ -46,6 +47,8 @@ export interface StyleOptions {
   skitourFrUrl?: string;
   /** GeoJSON dei nomi delle creste (labels.ts); senza, nessun nome di cresta. */
   ridgesUrl?: string;
+  /** Itinerari di scialpinismo dei club alpini (clubSki.ts): solo con lo scialpinismo acceso. */
+  clubSkiUrl?: string;
   /** Itinerari di alpinismo Camptocamp (alpine.ts): archivio PMTiles; visibili con `alpine`. */
   alpineUrl?: string;
   alpine?: boolean;
@@ -161,10 +164,10 @@ export function drawRank(s: ImagerySource): number {
  * skitour.fr e in cima Camptocamp, ognuno se la sua sorgente c'è. Tutti sotto i nomi. Usato anche per cambiare
  * mappa senza ricostruire lo stile.
  */
-export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible): LayerSpecification[] {
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible, clubSki = false): LayerSpecification[] {
   const base = osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads);
   if (!ski) return base;
-  return [...base, ...(osmTrails ? [...osmPisteLayers(true), ...osmSkiRouteLayers(true)] : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
+  return [...base, ...(osmTrails ? [...osmPisteLayers(true), ...osmSkiRouteLayers(true)] : []), ...(clubSki ? clubSkiLayers(true) : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
 }
 
 export function buildStyle(o: StyleOptions): StyleSpecification {
@@ -281,8 +284,10 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   if (skitours && o.skitoursUrl) sources[SKITOURS_SOURCE_ID] = skitoursSource(o.skitoursUrl);
   const skitourFr = Boolean(o.ski && o.skitourFrUrl);
   if (skitourFr && o.skitourFrUrl) sources[SKITOUR_FR_SOURCE_ID] = skitourFrSource(o.skitourFrUrl);
+  const clubSki = Boolean(o.ski && o.clubSkiUrl);
+  if (clubSki && o.clubSkiUrl) sources[CLUB_SKI_SOURCE_ID] = clubSkiSource(o.clubSkiUrl);
   if (o.alpine && o.alpineUrl) sources[ALPINE_SOURCE_ID] = alpineSource(o.alpineUrl);
-  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false, o.roads ?? o.trails ?? false), ...(o.alpine && o.alpineUrl ? alpineLayers(true) : []), ...labelLayers(o.labels ?? false));
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false, o.roads ?? o.trails ?? false, clubSki), ...(o.alpine && o.alpineUrl ? alpineLayers(true) : []), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

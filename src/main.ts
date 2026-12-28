@@ -76,6 +76,8 @@ import { COVERAGE_LAYER_ID } from './map/terrainCoverage';
 import { elevationAt } from './weather/elevation';
 import { SKITOURS_SOURCE_ID, skitoursSource } from './map/skitours';
 import { SKITOUR_FR_SOURCE_ID, skitourFrSource } from './map/skitourFr';
+import { CLUB_SKI_HIT_LAYERS, CLUB_SKI_SOURCE_ID, clubSkiSource } from './map/clubSki';
+import { CLUB_SKI_ARCHIVE } from './config/clubSki';
 import { C2C_ALPINE_ARCHIVE, C2C_SKITOURS_ARCHIVE, SKITOUR_FR_ARCHIVE } from './config/skitourFr';
 import { ALPINE_LAYER_IDS, ALPINE_SOURCE_ID, alpineLayers, alpineSource } from './map/alpine';
 import { SkitourCard } from './ui/skitourCard';
@@ -119,6 +121,8 @@ let alpineUrl = (localAlpine && new URL(localAlpine, location.href).href) || (WO
 const localRidges = import.meta.env.VITE_RIDGES_URL?.trim();
 const ridgesUrl = (localRidges && new URL(localRidges, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/ridges-alps.geojson` : undefined);
 let skitourFrUrl = (localSkitourFr && new URL(localSkitourFr, location.href).href) || (WORKER_URL ? `${WORKER_URL}/dem/${SKITOUR_FR_ARCHIVE}.pmtiles` : undefined);
+/** Itinerari dei club alpini: in sviluppo l'archivio locale (data/tiles), pubblicato dal Worker (R2). */
+let clubSkiUrl = import.meta.env.DEV ? new URL(`/local-dem/${CLUB_SKI_ARCHIVE}.pmtiles`, location.href).href : WORKER_URL ? `${WORKER_URL}/dem/${CLUB_SKI_ARCHIVE}.pmtiles` : undefined;
 registerPatProtocol();
 registerWhiteMaskProtocol();
 const cascadeTiles = registerCascadeProtocol((id) => IMAGERY.find((s) => s.id === id));
@@ -917,6 +921,7 @@ function styleNow(): maplibregl.StyleSpecification {
     sport: state.sport,
     skitoursUrl,
     skitourFrUrl,
+    clubSkiUrl,
     ridgesUrl,
     alpineUrl,
     alpine: state.alpine,
@@ -929,7 +934,7 @@ function styleNow(): maplibregl.StyleSpecification {
 }
 
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
-const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true, true).map((l) => l.id))));
+const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true, true, true, true).map((l) => l.id))));
 
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
@@ -939,9 +944,10 @@ function applyTrails(): void {
   // Gli archivi degli itinerari si aprono solo la prima volta che si accende lo scialpinismo.
   if (state.ski && skitoursUrl && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
   if (state.ski && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
+  if (state.ski && clubSkiUrl && !map.getSource(CLUB_SKI_SOURCE_ID)) map.addSource(CLUB_SKI_SOURCE_ID, clubSkiSource(clubSkiUrl));
   const skitours = Boolean(skitoursUrl && map.getSource(SKITOURS_SOURCE_ID));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads)) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads, Boolean(clubSkiUrl && map.getSource(CLUB_SKI_SOURCE_ID)))) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
   applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
@@ -1374,6 +1380,13 @@ map.on('error', (e: maplibregl.ErrorEvent) => {
       rebuildStyle();
       notices.report('Topo skitour.fr', 'Tracce non disponibili al momento.');
     }
+  } else if (sourceId === CLUB_SKI_SOURCE_ID) {
+    if (clubSkiUrl) {
+      console.warn('[Itinerari dei club alpini]', e.error?.message);
+      clubSkiUrl = undefined;
+      rebuildStyle();
+      notices.report('Itinerari dei club alpini', 'Tracce non disponibili al momento.');
+    }
   } else if (sourceId === LABELS_SOURCE_ID) {
     notices.report('Nomi (OpenFreeMap)', 'Le etichette non sono disponibili al momento.');
   } else if (sourceId && IMAGERY.some((s) => s.id === sourceId)) {
@@ -1508,7 +1521,7 @@ if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
 
 // Bollettino valanghe: zone sul terreno e scheda; itinerari e tracce hanno la precedenza sul tocco.
-const TRACK_HITS = new Set<string>([...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...ALPINE_HIT_LAYERS]);
+const TRACK_HITS = new Set<string>([...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...CLUB_SKI_HIT_LAYERS, ...ALPINE_HIT_LAYERS]);
 const TRACK_HIT = /-hit$|^route-selected|^shared-track/;
 const avalancheLayer: AvalancheLayer = new AvalancheLayer(
   map,

@@ -33,7 +33,7 @@ export interface ShareExtra {
   /** Solo con il sole acceso: giorno (AAAA-MM-GG) e minuti dalla mezzanotte, ora del luogo. */
   sunDay?: string;
   sunMinutes?: number;
-  /** Itinerario scelto: `a.<id>` alpinismo, `s.<id>` scialpinismo Camptocamp, `f.<id>` skitour.fr. */
+  /** Itinerario scelto: `a.<id>` alpinismo, `s.<id>` scialpinismo Camptocamp, `f.<id>` skitour.fr, `c.<id>` club alpini. */
   route?: string;
   /** Traccia propria scelta, [lng, lat]. */
   track?: [number, number][];
@@ -177,7 +177,7 @@ export function parseShareHash(hash: string): { view: string; extra: Partial<Sha
   const m = Number(q.get('m') ?? NaN);
   if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && m >= 0 && m < 1440) [x.sunDay, x.sunMinutes] = [d, m];
   const r = q.get('r');
-  if (r && /^[asf]\.\d{1,12}$/.test(r)) x.route = r;
+  if (r && /^[asfc]\.\d{1,12}$/.test(r)) x.route = r;
   const pt = /^(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)$/.exec(q.get('pt') ?? '');
   if (pt && Math.abs(+pt[1]) <= 90 && Math.abs(+pt[2]) <= 180) x.pin = [+pt[1], +pt[2]];
   const tr = q.get('tr');
