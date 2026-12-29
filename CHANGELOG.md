@@ -1,7 +1,9 @@
 # Changelog
 
-## Non rilasciato
+## 0.6.0 — 2026-12-29
 
+- Avviso di nuova versione (richiesta dell'utente, 2026-12-29): la pagina aperta controlla all'avvio, al ritorno in primo piano e ogni 30 minuti; scarica da sé e propone «Ricarica». Corretto: la copia per l'uso offline non si aggiornava finché il service worker stesso non cambiava.
+- Versione 0.6.0: raccoglie tutto quanto segue, dalla 0.5.0. D'ora in poi il numero aumenta a ogni pubblicazione.
 - Meteo (richiesta dell'utente, 2026-12-29): il centro (croce e punto delle previsioni) sta in mezzo alla parte di mappa libera sopra il pannello, ridotto o alzato; a zoom mondiale le frecce restano della stessa misura sullo schermo (prima alle alte latitudini diventavano lunghissime); con vento debole sono più corte.
 - Cartina: confini di stato e di regione (richiesta dell'utente, 2026-12-29).
 - Meteo (richiesta dell'utente, 2026-12-29): coste, confini di stato e di regione; città principali anche sotto zoom 7; croce al centro della mappa e legenda a quattro colonne con nuvole, pioggia, neve e vento di quel punto, letti dai file della mappa già scaricati (la neve in mm d'acqua equivalente; il vento solo con le frecce accese).

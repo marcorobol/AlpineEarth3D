@@ -104,17 +104,19 @@ function repoUrl(): string {
   }
 }
 
+const BUILD = { version: (JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version, commit: buildCommit() };
+
 export default defineConfig({
   define: {
-    __APP_VERSION__: JSON.stringify((JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }).version),
-    __APP_COMMIT__: JSON.stringify(buildCommit()),
+    __APP_VERSION__: JSON.stringify(BUILD.version),
+    __APP_COMMIT__: JSON.stringify(BUILD.commit),
     __APP_REPO__: JSON.stringify(repoUrl()),
   },
   // GitHub Pages serve il sito in /<repo>/: il workflow imposta BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
   // I test non leggono .env.local (chiavi e indirizzi locali): stessi risultati in locale e in CI.
   envDir: process.env.VITEST ? 'tests/fixtures' : '.',
-  plugins: [localDem(), cesiumAssets(), webAnalytics(), serviceWorker()],
+  plugins: [localDem(), cesiumAssets(), webAnalytics(), serviceWorker(BUILD)],
   build: {
     target: 'es2022', // await di primo livello in main.ts
     rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html', privacy: 'privacy.html' } },

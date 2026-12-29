@@ -22,6 +22,7 @@ import { registerPatProtocol } from './map/patProtocol';
 import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerCascadeProtocol } from './map/cascade';
 import { registerServiceWorker } from './offline/offline';
+import { watchUpdates } from './offline/update';
 import { OfflinePanel, type ZoneDownloader } from './ui/offlinePanel';
 import { planDownload, runDownload, type DownloadEnv } from './offline/download';
 import { viewFootprint } from './offline/tiles';
@@ -834,6 +835,7 @@ const updateSheetView = (): void => {
 map.on('moveend', updateSheetView);
 updateSheetView();
 void registerServiceWorker();
+if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
 const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
   state.slopePalette = id;

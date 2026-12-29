@@ -24,7 +24,7 @@ function publicFiles(dir: string, root = dir): string[] {
  * e scrive `precache.json` con la versione e i file da salvare all'installazione. Il prototipo
  * Cesium (cesium.html, assets/cesium-* e la cartella cesium/, decine di MB) resta fuori.
  */
-export function serviceWorker(): Plugin {
+export function serviceWorker(build: { version: string; commit: string }): Plugin {
   let isBuild = false;
   let publicDir = 'public';
   return {
@@ -55,11 +55,17 @@ export function serviceWorker(): Plugin {
         if (o) hash.update(o.type === 'chunk' ? o.code : typeof o.source === 'string' ? o.source : Buffer.from(o.source));
       }
       if (sw?.type === 'chunk') hash.update(sw.code);
+      const digest = hash.digest('hex').slice(0, 12);
       this.emitFile({
         type: 'asset',
         fileName: 'precache.json',
-        source: JSON.stringify({ version: hash.digest('hex').slice(0, 12), files: ['', ...files] }),
+        source: JSON.stringify({ version: digest, files: ['', ...files] }),
       });
+      // Il browser scarica la nuova versione solo se sw.js cambia, byte per byte: ci si scrive l'impronta della build.
+      // Senza, con sw.ts invariato la copia offline restava quella della prima installazione.
+      if (sw?.type === 'chunk') sw.code += `\n/* build ${digest} */\n`;
+      // Letto dalla pagina aperta per avvisare (src/offline/update.ts): fuori da precache.json, va sempre in rete.
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify(build) });
     },
   };
 }

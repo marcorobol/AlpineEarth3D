@@ -55,7 +55,8 @@ sw.addEventListener('install', (e) => {
       const { version, files } = (await res.json()) as { version: string; files: string[] };
       shellCache = `${SHELL_CACHE_PREFIX}${version}`;
       const cache = await caches.open(shellCache);
-      await cache.addAll(files.map((f) => `${BASE}${f}`));
+      // Le pagine senza passare dalla cache HTTP (10 minuti su GitHub Pages), o si salverebbe quella vecchia.
+      await cache.addAll(files.map((f) => (f === '' || f.endsWith('.html') ? new Request(`${BASE}${f}`, { cache: 'reload' }) : `${BASE}${f}`)));
       await sw.skipWaiting();
     })(),
   );
