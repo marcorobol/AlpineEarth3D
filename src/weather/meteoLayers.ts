@@ -4,6 +4,7 @@ import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
 import { arrowLines, contains, fieldUrl, padded, type Model } from './maps';
 import { MeteoMasks } from './masks';
 
+const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
 const WIND = 'meteo-wind';
@@ -16,6 +17,10 @@ type Rgba = [number, number, number, number];
 export const RAIN_BREAKS = [0.1, 0.5, 1, 2, 4, 8, 15];
 export const RAIN_COLORS: Rgba[] = [[158, 210, 255, 0.55], [104, 175, 250, 0.65], [58, 132, 240, 0.72], [30, 92, 214, 0.78], [22, 60, 170, 0.83], [16, 36, 128, 0.88], [70, 16, 120, 0.9]];
 export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], [184, 154, 245, 0.76], [158, 118, 232, 0.82], [132, 84, 212, 0.86], [106, 54, 184, 0.9], [84, 30, 150, 0.92]];
+
+/** Copertura nuvolosa (%): velo grigio, più coprente dove il cielo è più chiuso; sereno trasparente. */
+export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
+export const CLOUD_COLORS: Rgba[] = [[120, 130, 145, 0.18], [112, 122, 138, 0.3], [102, 112, 128, 0.42], [92, 101, 118, 0.52], [80, 89, 106, 0.62]];
 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
 export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];
@@ -30,11 +35,11 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
   lib ??= Promise.all([import('@openmeteo/weather-map-layer'), import('@openmeteo/file-reader')]).then(([l, reader]) => {
     const d = l.defaultOmProtocolSettings;
     // Sotto la prima soglia trasparente: senza, l'asciutto resta velato.
-    const scale = (colors: Rgba[]) => ({ type: 'breakpoint' as const, unit: 'mm/h', breakpoints: [0, ...RAIN_BREAKS], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
+    const scale = (colors: Rgba[], breaks = RAIN_BREAKS, unit = 'mm/h') => ({ type: 'breakpoint' as const, unit, breakpoints: [0, ...breaks], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
     // Blocchi da 128 KB invece di 32: l'indice del file si legge con meno richieste una dopo l'altra (il bucket è
     // lontano); 9 stati in memoria: l'ora mostrata, la successiva preparata e una di margine.
     const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 192) };
-    const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS) } };
+    const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS), cloud_cover: scale(CLOUD_COLORS, CLOUD_BREAKS, '%') } };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
       if (done) abort.signal.addEventListener('abort', done);
@@ -61,6 +66,7 @@ export class MeteoLayers {
   private on = false;
   /** Il vento è la parte più pesante dei dati: si scarica solo se chiesto. */
   private windOn = false;
+  private cloudsOn = false;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
@@ -102,9 +108,20 @@ export class MeteoLayers {
     // Due controlli buoni di fila: tra una tessera e l'altra può non esserci per un attimo niente in attesa.
     for (let ok = 0; this.on && ok < 2 && Date.now() < until; ) {
       await new Promise((done) => setTimeout(done, 150));
-      const loaded = [RAIN, SNOW].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
+      const loaded = [CLOUD, RAIN, SNOW].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
       ok = loaded && !masks?.busy ? ok + 1 : 0;
     }
+  }
+
+  setClouds(on: boolean): void {
+    this.cloudsOn = on;
+    if (on) this.drawing = this.draw();
+    else this.removeRaster(CLOUD);
+  }
+
+  private removeRaster(id: string): void {
+    if (this.map.getLayer(id)) this.map.removeLayer(id);
+    if (this.map.getSource(id)) this.map.removeSource(id);
   }
 
   setWind(on: boolean): void {
@@ -124,8 +141,7 @@ export class MeteoLayers {
     this.area = undefined;
     masks?.hide();
     this.removeWind();
-    for (const id of [SNOW, RAIN]) if (this.map.getLayer(id)) this.map.removeLayer(id);
-    for (const id of [SNOW, RAIN]) if (this.map.getSource(id)) this.map.removeSource(id);
+    for (const id of [CLOUD, SNOW, RAIN]) this.removeRaster(id);
   }
 
   /**
@@ -154,11 +170,10 @@ export class MeteoLayers {
       // Prima delle tessere, così il caricamento si vede subito.
       if (domain) masks?.setDomain(l.getDomainBoundary(domain));
       this.raster(RAIN, 'precipitation');
+      // Sotto pioggia e neve, che restano leggibili.
+      if (this.cloudsOn) this.raster(CLOUD, 'cloud_cover', RAIN);
       if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
-      else {
-        if (this.map.getLayer(SNOW)) this.map.removeLayer(SNOW);
-        if (this.map.getSource(SNOW)) this.map.removeSource(SNOW);
-      }
+      else this.removeRaster(SNOW);
       await this.drawWind();
     } catch (e) {
       this.notify(`Mappe meteo non disponibili (${e instanceof Error ? e.message : String(e)}).`);
@@ -168,7 +183,7 @@ export class MeteoLayers {
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
   async warm(base: string): Promise<void> {
     if (!this.on || !this.model) return;
-    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), ...(this.windOn ? ['wind_speed_10m'] : [])];
+    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), ...(this.windOn ? ['wind_speed_10m'] : []), ...(this.cloudsOn ? ['cloud_cover'] : [])];
     // Se non riesce si caricherà al momento di mostrarlo.
     await Promise.all(variables.map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
   }
@@ -208,7 +223,7 @@ export class MeteoLayers {
     return { points, spacing };
   }
 
-  private raster(id: string, variable: string): void {
+  private raster(id: string, variable: string, under?: string): void {
     if (!this.on) return;
     // Immagini da 256 px ingrandite su tessere da 512: la maglia del modello è di 1–2 km, e il telefono disegna un quarto dei pixel.
     const url = `om://${fieldUrl(this.base, variable)}&tile_size=256`;
@@ -216,7 +231,7 @@ export class MeteoLayers {
       const src = this.map.getSource(id) as maplibregl.RasterTileSource | undefined;
       if (src) src.setUrl(url);
       else this.map.addSource(id, { type: 'raster', url, tileSize: 512, attribution: OPEN_METEO_ATTRIBUTION });
-      if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, this.beforeLayer());
+      if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, under && this.map.getLayer(under) ? under : this.beforeLayer());
     } catch {
       // Stile non ancora caricato: ci pensa l'evento style.load.
     }
