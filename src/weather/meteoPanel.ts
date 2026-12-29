@@ -41,7 +41,7 @@ export class MeteoPanel {
   private run = 0;
   private readonly status: HTMLElement;
   private shown = 0;
-  /** Margine in basso dato alla mappa con il pannello alzato, perché il centro (la croce) resti in vista. */
+  /** Margine in basso dato alla mappa quanto è alto il pannello, perché il centro (la croce) resti in vista. */
   private padding = 0;
   private cross!: HTMLElement;
   private wind = localStorage.getItem(WIND_KEY) === '1';
@@ -220,10 +220,10 @@ export class MeteoPanel {
     });
   }
 
-  /** Alzato il pannello, il centro della mappa sale al centro della parte libera; abbassato o chiuso torna a metà. */
+  /** Con il meteo aperto il centro della mappa sta in mezzo alla parte libera sopra il pannello; chiuso torna a metà. */
   private fitCenter(): void {
     // Almeno 120 px di mappa sopra il pannello.
-    const want = this.open_ && this.expanded ? Math.min(this.root.offsetHeight, this.o.map.getContainer().clientHeight - 120) : 0;
+    const want = this.open_ ? Math.min(this.root.offsetHeight, this.o.map.getContainer().clientHeight - 120) : 0;
     if (Math.abs(want - this.padding) < 3) return;
     this.padding = want;
     this.cross.style.marginTop = `${-13 - want / 2}px`;
