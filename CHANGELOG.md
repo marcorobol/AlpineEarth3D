@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1 — 2026-12-29
+
+- Meteo (richiesta dell'utente, 2026-12-29): scegliendo un giorno il cursore va all'alba; dall'ora mostrata si scaricano in anticipo quelle successive del giorno (indice del file e dati della vista, senza disegnarli), due alla volta, e una riga sotto il cursore segna le ore pronte. Con «risparmio dati» del browser solo le prossime tre. Circa 10 MB per un giorno intero (stima), di più con il vento.
+
 ## 0.6.0 — 2026-12-29
 
 - Avviso di nuova versione (richiesta dell'utente, 2026-12-29): la pagina aperta controlla all'avvio, al ritorno in primo piano e ogni 30 minuti; scarica da sé e propone «Ricarica». Corretto: la copia per l'uso offline non si aggiornava finché il service worker stesso non cambiava.
