@@ -8,6 +8,14 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.7.1',
+    items: [
+      'Meno nomi sulla mappa quando è lontana; il triangolo delle cime è posato sulla vetta.',
+      'Meteo: le ore del giorno si scaricano più in fretta.',
+      'Meteo su computer: la mappa non si sposta più con il pannello di lato.',
+    ],
+  },
   { version: '0.7.0', items: ['Alla prima apertura di una nuova versione vedi le novità. Le ritrovi nel Menu, «Novità».'] },
   { version: '0.6.2', items: ['Meteo: scegliendo un giorno si parte dall’alba e le ore successive si scaricano in anticipo; la riga sotto il cursore segna quelle pronte.'] },
   {

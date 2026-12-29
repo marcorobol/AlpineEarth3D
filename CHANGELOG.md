@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.7.1 — 2026-12-30
 
 - Nomi meno invadenti da lontano (richiesta dell'utente, 2026-12-30): fino a zoom 11 le cime principali (di più da 11, tutte da 12) con il solo nome; cittadine da zoom 8 e paesi da 9, più distanziati e piccoli, con un solo nome sotto zoom 11.
 - Cime: il triangolo è un'icona posata sulla vetta, con nome e quota centrati sotto o sopra (richiesta dell'utente, 2026-12-30).
