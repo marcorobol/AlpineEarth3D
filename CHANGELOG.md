@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.7.0 — 2026-12-30
 
 - Novità di versione (richiesta dell'utente, 2026-12-30): alla prima apertura di ogni versione una finestra elenca le modifiche dall'ultima aperta (note brevi in `src/releaseNotes.ts`); si riapre dal Menu, «Novità». Chi apre l'app per la prima volta non la vede.
 
