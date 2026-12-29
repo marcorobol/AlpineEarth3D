@@ -20,7 +20,7 @@ export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], 
 
 /** Copertura nuvolosa (%): velo grigio, più coprente dove il cielo è più chiuso; sereno trasparente. */
 export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
-export const CLOUD_COLORS: Rgba[] = [[120, 130, 145, 0.18], [112, 122, 138, 0.3], [102, 112, 128, 0.42], [92, 101, 118, 0.52], [80, 89, 106, 0.62]];
+export const CLOUD_COLORS: Rgba[] = [[120, 130, 145, 0.12], [112, 122, 138, 0.2], [102, 112, 128, 0.28], [92, 101, 118, 0.36], [80, 89, 106, 0.44]];
 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
 export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];
@@ -226,12 +226,13 @@ export class MeteoLayers {
   private raster(id: string, variable: string, under?: string): void {
     if (!this.on) return;
     // Immagini da 256 px ingrandite su tessere da 512: la maglia del modello è di 1–2 km, e il telefono disegna un quarto dei pixel.
-    const url = `om://${fieldUrl(this.base, variable)}&tile_size=256`;
+    // Celle del modello a tinta piena, senza interpolare tra una e l'altra né sfumare ingrandendo.
+    const url = `om://${fieldUrl(this.base, variable)}&tile_size=256&interpolation=nearest`;
     try {
       const src = this.map.getSource(id) as maplibregl.RasterTileSource | undefined;
       if (src) src.setUrl(url);
       else this.map.addSource(id, { type: 'raster', url, tileSize: 512, attribution: OPEN_METEO_ATTRIBUTION });
-      if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, under && this.map.getLayer(under) ? under : this.beforeLayer());
+      if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, under && this.map.getLayer(under) ? under : this.beforeLayer());
     } catch {
       // Stile non ancora caricato: ci pensa l'evento style.load.
     }

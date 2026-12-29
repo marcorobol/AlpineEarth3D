@@ -2023,7 +2023,7 @@ output,
 body.meteo-mode .bottom,
 body.meteo-mode .route-card,
 body.meteo-mode .sun-disc,
-body.meteo-mode .rail-group:has(.toggle-btn):not(:has(.meteo-btn)),
+body.meteo-mode .rail-group:has(.toggle-btn):not(:has(.meteo-btn)):not(:has(.compass)),
 body.meteo-mode .rail-group .light-btn { display: none; }
 
 .meteo-panel {
