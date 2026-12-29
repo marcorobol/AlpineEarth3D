@@ -2146,3 +2146,12 @@ body.meteo-mode .meteo-cross { display: block; }
 .update-banner button { border: 0; border-radius: var(--r-s); font: inherit; cursor: pointer; }
 .update-reload { padding: 6px 12px; background: var(--notte); color: #fff; }
 .update-later { width: 30px; height: 30px; background: none; color: inherit; font-size: 18px; }
+
+/* Novità di versione (src/ui/whatsNew.ts). */
+.whats-new-list { max-height: 55vh; overflow-y: auto; }
+.whats-new h3 { margin: 10px 0 4px; font-size: 13px; }
+.whats-new ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; color: var(--notte-2); }
+.whats-new li { margin-bottom: 4px; }
+.whats-new .confirm-actions { align-items: center; justify-content: space-between; }
+.whats-new-all { font-size: 13px; color: inherit; }
+.sheet-link-btn { border: 0; background: none; padding: 0; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }

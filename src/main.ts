@@ -41,6 +41,7 @@ import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, aspectRose } from './dem/aspect';
 import { legendClose } from './ui/legendClose';
 import { routeOfflineBlock } from './offline/route';
 import { initRouteProfile } from './profile/panel';
+import { announceRelease } from './ui/whatsNew';
 import { routeChips } from './ui/routeChips';
 import { SLOPE_PROTOCOL, registerSlopeProtocol, slopeTilesUrl, SlopeTiles } from './dem/slopeTiles';
 import { registerShadowProtocol, SHADOW_PROTOCOL, shadowTilesUrl, ShadowTiles } from './dem/shadowTiles';
@@ -199,6 +200,8 @@ const defaults: AppState = {
   myTracks: true,
   myHeat: false,
 };
+/** Chi ha già uno stato salvato usava l'app: alla nuova versione gli si mostrano le novità. */
+const returning = localStorage.getItem(STORAGE_KEY) !== null;
 const state: AppState = (() => {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Partial<AppState>;
@@ -835,6 +838,7 @@ const updateSheetView = (): void => {
 map.on('moveend', updateSheetView);
 updateSheetView();
 void registerServiceWorker();
+announceRelease(__APP_VERSION__, returning, __APP_REPO__);
 if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
 const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {

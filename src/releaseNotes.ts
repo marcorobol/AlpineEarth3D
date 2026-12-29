@@ -1,0 +1,23 @@
+/**
+ * Novità mostrate alla prima apertura di ogni versione (src/ui/whatsNew.ts): poche righe per chi usa l'app, la più
+ * recente in cima. A ogni pubblicazione si aggiunge qui la sua voce; il dettaglio tecnico sta in CHANGELOG.md.
+ */
+export interface ReleaseNote {
+  version: string;
+  items: string[];
+}
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  { version: '0.7.0', items: ['Alla prima apertura di una nuova versione vedi le novità. Le ritrovi nel Menu, «Novità».'] },
+  { version: '0.6.2', items: ['Meteo: scegliendo un giorno si parte dall’alba e le ore successive si scaricano in anticipo; la riga sotto il cursore segna quelle pronte.'] },
+  {
+    version: '0.6.0',
+    items: [
+      'Avviso quando è disponibile una nuova versione.',
+      'Scialpinismo: itinerari dei club alpini per Austria, Alto Adige, Svizzera e Francia.',
+      'Itinerari e tracce: profilo altimetrico, tratti critici rispetto al bollettino valanghe e mappa da salvare per l’uso offline.',
+      'Meteo: nuvole, vento a richiesta, confini e città, valori del punto sotto la croce, giorno e notte sul cursore.',
+      'Nomi anche in lingua originale, confini sulla cartina, sentieri più sottili.',
+    ],
+  },
+];
