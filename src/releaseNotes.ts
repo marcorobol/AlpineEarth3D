@@ -8,6 +8,7 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  { version: '0.7.2', items: ['Meteo: coste e confini sopra pioggia e nuvole, più marcati.'] },
   {
     version: '0.7.1',
     items: [

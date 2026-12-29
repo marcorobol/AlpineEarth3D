@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.7.2 — 2026-12-30
 
 - Meteo (richiesta dell'utente, 2026-12-30): coste e confini sopra pioggia, neve e nuvole (stavano sotto), più marcati e con un bordo chiaro, anche quelli di regione.
 
