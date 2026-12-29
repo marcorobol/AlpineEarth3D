@@ -37,8 +37,9 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Sotto la prima soglia trasparente: senza, l'asciutto resta velato.
     const scale = (colors: Rgba[], breaks = RAIN_BREAKS, unit = 'mm/h') => ({ type: 'breakpoint' as const, unit, breakpoints: [0, ...breaks], colors: [[255, 255, 255, 0] as Rgba, ...colors] });
     // Blocchi da 128 KB invece di 32: l'indice del file si legge con meno richieste una dopo l'altra (il bucket è
-    // lontano); 9 stati in memoria: l'ora mostrata, la successiva preparata e una di margine.
-    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 192) };
+    // lontano); 48 MB di blocchi, circa un giorno di ore scaricate in anticipo; 9 stati in memoria: l'ora mostrata, la
+    // successiva preparata e una di margine.
+    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384) };
     const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS), cloud_cover: scale(CLOUD_COLORS, CLOUD_BREAKS, '%') } };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
@@ -184,9 +185,8 @@ export class MeteoLayers {
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
   async warm(base: string): Promise<void> {
     if (!this.on || !this.model) return;
-    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : [])];
     // Se non riesce si caricherà al momento di mostrarlo.
-    await Promise.all(variables.map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
+    await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
   }
 
   /** Piove o nevica in qualche punto attorno al centro della vista; null se non si può dire. */
@@ -234,6 +234,29 @@ export class MeteoLayers {
     ]);
     // Il vento dei file è in m/s.
     return { cloud: cloud?.value ?? null, rain: rain?.value ?? null, snow: snow?.value ?? null, wind: wind ? wind.value * 3.6 : null, windDir: wind?.direction ?? null };
+  }
+
+  /** Cambia quando i dati scaricati in anticipo non valgono più: modello, zona o frecce del vento. */
+  get dataKey(): string {
+    return `${this.model?.id}|${this.area?.join(',')}|${this.windOn}`;
+  }
+
+  private variables(): string[] {
+    return ['precipitation', ...(this.model?.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : [])];
+  }
+
+  /**
+   * Scarica nella cache dei blocchi i dati di un istante (indice del file e zona della vista), senza decodificarli né
+   * disegnarli: quando servirà è già tutto in memoria. `file`: il file datato dell'istante.
+   */
+  async prefetch(file: string, signal: AbortSignal): Promise<void> {
+    const { lib: l, settings } = await load();
+    const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
+    if (!this.on || !domain) return;
+    const reader = l.getProtocolInstance(settings).omFileReader;
+    // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
+    const ranges = l.getRanges(domain.grid, l.currentBounds);
+    await Promise.all(this.variables().map((v) => reader.prefetchVariable(file, v, ranges, signal)));
   }
 
   private raster(id: string, variable: string, under?: string): void {

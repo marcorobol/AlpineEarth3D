@@ -2093,7 +2093,9 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 
 /* Meteo: ▶ accanto al cursore, come nella barra del sole. */
 .meteo-time { display: flex; align-items: center; gap: 8px; }
-.meteo-time .meteo-slider { flex: 1; }
+.meteo-track { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+/* Parte già scaricata, sotto il binario e lungo la stessa corsa della manopola. */
+.meteo-buffer { --ready: #e06c7d; height: 3px; margin: -3px 9px 0; border-radius: 2px; }
 .meteo-play { flex: none; width: 34px; height: 34px; border: 0; border-radius: 50%; background: var(--notte); color: var(--calcare-solid); font-size: 12px; cursor: pointer; }
 
 /* Punto tenuto premuto: quota e terreno. La pressione prolungata non deve selezionare testo né aprire menu del browser. */

@@ -43,6 +43,8 @@ export const fieldUrl = (base: string, variable: string): string => `${base}${ba
 export interface Step {
   time: Date;
   base: string;
+  /** File datato dell'istante (lo stesso che `base` risolve): per scaricarlo in anticipo. */
+  file: string;
 }
 
 export interface DaySteps {
@@ -90,11 +92,11 @@ export function stepsByDay(model: string, latest: Latest, runs: Date[], now: num
   const steps: Step[] = [];
   for (let t = start.getTime(); t <= reference; t += 3_600_000) {
     const run = sorted.filter((r) => r.getTime() < t).at(-1);
-    if (run) steps.push({ time: new Date(t), base: runFile(model, run, new Date(t)) });
+    if (run) steps.push({ time: new Date(t), base: runFile(model, run, new Date(t)), file: runFile(model, run, new Date(t)) });
   }
   latest.valid_times.forEach((v, i) => {
     const time = new Date(v);
-    if (time.getTime() > reference && time.getTime() >= start.getTime()) steps.push({ time, base: `${DATA_URL}/${model}/latest.json?time_step=valid_times_${i}` });
+    if (time.getTime() > reference && time.getTime() >= start.getTime()) steps.push({ time, base: `${DATA_URL}/${model}/latest.json?time_step=valid_times_${i}`, file: runFile(model, new Date(reference), time) });
   });
   const out: DaySteps[] = [];
   for (const s of steps) {
