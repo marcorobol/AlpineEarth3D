@@ -3,14 +3,20 @@ import { LABELS_SOURCE_ID } from '../map/labels';
 
 const PLACE_NAME: maplibregl.ExpressionSpecification = ['coalesce', ['get', 'name:it'], ['get', 'name']];
 
+const REGION: maplibregl.FilterSpecification = ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]];
+const COUNTRY: maplibregl.FilterSpecification = ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]];
+
 /**
  * Solo con il meteo: coste, confini di stato e di regione (sopra pioggia e nuvole) e le città principali anche da molto
  * lontano (i nomi soliti partono da zoom 7). Dagli stessi dati OpenFreeMap dei nomi.
  */
 export const METEO_MAP_LAYERS: maplibregl.LayerSpecification[] = [
-  { id: 'meteo-coast', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'water', filter: ['in', ['get', 'class'], ['literal', ['ocean', 'lake']]], paint: { 'line-color': '#7d6b4c', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 0.7, 10, 1.3] } },
-  { id: 'meteo-region', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', minzoom: 5, filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': '#5b4a63', 'line-opacity': 0.55, 'line-width': 0.9, 'line-dasharray': [3, 2] } },
-  { id: 'meteo-border', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]], paint: { 'line-color': '#3f3148', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 10, 2.2] } },
+  { id: 'meteo-coast', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'water', filter: ['in', ['get', 'class'], ['literal', ['ocean', 'lake']]], paint: { 'line-color': '#5a4a36', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 10, 1.2] } },
+  // Un bordo chiaro sotto ogni linea la stacca anche da pioggia scura e neve viola.
+  { id: 'meteo-region-casing', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', minzoom: 5, filter: REGION, paint: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 2.4, 10, 4.4] } },
+  { id: 'meteo-region', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', minzoom: 5, filter: REGION, paint: { 'line-color': '#3d2450', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 1.1, 10, 2.2], 'line-dasharray': [3.5, 1.6] } },
+  { id: 'meteo-border-casing', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', filter: COUNTRY, paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 3, 10, 6.5] } },
+  { id: 'meteo-border', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', filter: COUNTRY, paint: { 'line-color': '#1f1229', 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1.5, 10, 3.4] } },
   {
     id: 'meteo-city',
     type: 'symbol',
@@ -28,7 +34,7 @@ type PaintProp = Parameters<maplibregl.Map['setPaintProperty']>[1];
 type PaintValue = Parameters<maplibregl.Map['setPaintProperty']>[2];
 
 /** Strati nascosti con il meteo aperto: restano foto o cartina, rilievo, nomi e strade. */
-const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|contour|avalanche|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
+const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|topo-region|topo-border|contour|avalanche|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
 
 /**
  * Base di un solo bianco panna, mare e laghi compresi: il grigio freddo delle nuvole e i colori di pioggia, neve e vento
@@ -83,8 +89,9 @@ export class MapFocus {
     if (!this.map.getSource(LABELS_SOURCE_ID)) return;
     for (const l of METEO_MAP_LAYERS) {
       if (this.map.getLayer(l.id)) continue;
-      // Le linee sotto i nomi; i nomi delle città in cima.
-      const before = l.type === 'symbol' ? undefined : this.map.getLayersOrder().find((id) => this.map.getLayer(id)?.type === 'symbol');
+      // Le linee sotto i nomi ma sopra le strade, quindi sopra pioggia e nuvole (che stanno sotto le strade); i nomi
+      // delle città in cima. Non «prima del primo simbolo»: ce ne sono di nascosti sotto le mappe del meteo.
+      const before = l.type !== 'symbol' && this.map.getLayer('label-anchor') ? 'label-anchor' : undefined;
       this.map.addLayer(l, before);
     }
   }

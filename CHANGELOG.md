@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo (richiesta dell'utente, 2026-12-30): coste e confini sopra pioggia, neve e nuvole (stavano sotto), più marcati e con un bordo chiaro, anche quelli di regione.
+
 ## 0.7.1 — 2026-12-30
 
 - Nomi meno invadenti da lontano (richiesta dell'utente, 2026-12-30): fino a zoom 11 le cime principali (di più da 11, tutte da 12) con il solo nome; cittadine da zoom 8 e paesi da 9, più distanziati e piccoli, con un solo nome sotto zoom 11.
