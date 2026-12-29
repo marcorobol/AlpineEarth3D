@@ -27,7 +27,7 @@ function show(notes: ReleaseNote[], repo: string): void {
       h('div', { class: 'whats-new-list' }, notes.flatMap((n) => [h('h3', {}, [`Versione ${n.version}`]), h('ul', {}, n.items.map((t) => h('li', {}, [t])))])),
       h('div', { class: 'confirm-actions' }, [
         repo ? h('a', { class: 'whats-new-all', href: `${repo}/blob/main/CHANGELOG.md`, target: '_blank', rel: 'noopener' }, ['Tutte le modifiche']) : null,
-        h('button', { type: 'submit', class: 'sheet-btn primary' }, ['Ho capito']),
+        h('button', { type: 'submit', class: 'sheet-btn primary', autofocus: true }, ['Ho capito']),
       ]),
     ]),
   ]);
