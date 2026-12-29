@@ -109,7 +109,7 @@ export function stepsByDay(model: string, latest: Latest, runs: Date[], now: num
 export const FULL_ARROW_KMH = 100;
 export const FULL_ARROW_STEPS = 2.3;
 /** Lunghezza (passi di griglia) con vento quasi nullo: più corta, la freccia sembra una macchia. */
-export const MIN_ARROW_STEPS = 0.55;
+export const MIN_ARROW_STEPS = 0.35;
 
 /**
  * Freccia del vento come linee: lunghezza proporzionale alla velocità (0–100 km/h su un passo di griglia), punta verso
@@ -129,3 +129,26 @@ export function arrowLines(lng: number, lat: number, kmh: number, from: number, 
     [at(head, to + (150 * Math.PI) / 180, tip[0], tip[1]), tip, at(head, to - (150 * Math.PI) / 180, tip[0], tip[1])],
   ];
 }
+
+/**
+ * Reticolo di punti a passo costante **sullo schermo** (coordinate Mercatore) attorno a `center`, fisso rispetto al
+ * mondo, così le frecce non saltano spostando la mappa. `spacingM`: il passo in metri alla latitudine di ciascun punto;
+ * con un passo unico preso al centro, da lontano le frecce alle alte latitudini diventavano lunghissime.
+ */
+export function arrowGrid(center: { lng: number; lat: number }, zoom: number, stepPx: number, half: number): { at: [number, number]; spacingM: number }[] {
+  const cell = stepPx / (512 * 2 ** zoom);
+  const x0 = Math.round((center.lng + 180) / 360 / cell);
+  const y0 = Math.round((1 - Math.asinh(Math.tan((center.lat * Math.PI) / 180)) / Math.PI) / 2 / cell);
+  const out: { at: [number, number]; spacingM: number }[] = [];
+  for (let j = -half; j <= half; j++) {
+    const y = (y0 + j) * cell;
+    if (y <= 0 || y >= 1) continue;
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - 2 * y))) * 180) / Math.PI;
+    const spacingM = cell * 40_075_016.7 * Math.cos((lat * Math.PI) / 180);
+    // A zoom minimo il mondo si ripete: non oltre un giro, per non mettere due frecce nello stesso posto.
+    for (let i = -half; i <= half; i++) if (Math.abs(i * cell) <= 0.5) out.push({ at: [(x0 + i) * cell * 360 - 180, lat], spacingM });
+  }
+  return out;
+}
+
+export const wrapLng = (lng: number): number => ((((lng + 180) % 360) + 360) % 360) - 180;

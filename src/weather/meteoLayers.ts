@@ -1,7 +1,7 @@
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
-import { arrowLines, contains, fieldUrl, padded, type Model } from './maps';
+import { arrowGrid, arrowLines, contains, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
 
 const CLOUD = 'meteo-cloud';
@@ -194,7 +194,7 @@ export class MeteoLayers {
     if (!this.on || !this.model) return null;
     const { lib: l } = await load();
     const url = `om://${fieldUrl(this.base, 'precipitation')}`;
-    const values = await Promise.all(this.grid().points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, url).catch(() => null)));
+    const values = await Promise.all(this.grid().map(({ at: [lng, lat] }) => l.getValueFromLatLong(lat, wrapLng(lng), url).catch(() => null)));
     const known = values.flatMap((v) => (v && Number.isFinite(v.value) ? [v.value] : []));
     return known.length ? known.some((v) => v >= RAIN_BREAKS[0]) : null;
   }
@@ -210,18 +210,9 @@ export class MeteoLayers {
     await l.omProtocol({ url: `om://${url}&tile_size=64/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
   }
 
-  /** Reticolo di punti attorno al centro della vista: fisso, così le frecce non saltano spostando la mappa; largo per le viste inclinate. */
-  private grid(): { points: [number, number][]; spacing: number } {
-    const c = this.map.getCenter();
-    const spacing = (ARROW_PX * 40_075_016.7 * Math.cos((c.lat * Math.PI) / 180)) / (512 * 2 ** this.map.getZoom());
-    const dLat = spacing / 111_320;
-    const dLng = spacing / (111_320 * Math.cos((c.lat * Math.PI) / 180));
-    const half = 17;
-    const x0 = Math.round(c.lng / dLng);
-    const y0 = Math.round(c.lat / dLat);
-    const points: [number, number][] = [];
-    for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
-    return { points, spacing };
+  /** Punti delle frecce attorno al centro della vista; largo per le viste inclinate. */
+  private grid(): ReturnType<typeof arrowGrid> {
+    return arrowGrid(this.map.getCenter(), this.map.getZoom(), ARROW_PX, 17);
   }
 
   /**
@@ -232,7 +223,7 @@ export class MeteoLayers {
     const read = async (variable: string, shown: boolean): Promise<{ value: number; direction?: number } | null> => {
       if (!this.on || !shown) return null;
       const { lib: l } = await load();
-      const v = await l.getValueFromLatLong(lat, lng, `om://${fieldUrl(this.base, variable)}&interpolation=nearest`).catch(() => null);
+      const v = await l.getValueFromLatLong(lat, wrapLng(lng), `om://${fieldUrl(this.base, variable)}&interpolation=nearest`).catch(() => null);
       return v && Number.isFinite(v.value) ? v : null;
     };
     const [cloud, rain, snow, wind] = await Promise.all([
@@ -268,15 +259,15 @@ export class MeteoLayers {
     const url = fieldUrl(this.base, 'wind_speed_10m');
     try {
       await this.fetchData(url);
-      const { points, spacing } = this.grid();
-      const values = await Promise.all(points.map(([lng, lat]) => l.getValueFromLatLong(lat, lng, `om://${url}`).catch(() => null)));
+      const points = this.grid();
+      const values = await Promise.all(points.map(({ at: [lng, lat] }) => l.getValueFromLatLong(lat, wrapLng(lng), `om://${url}`).catch(() => null)));
       if (req !== this.request || !this.on) return;
       const data: GeoJSON.FeatureCollection = {
         type: 'FeatureCollection',
         features: values.flatMap((v, k) => {
           if (!v || !Number.isFinite(v.value) || v.direction === undefined) return [];
           const kmh = v.value * 3.6;
-          return [{ type: 'Feature' as const, properties: { kmh }, geometry: { type: 'MultiLineString' as const, coordinates: arrowLines(points[k][0], points[k][1], kmh, v.direction, spacing) } }];
+          return [{ type: 'Feature' as const, properties: { kmh }, geometry: { type: 'MultiLineString' as const, coordinates: arrowLines(points[k].at[0], points[k].at[1], kmh, v.direction, points[k].spacingM) } }];
         }),
       };
       const src = this.map.getSource(WIND) as maplibregl.GeoJSONSource | undefined;

@@ -41,6 +41,9 @@ export class MeteoPanel {
   private run = 0;
   private readonly status: HTMLElement;
   private shown = 0;
+  /** Margine in basso dato alla mappa con il pannello alzato, perché il centro (la croce) resti in vista. */
+  private padding = 0;
+  private cross!: HTMLElement;
   private wind = localStorage.getItem(WIND_KEY) === '1';
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
@@ -97,9 +100,13 @@ export class MeteoPanel {
     this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.slider]), this.status, legend, this.tabs, this.detail]);
     this.drag(head, grip);
     // Il punto delle previsioni: il centro della mappa.
-    o.map.getContainer().append(h('div', { class: 'meteo-cross', 'aria-hidden': 'true' }));
+    this.cross = h('div', { class: 'meteo-cross', 'aria-hidden': 'true' });
+    o.map.getContainer().append(this.cross);
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
-    new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
+    new ResizeObserver(() => {
+      document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`);
+      this.fitCenter();
+    }).observe(this.root);
     o.map.on('moveend', () => {
       if (this.open_ && this.pickModels()) void this.loadTimes();
       void this.loadPoint();
@@ -170,6 +177,7 @@ export class MeteoPanel {
     this.request++;
     this.pointRequest++;
     this.root.hidden = true;
+    this.fitCenter();
     document.body.classList.remove('meteo-mode');
     this.o.layers.hide();
     this.o.focus.restore();
@@ -212,11 +220,22 @@ export class MeteoPanel {
     });
   }
 
+  /** Alzato il pannello, il centro della mappa sale al centro della parte libera; abbassato o chiuso torna a metà. */
+  private fitCenter(): void {
+    // Almeno 120 px di mappa sopra il pannello.
+    const want = this.open_ && this.expanded ? Math.min(this.root.offsetHeight, this.o.map.getContainer().clientHeight - 120) : 0;
+    if (Math.abs(want - this.padding) < 3) return;
+    this.padding = want;
+    this.cross.style.marginTop = `${-13 - want / 2}px`;
+    this.o.map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: want }, duration: 250 });
+  }
+
   private expand(on: boolean): void {
     this.expanded = on;
     this.detail.hidden = !on;
     this.root.classList.toggle('expanded', on);
     this.grip.setAttribute('aria-expanded', String(on));
+    this.fitCenter();
     if (on) void this.loadPoint();
   }
 

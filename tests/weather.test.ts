@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowLines, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay } from '../src/weather/maps';
+import { arrowGrid, arrowLines, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay, wrapLng } from '../src/weather/maps';
 import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
@@ -69,9 +69,9 @@ describe('mappe meteo', () => {
     expect(shaft[1][0]).toBeGreaterThan(shaft[0][0]);
     expect(shaft[1][1]).toBeCloseTo(shaft[0][1], 6);
     const len = (l: [number, number][]): number => (l[1][0] - l[0][0]) * 111_320 * Math.cos((46 * Math.PI) / 180);
-    expect(len(shaft)).toBeCloseTo(1425, 0);
+    expect(len(shaft)).toBeCloseTo(1325, 0);
     expect(len(arrowLines(11, 46, 200, 270, 1000)[0])).toBeCloseTo(2300, 0);
-    expect(len(arrowLines(11, 46, 0, 270, 1000)[0])).toBeCloseTo(550, 0);
+    expect(len(arrowLines(11, 46, 0, 270, 1000)[0])).toBeCloseTo(350, 0);
   });
 });
 
@@ -81,5 +81,20 @@ describe('zona dei dati', () => {
     expect(padded([-200, -89, 10, 89], 0)).toEqual([-180, -85, 10, 85]);
     expect(contains(padded([10, 45, 12, 47]), [10.2, 45.2, 12.2, 47])).toBe(true);
     expect(contains([10, 45, 12, 47], [9, 45, 12, 47])).toBe(false);
+  });
+});
+
+describe('reticolo delle frecce', () => {
+  it('passo costante sullo schermo anche da lontano, senza doppioni oltre un giro', () => {
+    const points = arrowGrid({ lng: 10, lat: 45 }, 1, 32, 17);
+    const lats = points.map((p) => p.at[1]);
+    expect(Math.max(...lats)).toBeLessThan(85.06);
+    // In metri il passo si stringe verso i poli, quanto serve perché sullo schermo resti uguale.
+    const high = points.find((p) => p.at[1] > 70)!;
+    const mid = points.find((p) => Math.abs(p.at[1]) < 5)!;
+    expect(high.spacingM / mid.spacingM).toBeCloseTo(Math.cos((high.at[1] * Math.PI) / 180) / Math.cos((mid.at[1] * Math.PI) / 180), 6);
+    const lngs = points.filter((p) => p.at[1] === mid.at[1]).map((p) => p.at[0]);
+    expect(Math.max(...lngs) - Math.min(...lngs)).toBeLessThanOrEqual(360);
+    expect(wrapLng(190)).toBe(-170);
   });
 });

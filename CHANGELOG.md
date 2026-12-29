@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo (richiesta dell'utente, 2026-12-29): con il pannello alzato il centro (croce e punto delle previsioni) sale nella parte libera della mappa; a zoom mondiale le frecce restano della stessa misura sullo schermo (prima alle alte latitudini diventavano lunghissime); con vento debole sono più corte.
 - Cartina: confini di stato e di regione (richiesta dell'utente, 2026-12-29).
 - Meteo (richiesta dell'utente, 2026-12-29): coste, confini di stato e di regione; città principali anche sotto zoom 7; croce al centro della mappa e legenda a quattro colonne con nuvole, pioggia, neve e vento di quel punto, letti dai file della mappa già scaricati (la neve in mm d'acqua equivalente; il vento solo con le frecce accese).
 - Meteo (richiesta dell'utente, 2026-12-29): base bianco panna, mare compreso, e nuvole grigio freddo, sempre accese come pioggia e neve (circa 0,5 MB in più all'apertura); sul cursore le fasce di giorno, crepuscolo e notte del centro della vista; frecce del vento sottili e più lunghe, più spesse col vento forte, senza bordo, con colori leggibili sul chiaro.
