@@ -5,10 +5,10 @@ import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './ope
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
+import { daylightGradient, lightAt } from './daylight';
 
 const CACHE_MS = 30 * 60_000;
 const WIND_KEY = 'ae3d-meteo-wind';
-const CLOUD_KEY = 'ae3d-meteo-clouds';
 
 export interface MeteoPanelOptions {
   map: maplibregl.Map;
@@ -42,7 +42,6 @@ export class MeteoPanel {
   private readonly status: HTMLElement;
   private shown = 0;
   private wind = localStorage.getItem(WIND_KEY) === '1';
-  private clouds = localStorage.getItem(CLOUD_KEY) === '1';
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly snowKey: HTMLElement;
@@ -80,8 +79,12 @@ export class MeteoPanel {
     const legend = h('div', { class: 'meteo-legend' }, [
       h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS.at(-1)}+ mm/h`]),
       this.snowKey,
-      // Gli strati che si accendono a richiesta, su una riga loro.
-      h('span', { class: 'meteo-toggles' }, [this.cloudToggle(), this.windToggle()]),
+      // Seconda riga: nuvole e vento (il vento si accende a richiesta).
+      h('span', { class: 'meteo-toggles' }, [
+        // Dal panna del sereno al grigio del coperto, come sulla mappa.
+        h('span', { class: 'meteo-key' }, ['nuvole', h('i', { style: 'background:linear-gradient(90deg, #f8f0dd, #7687a3)' })]),
+        this.windToggle(),
+      ]),
     ]);
     // La maniglia è un pulsante (tocco, clic o Invio); tutta la testata si trascina.
     const grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Previsione oraria: alza o abbassa il pannello', 'aria-expanded': 'false' });
@@ -97,7 +100,10 @@ export class MeteoPanel {
     o.map.on('moveend', () => {
       if (this.open_ && this.pickModels()) void this.loadTimes();
       void this.loadPoint();
-      if (this.open_ && this.days.length) void this.follow();
+      if (this.open_ && this.days.length) {
+        this.paintDaylight();
+        void this.follow();
+      }
     });
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && this.open_) this.close();
@@ -112,17 +118,6 @@ export class MeteoPanel {
       this.wind = on;
       localStorage.setItem(WIND_KEY, on ? '1' : '0');
       this.o.layers.setWind(on);
-    });
-  }
-
-  /** Come il vento: il velo delle nuvole si scarica solo se acceso. */
-  private cloudToggle(): HTMLButtonElement {
-    this.o.layers.setClouds(this.clouds);
-    return this.layerToggle(['nuvole', // Dal verde del sereno al bianco del coperto, come sulla mappa.
-      h('i', { style: 'background:linear-gradient(90deg, #d5e3c4, #ffffff)' })], 'Copertura nuvolosa', this.clouds, (on) => {
-      this.clouds = on;
-      localStorage.setItem(CLOUD_KEY, on ? '1' : '0');
-      this.o.layers.setClouds(on);
     });
   }
 
@@ -295,8 +290,17 @@ export class MeteoPanel {
     const name = (date: string): string => (date === today ? 'oggi' : date === yesterday ? 'ieri' : dayName(date));
     this.tabs.replaceChildren(...this.days.map((d, k) => h('button', { type: 'button', class: 'meteo-day', 'aria-pressed': String(k === i), onclick: () => this.setDay(k) }, [name(d.date)])));
     this.tabs.children[i].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.paintDaylight();
     this.setHour(Math.max(0, from));
     this.renderDetail();
+  }
+
+  /** Fasce di giorno e notte sul cursore, per il centro della vista. */
+  private paintDaylight(): void {
+    const steps = this.days[this.day]?.steps;
+    if (!steps?.length) return;
+    const c = this.o.map.getCenter();
+    this.slider.style.setProperty('--daylight', daylightGradient(steps[0].time, steps[steps.length - 1].time, c.lat, c.lng));
   }
 
   private setHour(i: number): void {
@@ -305,7 +309,9 @@ export class MeteoPanel {
     const s = this.days[this.day]?.steps[this.hour];
     if (!s) return;
     const past = s.time.getTime() < Date.now() - 3_600_000 ? ' · passato' : '';
-    this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${past}`;
+    const c = this.o.map.getCenter();
+    const light = lightAt(s.time, c.lat, c.lng);
+    this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${light === 'giorno' ? '' : ` · ${light}`}${past}`;
     void this.o.layers.show(this.model, s.base);
     void this.follow();
   }
@@ -313,7 +319,7 @@ export class MeteoPanel {
   /** Dice se l'ora scelta è ancora in arrivo o è asciutta, poi prepara quella dopo. */
   private async follow(): Promise<void> {
     const mine = ++this.shown;
-    this.status.textContent = `Carico ${['pioggia', 'neve', ...(this.clouds ? ['nuvole'] : []), ...(this.wind ? ['vento'] : [])].join(', ')}…`;
+    this.status.textContent = this.wind ? 'Carico pioggia, neve, nuvole e vento…' : 'Carico pioggia, neve e nuvole…';
     this.status.classList.add('busy');
     await this.o.layers.ready();
     const wet = await this.o.layers.wet();

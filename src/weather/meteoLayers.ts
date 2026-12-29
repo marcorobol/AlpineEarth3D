@@ -18,12 +18,12 @@ export const RAIN_BREAKS = [0.1, 0.5, 1, 2, 4, 8, 15];
 export const RAIN_COLORS: Rgba[] = [[158, 210, 255, 0.55], [104, 175, 250, 0.65], [58, 132, 240, 0.72], [30, 92, 214, 0.78], [22, 60, 170, 0.83], [16, 36, 128, 0.88], [70, 16, 120, 0.9]];
 export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], [184, 154, 245, 0.76], [158, 118, 232, 0.82], [132, 84, 212, 0.86], [106, 54, 184, 0.9], [84, 30, 150, 0.92]];
 
-/** Copertura nuvolosa (%): velo bianco sul terreno verde, più coprente dove il cielo è più chiuso; sereno trasparente. */
+/** Copertura nuvolosa (%): velo grigio freddo sul terreno color panna, più coprente dove il cielo è più chiuso; sereno trasparente. */
 export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
-export const CLOUD_COLORS: Rgba[] = [[255, 255, 255, 0.18], [255, 255, 255, 0.3], [255, 255, 255, 0.42], [255, 255, 255, 0.52], [255, 255, 255, 0.62]];
+export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
-export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];
+export const WIND_STOPS: [number, string][] = [[0, '#5f6673'], [25, '#a87400'], [50, '#e8590c'], [75, '#d6162a'], [100, '#8a0f6b']];
 
 /** Coperture che seguono le richieste delle tessere (una sola mappa nell'app). */
 let masks: MeteoMasks | undefined;
@@ -66,7 +66,6 @@ export class MeteoLayers {
   private on = false;
   /** Il vento è la parte più pesante dei dati: si scarica solo se chiesto. */
   private windOn = false;
-  private cloudsOn = false;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
@@ -113,12 +112,6 @@ export class MeteoLayers {
     }
   }
 
-  setClouds(on: boolean): void {
-    this.cloudsOn = on;
-    if (on) this.drawing = this.draw();
-    else this.removeRaster(CLOUD);
-  }
-
   private removeRaster(id: string): void {
     if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(id)) this.map.removeSource(id);
@@ -132,7 +125,7 @@ export class MeteoLayers {
 
   private removeWind(): void {
     this.request++;
-    for (const id of [WIND, `${WIND}-casing`]) if (this.map.getLayer(id)) this.map.removeLayer(id);
+    if (this.map.getLayer(WIND)) this.map.removeLayer(WIND);
     if (this.map.getSource(WIND)) this.map.removeSource(WIND);
   }
 
@@ -171,7 +164,7 @@ export class MeteoLayers {
       if (domain) masks?.setDomain(l.getDomainBoundary(domain));
       this.raster(RAIN, 'precipitation');
       // Sotto pioggia e neve, che restano leggibili.
-      if (this.cloudsOn) this.raster(CLOUD, 'cloud_cover', RAIN);
+      this.raster(CLOUD, 'cloud_cover', RAIN);
       if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
       else this.removeRaster(SNOW);
       await this.drawWind();
@@ -183,7 +176,7 @@ export class MeteoLayers {
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
   async warm(base: string): Promise<void> {
     if (!this.on || !this.model) return;
-    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), ...(this.windOn ? ['wind_speed_10m'] : []), ...(this.cloudsOn ? ['cloud_cover'] : [])];
+    const variables = ['precipitation', ...(this.model.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : [])];
     // Se non riesce si caricherà al momento di mostrarlo.
     await Promise.all(variables.map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
   }
@@ -262,8 +255,8 @@ export class MeteoLayers {
       else this.map.addSource(WIND, { type: 'geojson', data });
       if (!this.map.getLayer(WIND)) {
         const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
-        this.map.addLayer({ id: `${WIND}-casing`, type: 'line', source: WIND, layout, paint: { 'line-color': '#111827', 'line-width': 3, 'line-opacity': 0.65 } }, this.beforeLayer());
-        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': 1.6 } }, this.beforeLayer());
+        const width: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['get', 'kmh'], 0, 0.7, 25, 1.1, 50, 1.8, 100, 3.2];
+        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': width } }, this.beforeLayer());
       }
     } catch (e) {
       if (req === this.request) this.notify(`Vento non disponibile (${e instanceof Error ? e.message : String(e)}).`);

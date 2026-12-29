@@ -6,17 +6,21 @@ type PaintValue = Parameters<maplibregl.Map['setPaintProperty']>[2];
 /** Strati nascosti con il meteo aperto: restano foto o cartina, rilievo, nomi e strade. */
 const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|contour|avalanche|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
 
-/** Base di un solo verde chiaro, perché i colori del meteo risaltino: distinto dal grigio delle nuvole, e con acqua e strade neutre (si confondevano con pioggia e vento). */
+/**
+ * Base di un solo bianco panna, mare e laghi compresi: il grigio freddo delle nuvole e i colori di pioggia, neve e vento
+ * risaltano. Strade e fiumi appena accennati.
+ */
+const CREAM = '#f8f0dd';
 const NEUTRAL: [layer: string, property: string, value: string | number][] = [
-  ['background', 'background-color', '#d5e3c4'],
-  ['topo-water', 'fill-color', '#bfc3c6'],
-  ['topo-waterway', 'line-color', '#a9aeb2'],
-  ['road-major', 'line-color', '#ffffff'],
-  ['road-major-casing', 'line-color', '#7f8d74'],
-  ['road-minor', 'line-color', '#ffffff'],
-  ['road-minor-casing', 'line-color', '#8c9a80'],
-  ['hillshade', 'hillshade-shadow-color', '#42583a'],
-  ['hillshade', 'hillshade-highlight-color', 'rgba(255, 255, 255, 0.15)'],
+  ['background', 'background-color', CREAM],
+  ['topo-water', 'fill-color', CREAM],
+  ['topo-waterway', 'line-color', '#e3d6b8'],
+  ['road-major', 'line-color', '#d3c19c'],
+  ['road-major-casing', 'line-color', '#d3c19c'],
+  ['road-minor', 'line-color', '#e4d7b9'],
+  ['road-minor-casing', 'line-color', '#e4d7b9'],
+  ['hillshade', 'hillshade-shadow-color', '#8a7556'],
+  ['hillshade', 'hillshade-highlight-color', 'rgba(255, 253, 244, 0.25)'],
 ];
 
 /** Nasconde il resto e mostra nomi e strade; `restore` rimette com'era. */
