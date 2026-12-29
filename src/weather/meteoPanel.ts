@@ -229,8 +229,11 @@ export class MeteoPanel {
 
   /** Con il meteo aperto il centro della mappa sta in mezzo alla parte libera sopra il pannello; chiuso torna a metà. */
   private fitCenter(): void {
+    const box = this.o.map.getContainer();
+    // Solo se il pannello è un foglio in basso (telefono): sul computer sta di lato e la mappa resta dov'è.
+    const sheet = this.root.offsetWidth >= box.clientWidth * 0.9;
     // Almeno 120 px di mappa sopra il pannello.
-    const want = this.open_ ? Math.min(this.root.offsetHeight, this.o.map.getContainer().clientHeight - 120) : 0;
+    const want = this.open_ && sheet ? Math.min(this.root.offsetHeight, box.clientHeight - 120) : 0;
     if (Math.abs(want - this.padding) < 3) return;
     this.padding = want;
     this.cross.style.marginTop = `${-13 - want / 2}px`;

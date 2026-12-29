@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo, computer: con il pannello di lato la mappa non si sposta più, croce e centro restano a metà schermo (segnalato dall'utente, 2026-12-30).
+
 ## 0.7.0 — 2026-12-30
 
 - Novità di versione (richiesta dell'utente, 2026-12-30): alla prima apertura di ogni versione una finestra elenca le modifiche dall'ultima aperta (note brevi in `src/releaseNotes.ts`); si riapre dal Menu, «Novità». Chi apre l'app per la prima volta non la vede.
