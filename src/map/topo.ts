@@ -260,7 +260,7 @@ export function applyTopoLook(map: MapLibreMap, topo: boolean, slope = false, li
   if (map.getLayer(TOPO_SLOPE_LAYER_ID)) map.setLayoutProperty(TOPO_SLOPE_LAYER_ID, 'visibility', 'none');
   if (map.getLayer('topo-landcover')) map.setPaintProperty('topo-landcover', 'fill-opacity', muted ? 0.12 : 1);
   if (map.getLayer('topo-landuse')) map.setPaintProperty('topo-landuse', 'fill-opacity', muted ? 0.3 : 1);
-  if (map.getLayer('label-peak')) map.setLayoutProperty('label-peak', 'text-size', topo ? 15.5 : 12.5);
+  if (map.getLayer('label-peak')) map.setLayoutProperty('label-peak', 'text-size', ['interpolate', ['linear'], ['zoom'], 9, topo ? 12 : 11, 13, topo ? 15.5 : 12.5]);
   if (map.getLayer('hut-name')) map.setLayoutProperty('hut-name', 'text-size', topo ? 12.5 : 11.5);
   for (const id of TOPO_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', topo ? 'visible' : 'none');
   if (map.getLayer('background')) map.setPaintProperty('background', 'background-color', muted ? TOPO_SLOPE_BACKGROUND : topo ? TOPO_BACKGROUND : PHOTO_BACKGROUND);

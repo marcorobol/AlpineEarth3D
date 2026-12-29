@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Nomi meno invadenti da lontano (richiesta dell'utente, 2026-12-30): cime solo le principali fino a zoom 11 (poi di più, tutte da 13), con seconda lingua e quota da zoom 11; cittadine da zoom 9 e paesi da 10, più distanziati, più piccoli e con un solo nome sotto zoom 11.
 - Meteo, computer: con il pannello di lato la mappa non si sposta più, croce e centro restano a metà schermo (segnalato dall'utente, 2026-12-30).
 
 ## 0.7.0 — 2026-12-30

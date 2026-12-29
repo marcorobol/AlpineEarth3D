@@ -41,6 +41,21 @@ const second = (peak: boolean): ExpressionSpecification => [
 /** Italiano e, sotto, il nome in lingua originale quando è diverso. */
 const NAME: ExpressionSpecification = ['concat', MAIN, ['case', ['==', second(false), ''], '', ['concat', '\n', second(false)]]];
 
+/**
+ * Da lontano pochi nomi (segnalato il 2026-12-30, a zoom 9–11 coprivano la mappa): solo le cime principali della
+ * propria cella (`rank` di OpenMapTiles) e, fra i luoghi, prima le città, poi le cittadine, i paesi da zoom 10.
+ */
+const peakFilter = (maxRank: number | null): ExpressionSpecification => [
+  'all',
+  ['has', 'name'],
+  ['in', ['get', 'class'], ['literal', ['peak', 'volcano', 'saddle']]],
+  ...(maxRank === null ? [] : [['<=', ['coalesce', ['get', 'rank'], 1], maxRank] as ExpressionSpecification]),
+];
+const placeFilter = (classes: string[]): ExpressionSpecification => ['in', ['get', 'class'], ['literal', classes]];
+const placeSize = (city: number, town: number, village: number): ExpressionSpecification => ['match', ['get', 'class'], 'city', city, 'town', town, village];
+/** Distanza minima attorno a ogni nome (px): da lontano più larga, così se ne vedono di meno. */
+const spread = (far: number, mid: number): ExpressionSpecification => ['step', ['zoom'], far, 11, mid, 13, 2];
+
 const REGULAR = ['Noto Sans Regular'];
 const BOLD = ['Noto Sans Bold'];
 const ITALIC = ['Noto Sans Italic'];
@@ -128,12 +143,14 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       source: LABELS_SOURCE_ID,
       'source-layer': 'place',
       minzoom: 7,
-      filter: ['in', ['get', 'class'], ['literal', ['city', 'town', 'village']]],
+      filter: ['step', ['zoom'], placeFilter(['city']), 9, placeFilter(['city', 'town']), 10, placeFilter(['city', 'town', 'village'])],
       layout: {
         visibility,
-        'text-field': NAME,
+        // Il doppio nome da zoom 11: da lontano occupava quattro righe.
+        'text-field': ['step', ['zoom'], MAIN, 11, NAME],
         'text-font': BOLD,
-        'text-size': ['match', ['get', 'class'], 'city', 17, 'town', 15, 13],
+        'text-size': ['step', ['zoom'], placeSize(15, 13, 11), 12, placeSize(17, 15, 13)],
+        'text-padding': spread(24, 10),
         'text-max-width': 8,
         'symbol-sort-key': ['match', ['get', 'class'], 'city', 0, 'town', 1, 2],
       },
@@ -198,18 +215,26 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       source: LABELS_SOURCE_ID,
       'source-layer': 'mountain_peak',
       minzoom: 9,
-      filter: ['all', ['has', 'name'], ['in', ['get', 'class'], ['literal', ['peak', 'volcano', 'saddle']]]],
+      filter: ['step', ['zoom'], peakFilter(1), 11, peakFilter(2), 12, peakFilter(3), 13, peakFilter(null)],
       layout: {
         visibility,
         // "▲ Piz Boè" e sotto la quota; i passi (saddle) senza triangolo.
+        // Da lontano solo il nome; seconda lingua e quota da zoom 11.
         'text-field': [
-          'format',
-          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN], { 'text-font': ['literal', BOLD] },
-          ['case', ['==', second(true), ''], '', ['concat', '\n', second(true)]], { 'font-scale': 0.88, 'text-font': ['literal', REGULAR] },
-          ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.82, 'text-font': ['literal', REGULAR] },
+          'step',
+          ['zoom'],
+          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN],
+          11,
+          [
+            'format',
+            ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN], { 'text-font': ['literal', BOLD] },
+            ['case', ['==', second(true), ''], '', ['concat', '\n', second(true)]], { 'font-scale': 0.88, 'text-font': ['literal', REGULAR] },
+            ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.82, 'text-font': ['literal', REGULAR] },
+          ],
         ],
         'text-font': BOLD,
-        'text-size': 12.5,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 13, 12.5],
+        'text-padding': spread(16, 8),
         // Sopra la cima se c'è posto, altrimenti sotto o di lato: nelle viste radenti le cime lontane si
         // affollano vicino all'orizzonte e con una sola posizione quasi tutte perdevano la collisione.
         'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right'],
