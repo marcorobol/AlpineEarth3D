@@ -9,6 +9,11 @@ import { daylightGradient, lightAt } from './daylight';
 
 const CACHE_MS = 30 * 60_000;
 const WIND_KEY = 'ae3d-meteo-wind';
+/**
+ * Ore scaricate insieme. Misurato il 2026-12-30: un giorno in 10 s con 2, 6–7 s con 4, instabile con 6; il server è
+ * HTTP/1.1, quindi il browser apre al più 6 connessioni e ne restano per l'ora guardata.
+ */
+const PARALLEL_HOURS = 4;
 
 export interface MeteoPanelOptions {
   map: maplibregl.Map;
@@ -46,6 +51,8 @@ export class MeteoPanel {
   private buffered = new Set<string>();
   private bufferKey = '';
   private buffering: AbortController | null = null;
+  /** L'ora guardata sta ancora arrivando: nessun nuovo scaricamento in anticipo. */
+  private loading = false;
   /** Margine in basso dato alla mappa quanto è alto il pannello, perché il centro (la croce) resti in vista. */
   private padding = 0;
   private cross!: HTMLElement;
@@ -364,7 +371,7 @@ export class MeteoPanel {
     this.paintBuffer();
   }
 
-  /** Scarica le ore del giorno da quella mostrata in avanti, due alla volta; con «risparmio dati» solo le prossime tre. */
+  /** Scarica le ore del giorno da quella mostrata in avanti, quattro alla volta; con «risparmio dati» solo le prossime tre. */
   private async fillBuffer(): Promise<void> {
     this.checkBuffer();
     if (this.buffering) return;
@@ -375,6 +382,8 @@ export class MeteoPanel {
     const worker = async (): Promise<void> => {
       for (let s = next(); s && !run.signal.aborted; s = next()) {
         taken.add(s.file);
+        // Precedenza all'ora sullo schermo (es. cursore spostato più avanti di quanto è pronto).
+        while (this.loading && !run.signal.aborted) await new Promise((done) => window.setTimeout(done, 100));
         try {
           await this.o.layers.prefetch(s.file, run.signal);
         } catch {
@@ -384,7 +393,7 @@ export class MeteoPanel {
         if (!run.signal.aborted) this.markBuffered(s.file);
       }
     };
-    await Promise.all([worker(), worker()]);
+    await Promise.all(Array.from({ length: PARALLEL_HOURS }, worker));
     if (this.buffering === run) this.buffering = null;
   }
 
@@ -426,12 +435,14 @@ export class MeteoPanel {
     const mine = ++this.shown;
     this.status.textContent = this.wind ? 'Carico pioggia, neve, nuvole e vento…' : 'Carico pioggia, neve e nuvole…';
     this.status.classList.add('busy');
+    this.loading = true;
     this.writeHere(null);
     await this.o.layers.ready();
     const c = this.o.map.getCenter();
     const [wet, here] = await Promise.all([this.o.layers.wet(), this.o.layers.valuesAt(c.lng, c.lat)]);
     if (mine !== this.shown || !this.open_) return;
     this.status.classList.remove('busy');
+    this.loading = false;
     this.writeHere(here);
     this.status.textContent = wet === false ? 'Nessuna pioggia né neve attorno al centro della vista' : '';
     const shownStep = this.days[this.day]?.steps[this.hour];

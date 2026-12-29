@@ -330,15 +330,40 @@ function hutIcon(): ImageData | null {
   return g.getImageData(0, 0, size, size);
 }
 
+/** Triangolo delle cime: scuro con bordo chiaro, si legge sulle foto e sulla cartina. */
+function peakIcon(): ImageData | null {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas');
+  c.width = 26;
+  c.height = 24;
+  const g = c.getContext('2d');
+  if (!g) return null;
+  g.beginPath();
+  g.moveTo(13, 3);
+  g.lineTo(23, 20);
+  g.lineTo(3, 20);
+  g.closePath();
+  g.lineJoin = 'round';
+  g.lineWidth = 3.5;
+  g.strokeStyle = '#ffffff';
+  g.stroke();
+  g.fillStyle = '#20262d';
+  g.fill();
+  return g.getImageData(0, 0, c.width, c.height);
+}
+
 /** Registra le icone subito e dopo ogni cambio di stile (che le azzera), prima che i simboli le chiedano. */
 export function registerTopoImages(map: MapLibreMap): void {
+  const icons = { 'hut-icon': hutIcon, 'peak-icon': peakIcon };
   const add = (): void => {
-    if (map.hasImage('hut-icon')) return;
-    const img = hutIcon();
-    if (img) map.addImage('hut-icon', img, { pixelRatio: 2 });
+    for (const [id, draw] of Object.entries(icons)) {
+      if (map.hasImage(id)) continue;
+      const img = draw();
+      if (img) map.addImage(id, img, { pixelRatio: 2 });
+    }
   };
   map.on('styledata', add);
   map.on('styleimagemissing', (e) => {
-    if (e.id === 'hut-icon') add();
+    if (e.id in icons) add();
   });
 }

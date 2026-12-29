@@ -73,7 +73,9 @@ export function compileLabelRules(layers: LayerSpecification[]): Rule[] {
         kind: 'label',
         text: (f) => {
           const v = text(f) as { toString(): string } | string | null;
-          return v === null || v === undefined ? '' : typeof v === 'string' ? v : v.toString();
+          const s = v === null || v === undefined ? '' : typeof v === 'string' ? v : v.toString();
+          // Qui l'icona delle cime non si disegna: il triangolo torna nel testo, su una riga sua.
+          return l.id === 'label-peak' && s && f.properties.class !== 'saddle' ? `▲\n${s}` : s;
         },
         size: (f) => Number(size(f)) || 12,
         color: (f) => cssColor(color(f), '#ffffff'),

@@ -43,7 +43,7 @@ const NAME: ExpressionSpecification = ['concat', MAIN, ['case', ['==', second(fa
 
 /**
  * Da lontano pochi nomi (segnalato il 2026-12-30, a zoom 9–11 coprivano la mappa): solo le cime principali della
- * propria cella (`rank` di OpenMapTiles) e, fra i luoghi, prima le città, poi le cittadine, i paesi da zoom 10.
+ * propria cella (`rank` di OpenMapTiles) e, fra i luoghi, prima le città, poi le cittadine, i paesi da zoom 9.
  */
 const peakFilter = (maxRank: number | null): ExpressionSpecification => [
   'all',
@@ -143,14 +143,14 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       source: LABELS_SOURCE_ID,
       'source-layer': 'place',
       minzoom: 7,
-      filter: ['step', ['zoom'], placeFilter(['city']), 9, placeFilter(['city', 'town']), 10, placeFilter(['city', 'town', 'village'])],
+      filter: ['step', ['zoom'], placeFilter(['city']), 8, placeFilter(['city', 'town']), 9, placeFilter(['city', 'town', 'village'])],
       layout: {
         visibility,
         // Il doppio nome da zoom 11: da lontano occupava quattro righe.
         'text-field': ['step', ['zoom'], MAIN, 11, NAME],
         'text-font': BOLD,
         'text-size': ['step', ['zoom'], placeSize(15, 13, 11), 12, placeSize(17, 15, 13)],
-        'text-padding': spread(24, 10),
+        'text-padding': spread(14, 7),
         'text-max-width': 8,
         'symbol-sort-key': ['match', ['get', 'class'], 'city', 0, 'town', 1, 2],
       },
@@ -215,30 +215,32 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
       source: LABELS_SOURCE_ID,
       'source-layer': 'mountain_peak',
       minzoom: 9,
-      filter: ['step', ['zoom'], peakFilter(1), 11, peakFilter(2), 12, peakFilter(3), 13, peakFilter(null)],
+      filter: ['step', ['zoom'], peakFilter(2), 11, peakFilter(3), 12, peakFilter(null)],
       layout: {
         visibility,
-        // "▲ Piz Boè" e sotto la quota; i passi (saddle) senza triangolo.
+        // Il triangolo è un'icona posata sulla vetta; nome, seconda lingua e quota su righe centrate sotto (o sopra).
+        'icon-image': ['match', ['get', 'class'], 'saddle', '', 'peak-icon'],
+        'icon-size': ['interpolate', ['linear'], ['zoom'], 9, 0.8, 13, 1],
         // Da lontano solo il nome; seconda lingua e quota da zoom 11.
         'text-field': [
           'step',
           ['zoom'],
-          ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN],
+          MAIN,
           11,
           [
             'format',
-            ['concat', ['match', ['get', 'class'], 'saddle', '', '▲ '], MAIN], { 'text-font': ['literal', BOLD] },
+            MAIN, { 'text-font': ['literal', BOLD] },
             ['case', ['==', second(true), ''], '', ['concat', '\n', second(true)]], { 'font-scale': 0.88, 'text-font': ['literal', REGULAR] },
             ['case', ['has', 'ele'], ['concat', '\n', ['to-string', ['get', 'ele']], ' m'], ''], { 'font-scale': 0.82, 'text-font': ['literal', REGULAR] },
           ],
         ],
         'text-font': BOLD,
         'text-size': ['interpolate', ['linear'], ['zoom'], 9, 11, 13, 12.5],
-        'text-padding': spread(16, 8),
-        // Sopra la cima se c'è posto, altrimenti sotto o di lato: nelle viste radenti le cime lontane si
-        // affollano vicino all'orizzonte e con una sola posizione quasi tutte perdevano la collisione.
-        'text-variable-anchor': ['bottom', 'top', 'left', 'right', 'bottom-left', 'bottom-right'],
-        'text-radial-offset': 0.2,
+        'text-padding': spread(9, 5),
+        // Sotto il triangolo se c'è posto, altrimenti sopra: nelle viste radenti le cime lontane si affollano vicino
+        // all'orizzonte e con una sola posizione quasi tutte perdevano la collisione.
+        'text-variable-anchor': ['top', 'bottom'],
+        'text-radial-offset': 0.55,
         'text-max-width': 9,
         // Le più alte vincono le collisioni. Il rank di OpenMapTiles vale solo dentro la propria cella:
         // misurato 2026-12-08 da Piz Boè verso sud (pitch 85°) Punta Penia (rank 1) perdeva contro il Gran Vernel.

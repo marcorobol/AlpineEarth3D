@@ -2,7 +2,9 @@
 
 ## Non rilasciato
 
-- Nomi meno invadenti da lontano (richiesta dell'utente, 2026-12-30): cime solo le principali fino a zoom 11 (poi di più, tutte da 13), con seconda lingua e quota da zoom 11; cittadine da zoom 9 e paesi da 10, più distanziati, più piccoli e con un solo nome sotto zoom 11.
+- Nomi meno invadenti da lontano (richiesta dell'utente, 2026-12-30): fino a zoom 11 le cime principali (di più da 11, tutte da 12) con il solo nome; cittadine da zoom 8 e paesi da 9, più distanziati e piccoli, con un solo nome sotto zoom 11.
+- Cime: il triangolo è un'icona posata sulla vetta, con nome e quota centrati sotto o sopra (richiesta dell'utente, 2026-12-30).
+- Meteo più svelto (richiesta dell'utente, 2026-12-30): le ore si scaricano quattro alla volta invece di due (in questa rete un giorno in circa 6 s invece di 10), con precedenza all'ora guardata. La libreria legge già in parallelo componenti del vento e variabili.
 - Meteo, computer: con il pannello di lato la mappa non si sposta più, croce e centro restano a metà schermo (segnalato dall'utente, 2026-12-30).
 
 ## 0.7.0 — 2026-12-30
