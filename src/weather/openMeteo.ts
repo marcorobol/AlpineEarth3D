@@ -50,10 +50,10 @@ export function rateLimit(reason: string, now: number): { until: number; text: s
   return { until: now + 65_000, text: 'troppe richieste a Open-Meteo in un minuto, riprova tra poco' };
 }
 
-export async function fetchForecast(points: Point[], vars: readonly string[], days: number, pastDays = 0, signal?: AbortSignal): Promise<Hourly[]> {
+export async function fetchForecast(points: Point[], vars: readonly string[], days: number, pastDays = 0, signal?: AbortSignal, extra = ''): Promise<Hourly[]> {
   // Superato un limite non si insiste: nessuna richiesta finché non è passato.
   if (Date.now() < blockedUntil) throw new Error('limite di richieste Open-Meteo raggiunto, riprova più tardi');
-  const res = await fetch(forecastUrl(points, vars, days, pastDays), { signal: signal ?? AbortSignal.timeout(20_000) });
+  const res = await fetch(forecastUrl(points, vars, days, pastDays) + extra, { signal: signal ?? AbortSignal.timeout(20_000) });
   if (res.status === 429) {
     const body = (await res.json().catch(() => ({}))) as { reason?: string };
     const limit = rateLimit(body.reason ?? '', Date.now());
@@ -145,4 +145,26 @@ export function weatherSymbol(code: number): [string, string] {
   if (code === 3) return ['☁️', 'coperto'];
   if (code === 2) return ['⛅', 'variabile'];
   return ['☀️', 'sereno'];
+}
+
+/** Variabili del punto sotto la croce, mostrate nella legenda. */
+export const NOW_VARS = ['cloud_cover', 'precipitation', 'snowfall', 'wind_speed_10m', 'wind_direction_10m'] as const;
+
+/** Nome del modello nell'API delle previsioni, dove è diverso da quello delle mappe. */
+export const apiModel = (id: string): string => (id === 'metno_nordic_pp' ? 'metno_nordic' : id);
+
+export interface PointNow {
+  cloud: number | null;
+  rain: number | null;
+  snow: number | null;
+  wind: number | null;
+  windDir: number | null;
+}
+
+/** Valori all'istante `time` (serie richiesta con `timeformat=unixtime`); null se l'ora non c'è. */
+export function pointAt(h: Hourly, time: Date): PointNow | null {
+  const i = (h.time as unknown as number[]).indexOf(Math.round(time.getTime() / 1000));
+  if (i < 0) return null;
+  const v = (k: string): number | null => h.values[k]?.[i] ?? null;
+  return { cloud: v('cloud_cover'), rain: v('precipitation'), snow: v('snowfall'), wind: v('wind_speed_10m'), windDir: v('wind_direction_10m') };
 }

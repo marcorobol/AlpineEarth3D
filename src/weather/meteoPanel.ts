@@ -1,7 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
-import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
+import { apiModel, byDay, fetchForecast, NOW_VARS, pointAt, POINT_VARS, weatherSymbol, type Day, type Hourly } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
@@ -44,7 +44,11 @@ export class MeteoPanel {
   private wind = localStorage.getItem(WIND_KEY) === '1';
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
-  private readonly snowKey: HTMLElement;
+  private readonly values: Record<'cloud' | 'rain' | 'snow' | 'wind', HTMLElement>;
+  private readonly snowRamp: HTMLElement;
+  /** Serie oraria del punto sotto la croce, per il modello mostrato. */
+  private here: { key: string; at: number; data: Hourly } | null = null;
+  private hereKey = '';
   private readonly grip: HTMLElement;
   private model: Model = MODELS[0];
   private readonly select: HTMLSelectElement;
@@ -75,16 +79,16 @@ export class MeteoPanel {
       this.day = 0;
       void this.loadTimes();
     });
-    this.snowKey = h('span', { class: 'meteo-key' }, []);
+    // Legenda e valore del punto sotto la croce, una colonna per strato; quella del vento accende le frecce.
+    this.values = { cloud: h('b', {}, ['–']), rain: h('b', {}, ['–']), snow: h('b', {}, ['–']), wind: h('b', {}, ['–']) };
+    const bar = (css: string): HTMLElement => h('i', { style: `background:${css}` });
+    this.snowRamp = h('small', {}, []);
+    const column = (name: string, value: HTMLElement, scale: HTMLElement[]): HTMLElement => h('span', { class: 'meteo-col' }, [h('span', {}, [name]), value, ...scale]);
     const legend = h('div', { class: 'meteo-legend' }, [
-      h('span', { class: 'meteo-key' }, ['pioggia', h('i', { style: `background:${ramp(RAIN_COLORS)}` }), `${RAIN_BREAKS.at(-1)}+ mm/h`]),
-      this.snowKey,
-      // Seconda riga: nuvole e vento (il vento si accende a richiesta).
-      h('span', { class: 'meteo-toggles' }, [
-        // Dal panna del sereno al grigio del coperto, come sulla mappa.
-        h('span', { class: 'meteo-key' }, ['nuvole', h('i', { style: 'background:linear-gradient(90deg, #f8f0dd, #7687a3)' })]),
-        this.windToggle(),
-      ]),
+      column('nuvole', this.values.cloud, [bar('linear-gradient(90deg, #f8f0dd, #7687a3)'), h('small', {}, ['0–100%'])]),
+      column('pioggia', this.values.rain, [bar(ramp(RAIN_COLORS)), h('small', {}, [`fino a ${RAIN_BREAKS.at(-1)}+ mm/h`])]),
+      column('neve', this.values.snow, [bar(ramp(SNOW_COLORS)), this.snowRamp]),
+      this.windToggle(),
     ]);
     // La maniglia è un pulsante (tocco, clic o Invio); tutta la testata si trascina.
     const grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Previsione oraria: alza o abbassa il pannello', 'aria-expanded': 'false' });
@@ -95,6 +99,8 @@ export class MeteoPanel {
     ]);
     this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.slider]), this.status, legend, this.tabs, this.detail]);
     this.drag(head, grip);
+    // Il punto delle previsioni: il centro della mappa.
+    o.map.getContainer().append(h('div', { class: 'meteo-cross', 'aria-hidden': 'true' }));
     // Sul telefono il pannello arriva in fondo: la riga delle attribuzioni sale sopra, di quanto è alto.
     new ResizeObserver(() => document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`)).observe(this.root);
     o.map.on('moveend', () => {
@@ -102,6 +108,7 @@ export class MeteoPanel {
       void this.loadPoint();
       if (this.open_ && this.days.length) {
         this.paintDaylight();
+        void this.showHere();
         void this.follow();
       }
     });
@@ -110,26 +117,57 @@ export class MeteoPanel {
     });
   }
 
-  /** La voce «vento» della legenda è anche l'interruttore delle frecce: spente, i loro dati non si scaricano. */
+  /** La colonna del vento è anche l'interruttore delle frecce: spente, i dati della mappa non si scaricano. */
   private windToggle(): HTMLButtonElement {
     this.o.layers.setWind(this.wind);
-    const ramp = h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` });
-    return this.layerToggle(['vento', ramp, '100 km/h'], 'Frecce del vento', this.wind, (on) => {
-      this.wind = on;
-      localStorage.setItem(WIND_KEY, on ? '1' : '0');
-      this.o.layers.setWind(on);
-    });
-  }
-
-  private layerToggle(content: (string | HTMLElement)[], label: string, on: boolean, change: (on: boolean) => void): HTMLButtonElement {
-    const b = h('button', { type: 'button', class: 'meteo-key meteo-toggle', 'aria-pressed': String(on), 'aria-label': label }, content);
+    const scale = h('small', {}, [this.wind ? 'frecce accese' : 'tocca: frecce']);
+    const b = h('button', { type: 'button', class: 'meteo-col meteo-toggle', 'aria-pressed': String(this.wind), 'aria-label': 'Frecce del vento' }, [
+      h('span', {}, ['vento']),
+      this.values.wind,
+      h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }),
+      scale,
+    ]);
     b.addEventListener('click', () => {
-      const next = b.getAttribute('aria-pressed') !== 'true';
-      b.setAttribute('aria-pressed', String(next));
-      change(next);
+      this.wind = !this.wind;
+      localStorage.setItem(WIND_KEY, this.wind ? '1' : '0');
+      b.setAttribute('aria-pressed', String(this.wind));
+      scale.textContent = this.wind ? 'frecce accese' : 'tocca: frecce';
+      this.o.layers.setWind(this.wind);
       if (this.days.length) void this.follow();
     });
     return b;
+  }
+
+  /** Valori del punto al centro della vista, per il modello e l'ora mostrati (una richiesta per punto, 30 minuti). */
+  private async showHere(): Promise<void> {
+    const step = this.days[this.day]?.steps[this.hour];
+    if (!this.open_ || !step) return;
+    const c = this.o.map.getCenter();
+    const key = `${this.model.id}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`;
+    this.hereKey = key;
+    if (this.here?.key !== key || Date.now() - this.here.at > CACHE_MS) {
+      this.writeHere(null);
+      try {
+        const elevation = await this.o.elevationAt(c.lng, c.lat);
+        const [data] = await fetchForecast([{ lat: c.lat, lng: c.lng, elevation }], NOW_VARS, 7, 1, undefined, `&models=${apiModel(this.model.id)}&timeformat=unixtime`);
+        if (key !== this.hereKey) return;
+        this.here = { key, at: Date.now(), data };
+      } catch {
+        return;
+      }
+    }
+    // Nel frattempo l'ora può essere cambiata.
+    const now = this.days[this.day]?.steps[this.hour];
+    if (now && this.here) this.writeHere(pointAt(this.here.data, now.time));
+  }
+
+  private writeHere(p: ReturnType<typeof pointAt>): void {
+    const num = (v: number): string => v.toLocaleString('it-IT', { maximumFractionDigits: v < 10 ? 1 : 0 });
+    const text = (v: number | null | undefined, unit: string): string => (v === null || v === undefined ? '–' : `${num(v)}${unit}`);
+    this.values.cloud.textContent = text(p?.cloud, '%');
+    this.values.rain.textContent = text(p?.rain, ' mm');
+    this.values.snow.textContent = text(p?.snow, ' cm');
+    this.values.wind.textContent = `${text(p?.wind === null || p?.wind === undefined ? p?.wind : Math.round(p.wind), ' km/h')}${p && p.wind !== null ? ` ${compass(p.windDir)}` : ''}`;
   }
 
   get isOpen(): boolean {
@@ -252,7 +290,7 @@ export class MeteoPanel {
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
     this.tabs.replaceChildren();
-    this.snowKey.replaceChildren(...(this.model.snow ? ['neve', h('i', { style: `background:${ramp(SNOW_COLORS)}` })] : ['neve non distinta']));
+    this.snowRamp.textContent = this.model.snow ? 'per ora' : 'in mappa non distinta';
     try {
       const id = this.model.id;
       const newest = fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) }).then(async (res) => {
@@ -313,6 +351,7 @@ export class MeteoPanel {
     const light = lightAt(s.time, c.lat, c.lng);
     this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${light === 'giorno' ? '' : ` · ${light}`}${past}`;
     void this.o.layers.show(this.model, s.base);
+    void this.showHere();
     void this.follow();
   }
 
