@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { arrowLines, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay } from '../src/weather/maps';
-import { apiModel, byDay, forecastUrl, parseForecast, pointAt, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
+import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
 describe('Open-Meteo', () => {
@@ -81,14 +81,5 @@ describe('zona dei dati', () => {
     expect(padded([-200, -89, 10, 89], 0)).toEqual([-180, -85, 10, 85]);
     expect(contains(padded([10, 45, 12, 47]), [10.2, 45.2, 12.2, 47])).toBe(true);
     expect(contains([10, 45, 12, 47], [9, 45, 12, 47])).toBe(false);
-  });
-});
-
-describe('valori del punto', () => {
-  it('prende l’ora giusta e il nome del modello nell’API', () => {
-    const h = { time: [1_800_000, 1_803_600] as unknown as string[], values: { cloud_cover: [10, 80], precipitation: [0, 0.4] } };
-    expect(pointAt(h, new Date(1_803_600_000))).toEqual({ cloud: 80, rain: 0.4, snow: null, wind: null, windDir: null });
-    expect(pointAt(h, new Date(0))).toBeNull();
-    expect(apiModel('metno_nordic_pp')).toBe('metno_nordic');
   });
 });

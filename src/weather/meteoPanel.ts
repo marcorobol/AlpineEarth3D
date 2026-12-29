@@ -1,8 +1,8 @@
 import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
-import { apiModel, byDay, fetchForecast, NOW_VARS, pointAt, POINT_VARS, weatherSymbol, type Day, type Hourly } from './openMeteo';
-import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
+import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
+import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers, type PointValues } from './meteoLayers';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
 import { daylightGradient, lightAt } from './daylight';
@@ -46,9 +46,6 @@ export class MeteoPanel {
   private readonly detail: HTMLElement;
   private readonly values: Record<'cloud' | 'rain' | 'snow' | 'wind', HTMLElement>;
   private readonly snowRamp: HTMLElement;
-  /** Serie oraria del punto sotto la croce, per il modello mostrato. */
-  private here: { key: string; at: number; data: Hourly } | null = null;
-  private hereKey = '';
   private readonly grip: HTMLElement;
   private model: Model = MODELS[0];
   private readonly select: HTMLSelectElement;
@@ -108,7 +105,6 @@ export class MeteoPanel {
       void this.loadPoint();
       if (this.open_ && this.days.length) {
         this.paintDaylight();
-        void this.showHere();
         void this.follow();
       }
     });
@@ -138,36 +134,16 @@ export class MeteoPanel {
     return b;
   }
 
-  /** Valori del punto al centro della vista, per il modello e l'ora mostrati (una richiesta per punto, 30 minuti). */
-  private async showHere(): Promise<void> {
-    const step = this.days[this.day]?.steps[this.hour];
-    if (!this.open_ || !step) return;
-    const c = this.o.map.getCenter();
-    const key = `${this.model.id}/${c.lat.toFixed(2)}/${c.lng.toFixed(2)}`;
-    this.hereKey = key;
-    if (this.here?.key !== key || Date.now() - this.here.at > CACHE_MS) {
-      this.writeHere(null);
-      try {
-        const elevation = await this.o.elevationAt(c.lng, c.lat);
-        const [data] = await fetchForecast([{ lat: c.lat, lng: c.lng, elevation }], NOW_VARS, 7, 1, undefined, `&models=${apiModel(this.model.id)}&timeformat=unixtime`);
-        if (key !== this.hereKey) return;
-        this.here = { key, at: Date.now(), data };
-      } catch {
-        return;
-      }
-    }
-    // Nel frattempo l'ora può essere cambiata.
-    const now = this.days[this.day]?.steps[this.hour];
-    if (now && this.here) this.writeHere(pointAt(this.here.data, now.time));
-  }
-
-  private writeHere(p: ReturnType<typeof pointAt>): void {
+  /** Valori del punto sotto la croce; null finché l'ora non è arrivata. */
+  private writeHere(p: PointValues | null): void {
     const num = (v: number): string => v.toLocaleString('it-IT', { maximumFractionDigits: v < 10 ? 1 : 0 });
     const text = (v: number | null | undefined, unit: string): string => (v === null || v === undefined ? '–' : `${num(v)}${unit}`);
-    this.values.cloud.textContent = text(p?.cloud, '%');
+    const whole = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : Math.round(v));
+    this.values.cloud.textContent = text(whole(p?.cloud), '%');
     this.values.rain.textContent = text(p?.rain, ' mm');
-    this.values.snow.textContent = text(p?.snow, ' cm');
-    this.values.wind.textContent = `${text(p?.wind === null || p?.wind === undefined ? p?.wind : Math.round(p.wind), ' km/h')}${p && p.wind !== null ? ` ${compass(p.windDir)}` : ''}`;
+    // Nei file la neve è in millimetri d'acqua equivalente.
+    this.values.snow.textContent = text(p?.snow, ' mm');
+    this.values.wind.textContent = `${text(whole(p?.wind), ' km/h')}${p && p.wind !== null ? ` ${compass(p.windDir)}` : ''}`;
   }
 
   get isOpen(): boolean {
@@ -290,7 +266,7 @@ export class MeteoPanel {
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
     this.tabs.replaceChildren();
-    this.snowRamp.textContent = this.model.snow ? 'per ora' : 'in mappa non distinta';
+    this.snowRamp.textContent = this.model.snow ? 'acqua equivalente' : 'non distinta';
     try {
       const id = this.model.id;
       const newest = fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) }).then(async (res) => {
@@ -351,7 +327,6 @@ export class MeteoPanel {
     const light = lightAt(s.time, c.lat, c.lng);
     this.when.textContent = `${dayName(this.days[this.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${light === 'giorno' ? '' : ` · ${light}`}${past}`;
     void this.o.layers.show(this.model, s.base);
-    void this.showHere();
     void this.follow();
   }
 
@@ -360,10 +335,13 @@ export class MeteoPanel {
     const mine = ++this.shown;
     this.status.textContent = this.wind ? 'Carico pioggia, neve, nuvole e vento…' : 'Carico pioggia, neve e nuvole…';
     this.status.classList.add('busy');
+    this.writeHere(null);
     await this.o.layers.ready();
-    const wet = await this.o.layers.wet();
+    const c = this.o.map.getCenter();
+    const [wet, here] = await Promise.all([this.o.layers.wet(), this.o.layers.valuesAt(c.lng, c.lat)]);
     if (mine !== this.shown || !this.open_) return;
     this.status.classList.remove('busy');
+    this.writeHere(here);
     this.status.textContent = wet === false ? 'Nessuna pioggia né neve attorno al centro della vista' : '';
     const next = this.days[this.day]?.steps[this.hour + 1];
     if (next) await this.o.layers.warm(next.base);

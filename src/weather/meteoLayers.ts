@@ -59,6 +59,14 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
   return lib;
 }
 
+export interface PointValues {
+  cloud: number | null;
+  rain: number | null;
+  snow: number | null;
+  wind: number | null;
+  windDir: number | null;
+}
+
 /** Pioggia, neve e vento stesi sul terreno per un modello e un istante. */
 export class MeteoLayers {
   private model?: Model;
@@ -214,6 +222,27 @@ export class MeteoLayers {
     const points: [number, number][] = [];
     for (let j = -half; j <= half; j++) for (let i = -half; i <= half; i++) points.push([(x0 + i) * dLng, (y0 + j) * dLat]);
     return { points, spacing };
+  }
+
+  /**
+   * Valori nel punto, dai file già scaricati per la mappa (la stessa cella che si vede colorata): nessuna richiesta in più.
+   * null dove il dato non c'è: neve non distinta dal modello, vento con le frecce spente.
+   */
+  async valuesAt(lng: number, lat: number): Promise<PointValues> {
+    const read = async (variable: string, shown: boolean): Promise<{ value: number; direction?: number } | null> => {
+      if (!this.on || !shown) return null;
+      const { lib: l } = await load();
+      const v = await l.getValueFromLatLong(lat, lng, `om://${fieldUrl(this.base, variable)}&interpolation=nearest`).catch(() => null);
+      return v && Number.isFinite(v.value) ? v : null;
+    };
+    const [cloud, rain, snow, wind] = await Promise.all([
+      read('cloud_cover', true),
+      read('precipitation', true),
+      read('snowfall_water_equivalent', Boolean(this.model?.snow)),
+      read('wind_speed_10m', this.windOn),
+    ]);
+    // Il vento dei file è in m/s.
+    return { cloud: cloud?.value ?? null, rain: rain?.value ?? null, snow: snow?.value ?? null, wind: wind ? wind.value * 3.6 : null, windDir: wind?.direction ?? null };
   }
 
   private raster(id: string, variable: string, under?: string): void {

@@ -45,7 +45,7 @@ const LANDCOVER: ExpressionSpecification = [
 /** Ombreggiatura dall'alto che annerisce le pendenze forti: solo nella mappa topografica. */
 export const TOPO_SLOPE_LAYER_ID = 'topo-slope';
 
-export const TOPO_LAYER_IDS = ['topo-landcover', 'topo-landuse', 'topo-water', 'topo-waterway'] as const;
+export const TOPO_LAYER_IDS = ['topo-landcover', 'topo-landuse', 'topo-water', 'topo-waterway', 'topo-region', 'topo-border'] as const;
 
 export function topoLayers(visible: boolean): LayerSpecification[] {
   const layout = { visibility: visible ? 'visible' : 'none' } as const;
@@ -71,6 +71,9 @@ export function topoLayers(visible: boolean): LayerSpecification[] {
       layout,
       paint: { 'line-color': '#5fa8e8', 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.6, 16, 2.2] },
     },
+    // Confini di regione (tratteggiati) e di stato, come nelle carte.
+    { id: 'topo-region', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', minzoom: 5, filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]], layout, paint: { 'line-color': '#7a4f86', 'line-opacity': 0.7, 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.7, 14, 1.8], 'line-dasharray': [4, 2] } },
+    { id: 'topo-border', type: 'line', source: LABELS_SOURCE_ID, 'source-layer': 'boundary', filter: ['all', ['==', ['get', 'admin_level'], 2], ['!=', ['get', 'maritime'], 1]], layout, paint: { 'line-color': '#5c3566', 'line-opacity': 0.85, 'line-width': ['interpolate', ['linear'], ['zoom'], 3, 1, 14, 3] } },
   ];
 }
 
