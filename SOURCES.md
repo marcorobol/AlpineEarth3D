@@ -576,3 +576,7 @@ Verificato il 2026-12-28. FATTO: il sito legge dall'indirizzo `x`, `y`, `z`, `ep
 ## Itinerari di scialpinismo dei club alpini (repository di Skitourenguru)
 
 Verificato il 2026-12-28 su https://github.com/skitourenguru/Routes (README). FATTO, licenze per cartella: Austria (con Alto Adige e Baviera) © ÖAV, DAV, AVS, CC BY-ND 4.0; Switzerland da swisstopo e SAC, condizioni OGD di swisstopo; France © Petzl Foundation e Skitourenguru, CC BY-ND 4.0 (il README raccomanda di lisciare le geometrie: non si fa, sarebbe un adattamento non ripubblicabile); Italy licenza privata di Skitourenguru, ripubblicazione vietata senza consenso: NON usata. I dati completi elaborati da Skitourenguru (con indici di rischio) sono solo per uso privato non commerciale: non usati. IPOTESI: la conversione in tessere vettoriali è un cambio di formato ammesso da CC BY-ND 4.0 (art. 2(a)(4)), non un adattamento. Scaricati i sei GeoJSON delle tre cartelle (circa 44 MB, fuori da Git). Rigenerare: `npm run tiles:club -- data/raw/skitourenguru data/tiles/club-ski.pmtiles`.
+
+## Meteo: ICON-CH1
+
+FATTO, verificato il 2026-12-30: `https://openmeteo.s3.amazonaws.com/data_spatial/meteoswiss_icon_ch1/latest.json` risponde, con 34 istanti orari (circa 33 ore), `precipitation`, `cloud_cover`, vento (componenti u/v) e senza `snowfall_water_equivalent`. Modello di MeteoSvizzera a 1 km distribuito da Open-Meteo (stesse condizioni degli altri, CC BY 4.0).

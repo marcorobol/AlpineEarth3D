@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo: modello ICON-CH1 di MeteoSvizzera (1 km, circa 33 ore) sulle Alpi, dal menu dei modelli (richiesta dell'utente, 2026-12-30). La neve non è distinta.
+
 ## 0.7.2 — 2026-12-30
 
 - Meteo (richiesta dell'utente, 2026-12-30): coste e confini sopra pioggia, neve e nuvole (stavano sotto), più marcati e con un bordo chiaro, anche quelli di regione.
