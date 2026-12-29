@@ -6,16 +6,16 @@ type PaintValue = Parameters<maplibregl.Map['setPaintProperty']>[2];
 /** Strati nascosti con il meteo aperto: restano foto o cartina, rilievo, nomi e strade. */
 const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|contour|avalanche|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
 
-/** Base in grigi, perché i colori del meteo risaltino (anche acqua e strade, che si confondevano con pioggia e vento). */
+/** Base di un solo verde chiaro, perché i colori del meteo risaltino: distinto dal grigio delle nuvole, e con acqua e strade neutre (si confondevano con pioggia e vento). */
 const NEUTRAL: [layer: string, property: string, value: string | number][] = [
-  ['background', 'background-color', '#e2e2e0'],
+  ['background', 'background-color', '#d5e3c4'],
   ['topo-water', 'fill-color', '#bfc3c6'],
   ['topo-waterway', 'line-color', '#a9aeb2'],
   ['road-major', 'line-color', '#ffffff'],
-  ['road-major-casing', 'line-color', '#8d8d8d'],
+  ['road-major-casing', 'line-color', '#7f8d74'],
   ['road-minor', 'line-color', '#ffffff'],
-  ['road-minor-casing', 'line-color', '#9a9a9a'],
-  ['hillshade', 'hillshade-shadow-color', '#4a4a4a'],
+  ['road-minor-casing', 'line-color', '#8c9a80'],
+  ['hillshade', 'hillshade-shadow-color', '#42583a'],
   ['hillshade', 'hillshade-highlight-color', 'rgba(255, 255, 255, 0.15)'],
 ];
 

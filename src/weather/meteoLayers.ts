@@ -18,9 +18,9 @@ export const RAIN_BREAKS = [0.1, 0.5, 1, 2, 4, 8, 15];
 export const RAIN_COLORS: Rgba[] = [[158, 210, 255, 0.55], [104, 175, 250, 0.65], [58, 132, 240, 0.72], [30, 92, 214, 0.78], [22, 60, 170, 0.83], [16, 36, 128, 0.88], [70, 16, 120, 0.9]];
 export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], [184, 154, 245, 0.76], [158, 118, 232, 0.82], [132, 84, 212, 0.86], [106, 54, 184, 0.9], [84, 30, 150, 0.92]];
 
-/** Copertura nuvolosa (%): velo grigio, più coprente dove il cielo è più chiuso; sereno trasparente. */
+/** Copertura nuvolosa (%): velo bianco sul terreno verde, più coprente dove il cielo è più chiuso; sereno trasparente. */
 export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
-export const CLOUD_COLORS: Rgba[] = [[120, 130, 145, 0.12], [112, 122, 138, 0.2], [102, 112, 128, 0.28], [92, 101, 118, 0.36], [80, 89, 106, 0.44]];
+export const CLOUD_COLORS: Rgba[] = [[255, 255, 255, 0.18], [255, 255, 255, 0.3], [255, 255, 255, 0.42], [255, 255, 255, 0.52], [255, 255, 255, 0.62]];
 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
 export const WIND_STOPS: [number, string][] = [[0, '#ffffff'], [25, '#ffd21f'], [50, '#ff7a1f'], [75, '#e0203f'], [100, '#8a0f6b']];

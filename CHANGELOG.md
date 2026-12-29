@@ -2,8 +2,8 @@
 
 ## Non rilasciato
 
-- Meteo (richiesta dell'utente, 2026-12-29): la bussola resta; base in grigi (copertura del suolo e roccia tolte, acqua e strade neutre) perché i colori risaltino; pioggia, neve e nuvole a celle piene del modello, senza interpolazione né sfumature.
-- Meteo: copertura nuvolosa a richiesta, dalla voce «nuvole» della legenda (richiesta dell'utente, 2026-12-29): velo grigio sotto pioggia e neve, più coprente dove il cielo è più chiuso (copertura totale del modello; sotto il 10% trasparente). Spenta, non si scarica; la scelta si ricorda.
+- Meteo (richiesta dell'utente, 2026-12-29): la bussola resta; base di un solo verde chiaro (copertura del suolo e roccia tolte, acqua e strade neutre; era in grigi, si confondeva con le nuvole) perché i colori risaltino; pioggia, neve e nuvole a celle piene del modello, senza interpolazione né sfumature.
+- Meteo: copertura nuvolosa a richiesta, dalla voce «nuvole» della legenda (richiesta dell'utente, 2026-12-29): velo bianco (era grigio: si confondeva col terreno) sotto pioggia e neve, più coprente dove il cielo è più chiuso (copertura totale del modello; sotto il 10% trasparente). Spenta, non si scarica; la scelta si ricorda.
 - Scheda di itinerari e tracce: «Salva la mappa per l'uso offline», con stima prima di scaricare; salva foto o cartina, terreno, nomi e sentieri nel riquadro del percorso (700 m di margine, fino a zoom 15) fra le aree salvate (richiesta dell'utente, 2026-12-28). Meteo e bollettino richiedono la rete.
 - Riquadro del punto: tolti Google Maps e Apple Maps; restano «Apri in altre app» e «Scarica punto GPX» (richiesta dell'utente, 2026-12-28).
 - Sentieri più sottili, da zoom 13 (prima 12) e sotto le strade asfaltate, con cui si confondevano (richiesta dell'utente, 2026-12-28); restano sopra le forestali. I percorsi bici restano da zoom 12.

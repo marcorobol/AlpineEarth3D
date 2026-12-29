@@ -2,7 +2,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
-import { CLOUD_COLORS, RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
+import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers } from './meteoLayers';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
 
@@ -118,7 +118,8 @@ export class MeteoPanel {
   /** Come il vento: il velo delle nuvole si scarica solo se acceso. */
   private cloudToggle(): HTMLButtonElement {
     this.o.layers.setClouds(this.clouds);
-    return this.layerToggle(['nuvole', h('i', { style: `background:${ramp(CLOUD_COLORS)}` })], 'Copertura nuvolosa', this.clouds, (on) => {
+    return this.layerToggle(['nuvole', // Dal verde del sereno al bianco del coperto, come sulla mappa.
+      h('i', { style: 'background:linear-gradient(90deg, #d5e3c4, #ffffff)' })], 'Copertura nuvolosa', this.clouds, (on) => {
       this.clouds = on;
       localStorage.setItem(CLOUD_KEY, on ? '1' : '0');
       this.o.layers.setClouds(on);
