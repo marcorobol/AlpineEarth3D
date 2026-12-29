@@ -2,6 +2,8 @@ node_modules/
 dist/
 # dati geografici pesanti, cache e segreti: mai in Git
 data/
+# anche se è un collegamento a un altro disco
+/data
 cache/
 *.tif
 *.tiff
