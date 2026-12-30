@@ -168,8 +168,7 @@ export class MeteoMasks {
     const src = this.map.getSource(id) as maplibregl.GeoJSONSource | undefined;
     if (src) src.setData(data);
     else this.map.addSource(id, { type: 'geojson', data });
-    // Sotto i nomi e le frecce del vento.
-    const before = this.map.getLayersOrder().find((l) => l === 'meteo-wind' || this.map.getLayer(l)?.type === 'symbol') ?? this.beforeLayer();
-    if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-pattern': id } }, before);
+    // Con le altre mappe del meteo: sotto strade, confini, frecce e nomi.
+    if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'fill', source: id, paint: { 'fill-pattern': id } }, this.beforeLayer());
   }
 }

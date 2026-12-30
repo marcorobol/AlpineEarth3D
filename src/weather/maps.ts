@@ -6,13 +6,15 @@ export interface Model {
   label: string;
   /** Il modello distingue la neve dalla pioggia. */
   snow: boolean;
+  /** Il modello dà il codice del tempo (temporale e nebbia nei simboli). */
+  codes?: boolean;
   /** Zona in cui si propone [O, S, E, N]; senza, ovunque. */
   area?: [number, number, number, number];
 }
 
 /** Copertura verificata il 2026-12-25 (Alpi: ICON 2I e ICON-CH2; Lyngen: MET Nordic); ECMWF è globale, maglia 9 km. */
 export const MODELS: Model[] = [
-  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', snow: true, area: [3, 42, 18, 50] },
+  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', snow: true, codes: true, area: [3, 42, 18, 50] },
   { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', snow: false, area: [3, 42, 18, 50] },
   // La più fine sulle Alpi, ma solo per il giorno dopo (34 istanti il 2026-12-30).
   { id: 'meteoswiss_icon_ch1', label: 'ICON-CH1 · 1 km, 33 ore', snow: false, area: [3, 42, 18, 50] },

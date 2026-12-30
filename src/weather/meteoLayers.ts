@@ -3,11 +3,14 @@ import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
 import { arrowGrid, arrowLines, contains, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
+import { WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
 const WIND = 'meteo-wind';
+/** Tempo significativo: il campo unico che, quando è scelto, prende il posto di nuvole, pioggia e neve. */
+const SIG = 'meteo-sig';
 /** Passo (pixel) tra le frecce del vento. */
 const ARROW_PX = 32;
 
@@ -21,6 +24,24 @@ export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], 
 /** Copertura nuvolosa (%): velo grigio freddo sul terreno color panna, più coprente dove il cielo è più chiuso; sereno trasparente. */
 export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
 export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
+
+/** Dalle variabili del file (tutte sulla stessa griglia) alla categoria di ogni cella. */
+function weatherRule(): import('@openmeteo/weather-map-layer').VariableDerivationRule {
+  const extra = ['snowfall_water_equivalent', 'weather_code'];
+  return {
+    pattern: new RegExp(`^${WEATHER_VARIABLE}$`),
+    provides: { directions: false, barbs: false },
+    // La precipitazione nei file è la somma sul passo (1, 3 o 6 ore).
+    usesDeltaTime: true,
+    scaleFactor: 1,
+    getSourceVars: ({ stored }) => ['precipitation', 'cloud_cover', ...extra.filter((v) => stored.has(v))],
+    process: ([rain, cloud, ...rest], { stored, deltaTimeHours }) => {
+      const [snow, code] = extra.map((v) => (stored.has(v) ? rest.shift() : undefined));
+      const hours = deltaTimeHours ?? 1;
+      return { values: rain.map((mm, i) => weatherClass({ rain: mm / hours, cloud: cloud[i], snow: snow ? snow[i] / hours : NaN, code: code ? code[i] : NaN })), directions: undefined };
+    },
+  };
+}
 
 /** Colore della freccia per velocità (km/h): stessa scala della legenda. */
 export const WIND_STOPS: [number, string][] = [[0, '#5f6673'], [25, '#a87400'], [50, '#e8590c'], [75, '#d6162a'], [100, '#8a0f6b']];
@@ -39,8 +60,10 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Blocchi da 128 KB invece di 32: l'indice del file si legge con meno richieste una dopo l'altra (il bucket è
     // lontano); 48 MB di blocchi, circa un giorno di ore scaricate in anticipo; 9 stati in memoria: l'ora mostrata, la
     // successiva preparata e una di margine.
-    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384) };
+    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384), derivationRules: [weatherRule(), ...l.defaultDerivationRules] };
     const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS), cloud_cover: scale(CLOUD_COLORS, CLOUD_BREAKS, '%') } };
+    // Una categoria per colore: le soglie sono i numeri delle categorie.
+    settings.colorScales[WEATHER_VARIABLE] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_COLORS.map((_, i) => i), colors: WEATHER_COLORS.map(([r, g, b]): Rgba => [r, g, b, 0.86]) };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
       if (done) abort.signal.addEventListener('abort', done);
@@ -75,6 +98,7 @@ export class MeteoLayers {
   private on = false;
   /** Il vento è la parte più pesante dei dati: si scarica solo se chiesto. */
   private windOn = false;
+  private significant = false;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
@@ -116,7 +140,7 @@ export class MeteoLayers {
     // Due controlli buoni di fila: tra una tessera e l'altra può non esserci per un attimo niente in attesa.
     for (let ok = 0; this.on && ok < 2 && Date.now() < until; ) {
       await new Promise((done) => setTimeout(done, 150));
-      const loaded = [CLOUD, RAIN, SNOW].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
+      const loaded = [CLOUD, RAIN, SNOW, SIG].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
       ok = loaded && !masks?.busy ? ok + 1 : 0;
     }
   }
@@ -124,6 +148,18 @@ export class MeteoLayers {
   private removeRaster(id: string): void {
     if (this.map.getLayer(id)) this.map.removeLayer(id);
     if (this.map.getSource(id)) this.map.removeSource(id);
+  }
+
+  /** Tempo significativo: nuvolosità e fenomeni in un solo campo a categorie (significant.ts). */
+  setSignificant(on: boolean): void {
+    this.significant = on;
+    if (this.map.getLayer(WIND)) this.map.setPaintProperty(WIND, 'line-color', this.windColor());
+    if (this.on) this.drawing = this.draw();
+  }
+
+  /** Sui colori pieni del tempo significativo le frecce sono scure; altrimenti colorate per velocità. */
+  private windColor(): maplibregl.ExpressionSpecification | string {
+    return this.significant ? '#14181f' : (['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification);
   }
 
   setWind(on: boolean): void {
@@ -143,7 +179,7 @@ export class MeteoLayers {
     this.area = undefined;
     masks?.hide();
     this.removeWind();
-    for (const id of [CLOUD, SNOW, RAIN]) this.removeRaster(id);
+    for (const id of [SIG, CLOUD, SNOW, RAIN]) this.removeRaster(id);
   }
 
   /**
@@ -171,11 +207,19 @@ export class MeteoLayers {
       this.frame();
       // Prima delle tessere, così il caricamento si vede subito.
       if (domain) masks?.setDomain(l.getDomainBoundary(domain));
-      this.raster(RAIN, 'precipitation');
-      // Sotto pioggia e neve, che restano leggibili.
-      this.raster(CLOUD, 'cloud_cover', RAIN);
-      if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
-      else this.removeRaster(SNOW);
+      if (this.significant) {
+        for (const id of [CLOUD, RAIN, SNOW]) this.removeRaster(id);
+        this.raster(SIG, WEATHER_VARIABLE);
+        // I singoli campi servono ancora per i valori sotto la croce.
+        await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(this.base, v)).catch(() => undefined)));
+      } else {
+        this.removeRaster(SIG);
+        this.raster(RAIN, 'precipitation');
+        // Sotto pioggia e neve, che restano leggibili.
+        this.raster(CLOUD, 'cloud_cover', RAIN);
+        if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
+        else this.removeRaster(SNOW);
+      }
       await this.drawWind();
     } catch (e) {
       this.notify(`Mappe meteo non disponibili (${e instanceof Error ? e.message : String(e)}).`);
@@ -238,11 +282,11 @@ export class MeteoLayers {
 
   /** Cambia quando i dati scaricati in anticipo non valgono più: modello, zona o frecce del vento. */
   get dataKey(): string {
-    return `${this.model?.id}|${this.area?.join(',')}|${this.windOn}`;
+    return `${this.model?.id}|${this.area?.join(',')}|${this.windOn}|${this.significant}`;
   }
 
   private variables(): string[] {
-    return ['precipitation', ...(this.model?.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : [])];
+    return ['precipitation', ...(this.model?.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : []), ...(this.significant && this.model?.codes ? ['weather_code'] : [])];
   }
 
   /**
@@ -299,7 +343,7 @@ export class MeteoLayers {
       if (!this.map.getLayer(WIND)) {
         const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
         const width: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['get', 'kmh'], 0, 0.7, 25, 1.1, 50, 1.8, 100, 3.2];
-        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': ['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification, 'line-width': width } }, this.beforeLayer());
+        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': this.windColor(), 'line-width': width } }, this.map.getLayer('label-anchor') ? 'label-anchor' : undefined);
       }
     } catch (e) {
       if (req === this.request) this.notify(`Vento non disponibile (${e instanceof Error ? e.message : String(e)}).`);

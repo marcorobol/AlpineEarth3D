@@ -1,0 +1,62 @@
+/**
+ * «Tempo significativo»: un solo campo a categorie, calcolato per ogni cella dai campi del modello, come nelle carte che
+ * uniscono nuvolosità e fenomeni. Soglie e colori sono scelte nostre.
+ */
+
+/** Nome della variabile ricavata (regola di derivazione della libreria, meteoLayers.ts). */
+export const WEATHER_VARIABLE = 'ae3d_weather';
+
+/** mm/h: sotto è asciutto, da `MODERATE` è moderata, da `HEAVY` forte. */
+export const WET_MM = 0.1;
+export const MODERATE_MM = 1;
+export const HEAVY_MM = 4;
+
+/** Categorie oltre le dieci fasce di nuvolosità (0–9). L'ordine è quello della scala dei colori. */
+export const CLASS = { fog: 10, freezingFog: 11, rain: 12, mixed: 15, snow: 17, ice: 20, storm: 22 } as const;
+
+const strength = (mm: number): number => (mm >= HEAVY_MM ? 2 : mm >= MODERATE_MM ? 1 : 0);
+
+export interface WeatherInput {
+  /** Precipitazione, mm/h. */
+  rain: number;
+  /** Copertura, %. */
+  cloud: number;
+  /** mm/h d'acqua equivalente; NaN se il modello non la distingue. */
+  snow: number;
+  /** Codice WMO; NaN se il modello non lo dà. */
+  code: number;
+}
+
+/** Categoria di una cella, o NaN senza dati. */
+export function weatherClass({ rain, cloud, snow, code }: WeatherInput): number {
+  if (code >= 95) return CLASS.storm + (code >= 96 ? 1 : 0);
+  if (code === 56 || code === 66) return CLASS.ice;
+  if (code === 57 || code === 67) return CLASS.ice + 1;
+  if (rain >= WET_MM) {
+    const share = Number.isNaN(snow) ? (code >= 71 && code <= 86 && code !== 80 && code !== 81 && code !== 82 ? 1 : 0) : snow / rain;
+    if (share >= 0.8) return CLASS.snow + strength(rain);
+    if (share >= 0.2) return CLASS.mixed + (rain >= MODERATE_MM ? 1 : 0);
+    return CLASS.rain + strength(rain);
+  }
+  if (code === 45) return CLASS.fog;
+  if (code === 48) return CLASS.freezingFog;
+  return Number.isNaN(cloud) ? NaN : Math.min(9, Math.max(0, Math.floor(cloud / 10)));
+}
+
+type Rgb = [number, number, number];
+/** Sereno bianco, coperto grigio scuro. */
+const CLOUDS: Rgb[] = Array.from({ length: 10 }, (_, i): Rgb => [Math.round(255 - i * 17), Math.round(254 - i * 16.6), Math.round(248 - i * 15.6)]);
+
+/** Gruppi della legenda: i colori in ordine di categoria, dal più debole. */
+export const WEATHER_KEY: { label: string; colors: Rgb[] }[] = [
+  { label: 'nuvole', colors: [CLOUDS[0], CLOUDS[4], CLOUDS[9]] },
+  { label: 'nebbia, gelata', colors: [[255, 236, 66], [190, 176, 40]] },
+  { label: 'pioggia', colors: [[96, 232, 96], [44, 184, 52], [10, 116, 24]] },
+  { label: 'mista', colors: [[255, 196, 138], [255, 145, 46]] },
+  { label: 'neve', colors: [[84, 226, 255], [70, 132, 255], [44, 88, 196]] },
+  { label: 'gelicidio', colors: [[255, 80, 80], [188, 0, 0]] },
+  { label: 'temporale, grandine', colors: [[255, 102, 240], [164, 20, 184]] },
+];
+
+/** Colori di tutte le categorie, indice = categoria. */
+export const WEATHER_COLORS: Rgb[] = [...CLOUDS, ...WEATHER_KEY.slice(1).flatMap((g) => g.colors)];

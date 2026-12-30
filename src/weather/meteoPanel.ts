@@ -5,10 +5,12 @@ import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './ope
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers, type PointValues } from './meteoLayers';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
+import { HEAVY_MM, MODERATE_MM, WEATHER_KEY } from './significant';
 import { daylightGradient, lightAt } from './daylight';
 
 const CACHE_MS = 30 * 60_000;
 const WIND_KEY = 'ae3d-meteo-wind';
+const SIGNIFICANT_KEY_STORE = 'ae3d-meteo-significant';
 /**
  * Ore scaricate insieme. Misurato il 2026-12-30: un giorno in 10 s con 2, 6–7 s con 4, instabile con 6; il server è
  * HTTP/1.1, quindi il browser apre al più 6 connessioni e ne restano per l'ora guardata.
@@ -46,6 +48,8 @@ export class MeteoPanel {
   private run = 0;
   private readonly status: HTMLElement;
   private shown = 0;
+  /** Istante da ritrovare nel modello appena scelto. */
+  private wanted: number | null = null;
   private readonly buffer: HTMLElement;
   /** File già scaricati per `bufferKey` (modello, zona, vento). */
   private buffered = new Set<string>();
@@ -57,6 +61,8 @@ export class MeteoPanel {
   private padding = 0;
   private cross!: HTMLElement;
   private wind = localStorage.getItem(WIND_KEY) === '1';
+  private significant = localStorage.getItem(SIGNIFICANT_KEY_STORE) === '1';
+  private sigKey!: HTMLElement;
   private readonly tabs: HTMLElement;
   private readonly detail: HTMLElement;
   private readonly values: Record<'cloud' | 'rain' | 'snow' | 'wind', HTMLElement>;
@@ -89,7 +95,7 @@ export class MeteoPanel {
     this.select = model;
     model.addEventListener('change', () => {
       this.model = MODELS.find((m) => m.id === model.value) ?? MODELS[0];
-      this.day = 0;
+      this.keepTime();
       void this.loadTimes();
     });
     // Legenda e valore del punto sotto la croce, una colonna per strato; quella del vento accende le frecce.
@@ -110,7 +116,7 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, h('div', { class: 'meteo-track' }, [this.slider, this.buffer])]), this.status, legend, this.tabs, this.detail]);
+    this.root = h('section', { class: this.significant ? 'meteo-panel significant' : 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, h('div', { class: 'meteo-track' }, [this.slider, this.buffer])]), h('div', { class: 'meteo-line' }, [this.status, this.significantToggle()]), this.significantKey(), legend, this.tabs, this.detail]);
     this.drag(head, grip);
     // Il punto delle previsioni: il centro della mappa.
     this.cross = h('div', { class: 'meteo-cross', 'aria-hidden': 'true' });
@@ -166,6 +172,34 @@ export class MeteoPanel {
     this.values.wind.textContent = `${text(whole(p?.wind), ' km/h')}${p && p.wind !== null ? ` ${compass(p.windDir)}` : ''}`;
   }
 
+  /** Tempo significativo: cielo e fenomeni in una sola carta a colori, al posto dei veli separati. */
+  private significantToggle(): HTMLButtonElement {
+    const b = h('button', { type: 'button', class: 'meteo-signs', 'aria-pressed': String(this.significant) }, ['Tempo significativo']);
+    const apply = (): void => {
+      this.o.layers.setSignificant(this.significant);
+    };
+    apply();
+    b.addEventListener('click', () => {
+      this.significant = !this.significant;
+      this.root.classList.toggle('significant', this.significant);
+      localStorage.setItem(SIGNIFICANT_KEY_STORE, this.significant ? '1' : '0');
+      b.setAttribute('aria-pressed', String(this.significant));
+      this.sigKey.hidden = !this.significant;
+      apply();
+      if (this.days.length) void this.follow();
+    });
+    return b;
+  }
+
+  private significantKey(): HTMLElement {
+    const swatch = ([r, g, b]: [number, number, number]): HTMLElement => h('i', { style: `background:rgb(${r} ${g} ${b})` });
+    this.sigKey = h('div', { class: 'meteo-sig-key', hidden: !this.significant }, [
+      ...WEATHER_KEY.map((k) => h('span', {}, [...k.colors.map(swatch), k.label])),
+      h('small', {}, [`Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I.`]),
+    ]);
+    return this.sigKey;
+  }
+
   get isOpen(): boolean {
     return this.open_;
   }
@@ -173,6 +207,7 @@ export class MeteoPanel {
   open(): void {
     if (this.open_) return;
     this.open_ = true;
+    this.wanted = null;
     this.root.hidden = false;
     document.body.classList.add('meteo-mode');
     this.o.onOpen();
@@ -247,6 +282,11 @@ export class MeteoPanel {
     this.o.map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom: want }, duration: 250 });
   }
 
+  /** Cambiando modello si resta, se c'è, sullo stesso giorno e alla stessa ora (altrimenti sulla più vicina). */
+  private keepTime(): void {
+    this.wanted ??= this.days[this.day]?.steps[this.hour]?.time.getTime() ?? null;
+  }
+
   private expand(on: boolean): void {
     this.expanded = on;
     this.detail.hidden = !on;
@@ -261,7 +301,10 @@ export class MeteoPanel {
     const c = this.o.map.getCenter();
     const here = modelsAt(c.lng, c.lat);
     const keep = here.some((m) => m.id === this.model.id);
-    if (!keep) [this.model, this.day] = [here[0], 0];
+    if (!keep) {
+      this.model = here[0];
+      this.keepTime();
+    }
     if (this.select.dataset.list !== here.map((m) => m.id).join()) {
       this.select.dataset.list = here.map((m) => m.id).join();
       this.select.replaceChildren(...here.map((m) => h('option', { value: m.id }, [m.label])));
@@ -318,7 +361,16 @@ export class MeteoPanel {
       // Si apre su oggi, non su ieri.
       const today = Math.max(0, days.findIndex((d) => d.date === localDate(new Date())));
       this.days = days;
-      this.setDay(this.day ? Math.min(this.day, days.length - 1) : today);
+      const wanted = this.wanted;
+      this.wanted = null;
+      if (wanted === null) this.setDay(this.day ? Math.min(this.day, days.length - 1) : today);
+      else {
+        const gap = (s: { time: Date }): number => Math.abs(s.time.getTime() - wanted);
+        const all = days.flatMap((d, day) => d.steps.map((s, hour) => ({ day, hour, gap: gap(s) })));
+        const best = all.reduce((a, b) => (b.gap < a.gap ? b : a));
+        this.setDay(best.day);
+        this.setHour(best.hour);
+      }
       void this.loadPoint();
     } catch (e) {
       if (req !== this.request) return;

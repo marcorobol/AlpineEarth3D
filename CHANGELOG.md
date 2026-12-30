@@ -2,6 +2,9 @@
 
 ## Non rilasciato
 
+- Meteo: «Tempo significativo», a richiesta (richiesta dell'utente, 2026-12-30, su esempio di Meteologix): un solo campo a categorie calcolato dal modello, bianco il sereno e grigi le nuvole, giallo la nebbia, verde la pioggia, arancio la mista, azzurro e blu la neve, rosso il gelicidio, magenta i temporali; tre intensità per pioggia e neve (da 1 e 4 mm/h, soglie nostre); frecce del vento scure. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve non è distinta. Al posto del prototipo a simboli.
+- Meteo: cambiando modello si resta sullo stesso giorno e alla stessa ora, o alla più vicina disponibile.
+- Meteo: le frecce del vento stanno sopra pioggia, neve e nuvole (e sopra strade e confini), sotto i nomi (richiesta dell'utente, 2026-12-30).
 - Meteo: modello ICON-CH1 di MeteoSvizzera (1 km, circa 33 ore) sulle Alpi, dal menu dei modelli (richiesta dell'utente, 2026-12-30). La neve non è distinta.
 
 ## 0.7.2 — 2026-12-30

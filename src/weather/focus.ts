@@ -103,7 +103,8 @@ export class MapFocus {
       const property = name as PaintProp;
       const now: unknown = this.map.getPaintProperty(layer, property);
       if (now === value) continue;
-      this.paint.set(`${layer}|${name}`, { layer, property, value: now });
+      // Si ricorda il valore di prima del meteo, non uno messo da qui.
+      if (!this.paint.has(`${layer}|${name}`)) this.paint.set(`${layer}|${name}`, { layer, property, value: now });
       this.map.setPaintProperty(layer, property, value);
     }
   }
