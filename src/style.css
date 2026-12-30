@@ -2076,6 +2076,10 @@ body:has(.sheet:not([hidden])) .route-card {
   color: var(--notte);
 }
 
+.install-row {
+  margin: 6px 0;
+}
+
 .saved-actions {
   display: grid;
   gap: 4px;

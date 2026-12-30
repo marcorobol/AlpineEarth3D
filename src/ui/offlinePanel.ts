@@ -1,3 +1,4 @@
+import { installButton } from '../offline/install';
 import type { DownloadPlan, DownloadProgress } from '../offline/download';
 import { clearTiles, fmtBytes, offlineSupport, requestPersist, storageInfo } from '../offline/offline';
 import { MAX_DOWNLOAD_TILES } from '../offline/tiles';
@@ -83,7 +84,7 @@ export class OfflinePanel {
       this.progress,
       this.dlText,
     ]);
-    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, actions, zone, this.zonesBox]);
+    this.root = h('div', { class: 'offline' }, [h('h2', {}, ['Uso offline']), this.status, this.usage, installButton(), actions, zone, this.zonesBox]);
   }
 
   /** La vista è cambiata: la stima precedente non vale più (salvo download in corso). */

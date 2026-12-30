@@ -13,9 +13,34 @@ interface InstallPrompt extends Event {
   prompt(): Promise<unknown>;
 }
 
+const isInstalled = (): boolean => matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
+
+const IOS_HOW = 'Per installare l’app: Condividi, poi «Aggiungi alla schermata Home»';
+/** L'ultima richiesta di installazione offerta dal browser, non ancora usata. */
+let pending: InstallPrompt | null = null;
+
+/** Tasto «Installa l'app» per il menu; nascosto nell'app già installata. Senza la richiesta del browser spiega come fare. */
+export function installButton(): HTMLElement {
+  const note = h('p', { class: 'offline-text', hidden: true });
+  const button = h('button', { type: 'button', class: 'sheet-btn' }, ['Installa l’app']);
+  button.addEventListener('click', () => {
+    if (pending) {
+      void pending.prompt();
+      pending = null;
+      return;
+    }
+    note.hidden = false;
+    note.textContent = isIos(navigator.userAgent, navigator.maxTouchPoints)
+      ? `${IOS_HOW}.`
+      : 'Dal menu del browser scegli «Installa app» o «Aggiungi alla schermata Home». Se la voce manca, l’app è già installata o questo browser non lo permette.';
+  });
+  const box = h('div', { class: 'install-row', hidden: isInstalled() }, [button, note]);
+  window.addEventListener('appinstalled', () => (box.hidden = true));
+  return box;
+}
+
 export function offerInstall(): void {
-  const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true;
-  if (installed) return;
+  if (isInstalled()) return;
   let box: HTMLElement | undefined;
   const show = (text: string, install?: () => void): void => {
     box?.remove();
@@ -29,9 +54,13 @@ export function offerInstall(): void {
   };
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
-    const request = e as InstallPrompt;
-    show('Installa Alpine Earth 3D sul dispositivo', () => void request.prompt());
+    pending = e as InstallPrompt;
+    // La stessa richiesta serve all'avviso e al tasto del menu: si può aprire una volta sola.
+    show('Installa Alpine Earth 3D sul dispositivo', () => {
+      void pending?.prompt();
+      pending = null;
+    });
   });
   window.addEventListener('appinstalled', () => box?.remove());
-  if (isIos(navigator.userAgent, navigator.maxTouchPoints)) show('Per installare l’app: Condividi, poi «Aggiungi alla schermata Home»');
+  if (isIos(navigator.userAgent, navigator.maxTouchPoints)) show(IOS_HOW);
 }
