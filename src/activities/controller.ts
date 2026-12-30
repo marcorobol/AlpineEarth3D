@@ -139,7 +139,7 @@ export class MyActivitiesController {
   private openList(current: string): void {
     const at = this.list.findIndex((a) => a.id === current);
     const body = h('div', { class: 'strava-pop' });
-    const card = openBottomCard(this.o.map, body, 'Le mie attività', this, () => (this.listCard = null));
+    const card = openBottomCard(this.o.map, body, 'Le mie attività', this, () => (this.listCard = null), h('strong', { class: 'card-head' }, ['Le mie attività']));
     // Tante righe quante bastano a comprendere quella da cui si viene.
     this.listCard = { card, body, shown: Math.max(PAGE, Math.ceil((at + 1) / PAGE) * PAGE), current };
     this.paintList();
@@ -151,7 +151,6 @@ export class MyActivitiesController {
     if (!l) return;
     if (!this.list.length) return l.card.close();
     l.body.replaceChildren(
-      h('strong', { class: 'card-title' }, ['Le mie attività']),
       ...activityList(this.list, {
         show: (id) => this.show(id),
         remove: (id) => void this.remove(id),

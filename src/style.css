@@ -1692,18 +1692,22 @@ output,
   background: rgba(29, 42, 54, 0.1);
 }
 
-.route-card .card-back,
-.route-card .card-title {
-  position: sticky;
-  top: 0;
-  z-index: 2;
+/* Testata della scheda: fuori dal contenuto che scorre, sullo stesso fondo del riquadro. */
+.card-head {
+  flex: none;
+  margin: 0 40px 0 12px;
   padding: 2px 0 6px;
-  background: var(--calcare-solid);
+  font-size: 13.5px;
+}
+
+@media (max-width: 760px) {
+  .card-head {
+    margin-left: 16px;
+  }
 }
 
 .card-back {
-  justify-self: stretch;
-  text-align: left;
+  align-self: flex-start;
   border: 0;
   background: none;
   font: inherit;

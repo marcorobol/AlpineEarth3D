@@ -133,7 +133,6 @@ export class TrackOverlay {
     const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
     const meta = document.createTextNode(date ? `${cat.label} · ${date}` : cat.label);
     const content = h('div', { class: 'strava-pop' }, [
-      this.o.onList ? h('button', { type: 'button', class: 'card-back', onclick: () => this.o.onList?.(String(p.id)) }, ['‹ Tutte le attività']) : null,
       h('strong', {}, [String(p.name)]),
       h('div', { class: 'strava-pop-meta' }, [swatch, meta]),
       this.sportSelect(String(p.id), String(p.sport), (sport) => {
@@ -154,7 +153,7 @@ export class TrackOverlay {
     this.card = openBottomCard(this.map, content, 'Attività scelta', this, () => {
       this.card = null;
       this.clearSelected();
-    });
+    }, this.o.onList ? h('button', { type: 'button', class: 'card-head card-back', onclick: () => this.o.onList?.(String(p.id)) }, ['‹ Tutte le mie attività']) : null);
     this.select(String(p.id));
     const track = this.selectedTrack();
     if (track) addRouteProfile(content, async () => [track.coords], content.querySelector('.card-share'));
