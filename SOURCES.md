@@ -335,6 +335,13 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - FATTO (https://www.suunto.com/Terms-of-use/, in vigore dal 2025-09-01): uso privato non commerciale; vietato riprodurre, distribuire o conservare contenuti senza permesso scritto (§3) e ottenerli con metodi non espressamente ammessi (§4a); le heatmap mostrano le tracce più usate dagli utenti (§5).
 - NON LETTO: la pagina delle heatmap (https://www.suunto.com/sports/heatmaps/ → 404).
 
+## Intervals.icu — API e CORS (verificato 2026-12-30)
+- MISURATO (curl senza credenziali): OPTIONS su elenco, `/file`, `/gpx-file`, `/streams` con origine `https://example.github.io` e `http://localhost:5173` → 200, origine riflessa, `authorization` ammessa; GET senza chiave → 401 con `access-control-allow-origin`. NON PROVATO con una chiave vera.
+- FATTO (specifica https://intervals.icu/api/v1/docs): Basic (utente `API_KEY`) o Bearer OAuth; `GET /athlete/{id}/activities?oldest&newest`, `/activity/{id}/file` (originale, "Strava activities not supported"), `/gpx-file`, `/streams`, `/map` (`latlngs`).
+- FATTO (https://forum.intervals.icu/t/api-access-to-intervals-icu/609): 5.000 richieste/giorno e 2.500/15 min con chiave; i dati arrivati da Strava non escono dall'API; nota del 2026-10-09 su un possibile blocco dei dati Garmin, stato attuale non confermato.
+- FATTO (https://www.intervals.icu/api-terms/, in vigore dal 2026-12-31): conservazione dei dati ammessa con informativa e criterio di conservazione; un'app per più utenti deve usare OAuth, non le chiavi personali (§3.1, §8.2); chiavi mai nel codice distribuito (§3.3); attribuzione Garmin dove richiesta. Letto in parte.
+- NON CONFERMATO: codice aperto (nessuna fonte lo dice); se l'API richieda il piano a pagamento; informativa privacy non letta.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
