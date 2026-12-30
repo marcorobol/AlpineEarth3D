@@ -343,6 +343,13 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - NON CONFERMATO: codice aperto (nessuna fonte lo dice); se l'API richieda il piano a pagamento.
 - FATTO (https://www.intervals.icu/privacy-policy/, in vigore dal 2026-11-30): gestito da Intervals.icu Ltd (Londra); dati trasferiti e trattati in Germania e Finlandia, nuvola solo in regioni UE; app terze solo se autorizzate, revocabili da /settings.
 
+## Controllo delle licenze (2026-12-30; interpretazioni, non un parere legale)
+- FATTO: il repository è privato (`gh repo view`; l'indirizzo senza accesso dà 404) mentre il sito distribuisce codice GPL-2.0: il sorgente non è accessibile a chi riceve l'app.
+- FATTO: `@openmeteo/weather-map-layer` è GPL-2.0 (file LICENSE; «or later» non dichiarato); `@openmeteo/file-reader` e `file-format-wasm` 0.1.0-alpha.1 dichiarano MIT (NOTICE.md dice GPL: da correggere).
+- FATTO: la build dell'app include `lerc` (Apache-2.0, dipendenza di `geotiff`), caricato solo per TIFF LERC che l'app non usa. INTERPRETAZIONE (FSF): Apache-2.0 non è compatibile con GPL-2.0-only.
+- FATTO: la build non ha un elenco delle licenze di terze parti; nei pezzi principali mancano quasi tutti gli avvisi di copyright (richiesti da MIT, BSD, OFL).
+- DA CHIARIRE: tracce dei club (CC BY-ND) semplificate nelle tessere (tolleranza 1); licenza dei GPX di skitour.fr (ipotesi CC BY-SA); provenienza di alcune anteprime in `public/previews`.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
