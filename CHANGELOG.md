@@ -2,7 +2,7 @@
 
 ## Non rilasciato
 
-- Scheda di un'attività importata: «‹ Tutte le attività» apre l'elenco nella stessa scheda, per passare da una traccia all'altra (richiesta dell'utente, 2026-12-30).
+- Scheda di un'attività importata: «‹ Tutte le attività» apre l'elenco nella stessa scheda, per passare da una traccia all'altra (richiesta dell'utente, 2026-12-30). La freccia e il titolo dell'elenco restano in alto mentre la scheda scorre.
 
 ## 0.12.0 — 2026-12-30
 

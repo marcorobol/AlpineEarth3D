@@ -151,7 +151,7 @@ export class MyActivitiesController {
     if (!l) return;
     if (!this.list.length) return l.card.close();
     l.body.replaceChildren(
-      h('strong', {}, ['Le mie attività']),
+      h('strong', { class: 'card-title' }, ['Le mie attività']),
       ...activityList(this.list, {
         show: (id) => this.show(id),
         remove: (id) => void this.remove(id),

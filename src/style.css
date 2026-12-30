@@ -1692,9 +1692,18 @@ output,
   background: rgba(29, 42, 54, 0.1);
 }
 
+.route-card .card-back,
+.route-card .card-title {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 2px 0 6px;
+  background: var(--calcare-solid);
+}
+
 .card-back {
-  justify-self: start;
-  padding: 2px 0;
+  justify-self: stretch;
+  text-align: left;
   border: 0;
   background: none;
   font: inherit;
@@ -1912,10 +1921,20 @@ output,
     width: auto;
     max-height: 50vh;
     max-height: 50dvh;
-    padding: 22px 40px calc(14px + env(safe-area-inset-bottom)) 16px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 22px 0 calc(14px + env(safe-area-inset-bottom));
     border-radius: 18px 18px 0 0;
     background: var(--calcare-solid);
     animation: sheet-up 220ms ease-out;
+    overscroll-behavior: contain;
+  }
+
+  .route-card > :last-child {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 40px 0 16px;
     overscroll-behavior: contain;
   }
 
