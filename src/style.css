@@ -1688,6 +1688,21 @@ output,
   color: var(--notte-2);
 }
 
+.activity-open[aria-current] {
+  background: rgba(29, 42, 54, 0.1);
+}
+
+.card-back {
+  justify-self: start;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: var(--notte-2);
+  cursor: pointer;
+}
+
 .activity-delete {
   flex: none;
   color: var(--notte-2);

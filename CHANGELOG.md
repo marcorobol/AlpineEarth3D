@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Scheda di un'attività importata: «‹ Tutte le attività» apre l'elenco nella stessa scheda, per passare da una traccia all'altra (richiesta dell'utente, 2026-12-30).
+
 ## 0.12.0 — 2026-12-30
 
 - Anteprima delle aree salvate da un percorso: la mappa vera (foto o cartina) con la traccia sopra, non più il solo disegno. Le aree già salvate restano com'erano (segnalato dall'utente, 2026-12-30).

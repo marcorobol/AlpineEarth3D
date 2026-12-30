@@ -19,6 +19,8 @@ export interface TrackOverlayOptions {
   onShare?(): void;
   /** Se c'è, nella scheda si può cambiare lo sport. */
   sports?: { choices: [string, string][]; set(id: string, sport: string): void };
+  /** Se c'è, la scheda ha la freccia per tornare all'elenco delle attività. */
+  onList?(current: string): void;
 }
 
 /**
@@ -131,6 +133,7 @@ export class TrackOverlay {
     const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
     const meta = document.createTextNode(date ? `${cat.label} · ${date}` : cat.label);
     const content = h('div', { class: 'strava-pop' }, [
+      this.o.onList ? h('button', { type: 'button', class: 'card-back', onclick: () => this.o.onList?.(String(p.id)) }, ['‹ Tutte le attività']) : null,
       h('strong', {}, [String(p.name)]),
       h('div', { class: 'strava-pop-meta' }, [swatch, meta]),
       this.sportSelect(String(p.id), String(p.sport), (sport) => {
