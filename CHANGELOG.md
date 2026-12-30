@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo: la vista di partenza è «Significativo», prima nella riga delle viste (richiesta dell'utente, 2026-12-30). Chi aveva già scelto una vista la ritrova.
+
 ## 0.10.0 — 2026-12-30
 
 - Meteo, nuove viste (richiesta dell'utente, 2026-12-30): raffiche, zero termico, quota neve (ICON), nubi basse, temporali (CAPE). Si vedono solo quelle che il modello ha.

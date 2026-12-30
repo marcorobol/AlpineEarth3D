@@ -14,8 +14,8 @@ import { Timeline } from './timeline';
 const CACHE_MS = 30 * 60_000;
 const MODE_KEY = 'ae3d-meteo-mode';
 const MODES: [MeteoMode, string][] = [
-  ['forecast', 'Pioggia e nuvole'],
   ['significant', 'Significativo'],
+  ['forecast', 'Pioggia e nuvole'],
   ['wind', 'Vento'],
   ['gusts', 'Raffiche'],
   ['temperature', 'Temperatura'],
@@ -85,7 +85,7 @@ export class MeteoPanel {
   /** Margine in basso dato alla mappa quanto è alto il pannello, perché il centro (la croce) resti in vista. */
   private padding = 0;
   private cross!: HTMLElement;
-  private mode: MeteoMode = MODES.find(([m]) => m === localStorage.getItem(MODE_KEY))?.[0] ?? 'forecast';
+  private mode: MeteoMode = MODES.find(([m]) => m === localStorage.getItem(MODE_KEY))?.[0] ?? 'significant';
   private readonly modeButtons = new Map<MeteoMode, HTMLButtonElement>();
   private readonly legend: HTMLElement;
   /** Ora da mostrare mentre la timeline scorre (la più recente). */
@@ -370,7 +370,7 @@ export class MeteoPanel {
   private async loadTimes(): Promise<void> {
     this.stop();
     for (const [mode, b] of this.modeButtons) b.hidden = !offers(this.model, mode);
-    if (!offers(this.model, this.mode)) this.setMode('forecast');
+    if (!offers(this.model, this.mode)) this.setMode('significant');
     this.paintLegend();
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
