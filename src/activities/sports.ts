@@ -58,6 +58,9 @@ const ALIASES: Record<string, string> = {
   giroinmountainbike: 'MountainBikeRide',
   giroinebike: 'EBikeRide',
   scialpinismo: 'BackcountrySki',
+  // «Sci Back-country» trovato in un file dell'utente (2026-12-30).
+  scibackcountry: 'BackcountrySki',
+  backcountry: 'BackcountrySki',
   // Sci fuori pista (richiesta dell'utente, 2026-12-14): finivano in "Altro". "Sci fuoripista" è il nome italiano
   // di BackcountrySki; gli altri sono varianti di app e archivi.
   scifuoripista: 'BackcountrySki',
@@ -78,6 +81,9 @@ const ALIASES: Record<string, string> = {
   ciaspolata: 'Snowshoe',
   ciaspole: 'Snowshoe',
   nuoto: 'Swim',
+  nuotata: 'Swim',
+  racchettedaneve: 'Snowshoe',
+  arrampicatasuroccia: 'RockClimbing',
   arrampicata: 'RockClimbing',
 };
 

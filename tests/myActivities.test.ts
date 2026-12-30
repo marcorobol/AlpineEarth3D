@@ -372,3 +372,9 @@ describe('sport chosen by hand', () => {
     expect(merged[0]).toMatchObject({ sport: 'BackcountrySki', sportByUser: true, name: 'b' });
   });
 });
+
+describe('sport names found in files', () => {
+  it('«Sci Back-country» is ski touring', () => {
+    expect(normalizeSport('Sci Back-country')).toBe('BackcountrySki');
+  });
+});
