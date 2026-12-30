@@ -34,7 +34,7 @@ type PaintProp = Parameters<maplibregl.Map['setPaintProperty']>[1];
 type PaintValue = Parameters<maplibregl.Map['setPaintProperty']>[2];
 
 /** Strati nascosti con il meteo aperto: restano foto o cartina, rilievo, nomi e strade. */
-const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|topo-region|topo-border|contour|avalanche|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
+const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|topo-region|topo-border|contour|avalanche|stations|snow-|mytracks|strava|route-selected|route-critical|shared-track|outing)/;
 
 /**
  * Base di un solo bianco panna, mare e laghi compresi: il grigio freddo delle nuvole e i colori di pioggia, neve e vento

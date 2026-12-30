@@ -1,3 +1,4 @@
+import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
 import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
@@ -170,6 +171,8 @@ interface AppState {
   wetSnow: boolean;
   /** Zone del bollettino valanghe Euregio colorate sul terreno. */
   avalanche: boolean;
+  /** Stazioni meteo in quota. */
+  stations: boolean;
   /** Le mie attività Strava e importate. */
   /** Fonti accese di «Le mie attività». */
   sourceFile: boolean;
@@ -199,6 +202,7 @@ const defaults: AppState = {
   snow: false,
   wetSnow: false,
   avalanche: false,
+  stations: false,
   sourceFile: true,
   sourceStrava: true,
   myTracks: true,
@@ -554,6 +558,12 @@ const sheet = new LayersSheet(
         myActivities.openPanel();
       },
       onMyHeat: (on) => setMyShow('heat', on),
+      stations: state.stations,
+      onStations: (on) => {
+        state.stations = on;
+        save();
+        stationsLayer.setOn(on);
+      },
       avalanche: state.avalanche,
       onAvalanche: (on) => {
         state.avalanche = on;
@@ -1641,9 +1651,12 @@ document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
 
+// Stazioni meteo in quota (Meteotrentino dal browser; Alto Adige e Tirolo dal file di valanghe.report, via Worker).
+const stationsLayer: StationsLayer = new StationsLayer(map, WORKER_URL, (text) => notices.message('stazioni', text, 8000));
+if (state.stations) stationsLayer.setOn(true);
 // Bollettino valanghe: zone sul terreno e scheda; itinerari e tracce hanno la precedenza sul tocco.
 const TRACK_HITS = new Set<string>([...SKITOUR_HIT_LAYERS, ...SKITOUR_FR_HIT_LAYERS, ...CLUB_SKI_HIT_LAYERS, ...ALPINE_HIT_LAYERS]);
-const TRACK_HIT = /-hit$|^route-selected|^shared-track/;
+const TRACK_HIT = /-hit$|^route-selected|^shared-track|^stations/;
 const avalancheLayer: AvalancheLayer = new AvalancheLayer(
   map,
   () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),

@@ -370,7 +370,7 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - FATTO: previsioni aperte di GeoSphere (`nwp-v2-1h-1km`, AROME 1 km, 61 h, CC BY 4.0, con neve fresca e limite neve) rispondono anche a Trento. Usate nell'app tramite Open-Meteo (`data_spatial/geosphere_claef_austria`: corse ogni 3 h, 61 istanti; neve in acqua, quota neve, codice del tempo, CAPE, nubi basse; non zero termico né altezza della neve al suolo).
 - MISURATO (corsa del 2026-12-30T15Z, ore 20 UTC, 5 punti): in Val Sarentino `weather_code` 66 (pioggia che gela) con temperatura a 2 m di 2,0 °C, mentre ICON 2I dava 51 (pioviggine) con 3,2 °C. Il codice del tempo di questo modello non è usato.
 
-## Stazioni meteo in quota (verificato 2026-12-30, non ancora usate)
+## Stazioni meteo in quota (verificato 2026-12-30, usate dallo strato «Stazioni»)
 - MISURATO: `https://valanghe.report/eaws_weather_stations/linea.geojson` (1,8 MB, ~160 KB compresso, senza `Access-Control-Allow-Origin`): 1.891 stazioni con ultimo dato. LWD Bozen 98 (neve 25, temperatura 97, vento 85), LWD Tirol 140 (neve 66, temperatura 139, vento 77), Meteotrentino 113 senza valori nel file. Ogni voce può avere `operatorLicense` (Meteotrentino e ARPAV: CC BY 4.0); le stazioni dei Servizi valanghe sono CC BY 4.0 (pagina Open Data).
 - MISURATO: `https://dati.meteotrentino.it/service.asmx/getListOfMeteoStations` e `getLastDataOfMeteoStation?codice=…` rispondono senza chiave con `Access-Control-Allow-Origin: *` (XML). Licenza CC BY 4.0 come dichiarata nel file di valanghe.report; NON VERIFICATA sul sito di Meteotrentino.
 - NON USARE gli indirizzi `GetSmetData` con `token` presenti nel file: è la chiave dell'accordo Euregio, non nostra.

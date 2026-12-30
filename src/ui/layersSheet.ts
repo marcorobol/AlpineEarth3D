@@ -39,6 +39,8 @@ export interface SheetCallbacks {
     avalanche?: boolean;
     onAvalanche?(on: boolean): void;
     onContours?(mode: ContourMode): void;
+    stations?: boolean;
+    onStations?(on: boolean): void;
     /** Attività importate: tracce e heatmap (solo MapLibre). */
     myTracks?: boolean;
     myHeat?: boolean;
@@ -181,6 +183,7 @@ export class LayersSheet {
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
         ...(t.onAspect ? [card('Esposizione', 'Versanti a nord, sud…', 'aspect', t.aspect ?? false, t.onAspect)] : []),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
+        ...(t.onStations ? [card('Stazioni', 'Neve, temperatura e vento misurati', 'stations', t.stations ?? false, t.onStations)] : []),
         ...(t.onSnow ? [card('Neve', 'Ultimo passaggio del satellite', 'snow', t.snow ?? false, t.onSnow)] : []),
         ...(t.onWetSnow ? [card('Neve bagnata', 'Dal radar, anche con le nuvole', 'wet-snow', t.wetSnow ?? false, t.onWetSnow)] : []),
         ...(t.onAvalanche ? [card('Bollettino valanghe', 'Pericolo per zona, Euregio', 'avalanche', t.avalanche ?? false, t.onAvalanche)] : []),

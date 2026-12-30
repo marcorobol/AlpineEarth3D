@@ -1740,6 +1740,23 @@ output,
 }
 
 /* Testata della scheda: fuori dal contenuto che scorre, sullo stesso fondo del riquadro. */
+.station-values {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 2px 12px;
+  margin: 4px 0;
+}
+
+.station-values dt {
+  color: var(--notte-2);
+}
+
+.station-values dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+}
+
 .card-head {
   flex: none;
   margin: 0 40px 0 12px;

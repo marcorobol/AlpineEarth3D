@@ -60,9 +60,18 @@ const fvgDevProxy: Record<string, ProxyOptions> = {
     rewrite: (p: string) => p.replace(/^\/cf-worker\/fvg\/wms/, '/geoserver/ortofoto/ows'),
   },
 };
+/** Stazioni meteo in sviluppo: direttamente alla fonte, così funzionano anche prima di ridistribuire il Worker. */
+const stationsDevProxy: Record<string, ProxyOptions> = {
+  '/cf-worker/stations': {
+    target: 'https://valanghe.report',
+    changeOrigin: true,
+    rewrite: () => '/eaws_weather_stations/linea.geojson',
+  },
+};
 const workerProxy: Record<string, ProxyOptions> = worker
   ? {
       ...fvgDevProxy,
+      ...stationsDevProxy,
       '/cf-worker': {
         target: worker.target,
         changeOrigin: true,
@@ -72,6 +81,7 @@ const workerProxy: Record<string, ProxyOptions> = worker
     }
   : {
       ...fvgDevProxy,
+      ...stationsDevProxy,
       // Ripiego senza WORKER_DEV_TARGET (es. vuota in .env.local con VITE_PAT_WMS_PROXY=/cf-worker): il WMS PAT va
       // direttamente alla Provincia, come /proxy/pat-wms. Le altre funzioni del Worker (Sentinel-2 live, DEM, Strava)
       // restano senza destinazione e rispondono con la pagina dell'app.

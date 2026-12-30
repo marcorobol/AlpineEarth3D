@@ -186,6 +186,7 @@ Usa Playwright con Chromium headless (rendering software SwiftShader): apre 7 vi
 Le preferenze sono salvate nel browser (localStorage); la posizione della camera nell'URL.
 
 ### Pendenze
+- «Stazioni» (Livelli): misure in quota di Meteotrentino e, tramite `/stations` del Worker, del file di valanghe.report (Servizi valanghe di Bolzano e Tirolo e altri gestori CC BY 4.0).
 - «Edifici e alberi in rilievo» (DSM): Trentino (~1,6 m, archivi propri), Alto Adige (WCS provinciale, 0,5/2,5 m) e Svizzera (swissSURFACE3D Raster di swisstopo, OGD, © swisstopo, letto a 2 m), quest'ultima a richiesta dai COG con richieste Range e solo da zoom 14: nessun archivio proprio, nessun download preventivo (misurato a Interlaken su schermo da telefono: 23 MB a z14 dall'alto, 8 MB a z15 dall'alto, 17 MB a z15 inclinato). Non funziona offline.
 - **Bollettino valanghe** (Livelli, «Sul terreno»): Tirolo, Alto Adige e Trentino da avalanche.report (CC BY 4.0); zone colorate col grado massimo, tocco per il testo ufficiale. Non sostituisce il bollettino originale.
 - **Neve** e **Neve bagnata** (Livelli, «Sul terreno»): prodotti Copernicus HR-S&I tramite il Worker (`/snow/`), con la data dell'ultimo passaggio; per lo sviluppo, finché il Worker non è distribuito, `wrangler dev --remote` e `WORKER_DEV_TARGET`.
