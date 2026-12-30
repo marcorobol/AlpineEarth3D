@@ -2129,6 +2129,11 @@ output,
 .route-chips[hidden] { display: none; }
 .route-chip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 8px 0 12px; border: 0; border-radius: var(--r-m); background: var(--calcare); backdrop-filter: var(--blur); box-shadow: var(--shadow); font-size: 12px; font-weight: 600; }
 .route-chip svg { width: 16px; height: 16px; }
+.chip-split { padding: 0; gap: 0; }
+.chip-split button { align-self: stretch; display: inline-flex; align-items: center; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.chip-open { padding: 0 6px 0 12px; }
+.chip-off { padding: 0 8px 0 4px; }
+.menu-activities { margin: 12px 0 4px; }
 .snow-legend .legend-close { float: right; margin: -2px -4px 0 8px; }
 .aspect-legend { display: flex; align-items: center; gap: 10px; }
 .aspect-legend:not([hidden]) > svg { flex: none; width: 76px; height: 76px; }

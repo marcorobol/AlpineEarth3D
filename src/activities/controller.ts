@@ -1,5 +1,4 @@
 import { normalizeSport, SPORT_CHOICES } from './sports';
-import { activityList, PAGE } from '../ui/activityList';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import type * as maplibregl from 'maplibre-gl';
@@ -45,6 +44,8 @@ export interface MyActivitiesOptions {
   beforeLayer(): string | undefined;
   confirm(o: { title: string; body: string[]; confirm: string }): Promise<boolean>;
   onShare?(): void;
+  /** Le attività sono cambiate (per le etichette in basso). */
+  onChange?(): void;
 }
 
 const num = (n: number) => n.toLocaleString('it-IT');
@@ -56,12 +57,11 @@ export class MyActivitiesController {
   private message?: string;
   private readonly overlay: TrackOverlay;
   private sized?: { list: ImportedActivity[]; chars: number };
-  /** Elenco aperto come scheda sulla mappa (dalla freccia di un'attività). */
-  private listCard: { card: OpenCard; body: HTMLElement; shown: number; current: string } | null = null;
+  private card: OpenCard | null = null;
 
   constructor(private readonly o: MyActivitiesOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) }, onList: (current) => this.openList(current) });
-    closeOnOtherCard(this, () => this.listCard?.card.close());
+    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) }, onList: (current) => this.openPanel(current) });
+    closeOnOtherCard(this, () => this.card?.close());
   }
 
   async init(): Promise<void> {
@@ -135,33 +135,19 @@ export class MyActivitiesController {
     this.render();
   }
 
-  /** L'elenco delle attività al posto della scheda di una, per passare da una traccia all'altra. */
-  private openList(current: string): void {
-    const at = this.list.findIndex((a) => a.id === current);
-    const body = h('div', { class: 'strava-pop' });
-    const card = openBottomCard(this.o.map, body, 'Le mie attività', this, () => (this.listCard = null), h('strong', { class: 'card-head' }, ['Le mie attività']));
-    // Tante righe quante bastano a comprendere quella da cui si viene.
-    this.listCard = { card, body, shown: Math.max(PAGE, Math.ceil((at + 1) / PAGE) * PAGE), current };
-    this.paintList();
-    body.querySelector('[aria-current]')?.scrollIntoView({ block: 'center' });
+  /** «Le mie attività» come scheda sulla mappa: dal menu, dall'etichetta in basso o dalla freccia di un'attività. */
+  openPanel(current: string | null = null): void {
+    if (!this.card) this.card = openBottomCard(this.o.map, this.o.panel.root, 'Le mie attività', this, () => (this.card = null), h('strong', { class: 'card-head' }, ['Le mie attività']));
+    this.o.panel.reveal(current);
   }
 
-  private paintList(): void {
-    const l = this.listCard;
-    if (!l) return;
-    if (!this.list.length) return l.card.close();
-    l.body.replaceChildren(
-      ...activityList(this.list, {
-        show: (id) => this.show(id),
-        remove: (id) => void this.remove(id),
-        shown: l.shown,
-        more: () => {
-          l.shown += PAGE;
-          this.paintList();
-        },
-        current: l.current,
-      }),
-    );
+  togglePanel(): void {
+    if (this.card) this.card.close();
+    else this.openPanel();
+  }
+
+  get count(): number {
+    return this.list.length;
   }
 
   /** Inquadra una traccia dell'elenco e ne apre la scheda. */
@@ -228,7 +214,7 @@ export class MyActivitiesController {
 
   private render(): void {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
-    this.paintList();
     this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), activities: this.list, busy: this.busy, message: this.message });
+    this.o.onChange?.();
   }
 }

@@ -39,6 +39,11 @@ export interface SheetCallbacks {
     avalanche?: boolean;
     onAvalanche?(on: boolean): void;
     onContours?(mode: ContourMode): void;
+    /** Attività importate: tracce e heatmap (solo MapLibre). */
+    myTracks?: boolean;
+    myHeat?: boolean;
+    onMyTracks?(on: boolean): void;
+    onMyHeat?(on: boolean): void;
     onSlope(on: boolean): void;
     onSun(on: boolean): void;
   };
@@ -171,6 +176,12 @@ export class LayersSheet {
         ...(t.onWetSnow ? [card('Neve bagnata', 'Dal radar, anche con le nuvole', 'wet-snow', t.wetSnow ?? false, t.onWetSnow)] : []),
         ...(t.onAvalanche ? [card('Bollettino valanghe', 'Pericolo per zona, Euregio', 'avalanche', t.avalanche ?? false, t.onAvalanche)] : []),
       ]),
+      ...(t.onMyTracks && t.onMyHeat
+        ? [
+            h('h3', { class: 'set-group' }, ['Le mie attività']),
+            h('div', { class: 'set-list with-thumbs terrain-list' }, [card('Le mie attività', 'Tracce importate', 'tracks', t.myTracks ?? false, t.onMyTracks), card('Heatmap', 'Dove passi più spesso', 'heat', t.myHeat ?? false, t.onMyHeat)]),
+          ]
+        : []),
       h('h3', { class: 'set-group' }, ['Fotografie']),
     ];
   }

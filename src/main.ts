@@ -532,6 +532,10 @@ const sheet = new LayersSheet(
         save();
         snowLayers.setOn('wet', on);
       },
+      myTracks: state.myTracks,
+      myHeat: state.myHeat,
+      onMyTracks: (on) => setMyShow('tracks', on),
+      onMyHeat: (on) => setMyShow('heat', on),
       avalanche: state.avalanche,
       onAvalanche: (on) => {
         state.avalanche = on;
@@ -762,6 +766,9 @@ const stravaPanel = new StravaPanel(
   },
 );
 menu.addSection(stravaPanel.root);
+// Il numero arriva dal controllore: le etichette si disegnano prima che esista.
+let myCount = 0;
+const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), { count: () => myCount, toggleList: () => myActivities.togglePanel() });
 // Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
 const myPanel = new MyActivitiesPanel(
   { tracks: state.myTracks, heat: state.myHeat },
@@ -769,26 +776,48 @@ const myPanel = new MyActivitiesPanel(
     import: (files) => void myActivities.import(files),
     fit: () => myActivities.fit(),
     clear: () => void myActivities.clear(),
-    show: (id) => {
-      menu.setOpen(false);
-      myActivities.show(id);
-    },
+    show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
     setShow: (s) => {
       state.myTracks = s.tracks;
       state.myHeat = s.heat;
       save();
       myActivities.setShow(s);
+      sheet.setCardChecked('tracks', s.tracks);
+      sheet.setCardChecked('heat', s.heat);
     },
   },
 );
-menu.addSection(myPanel.root);
+/** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
+menu.addSection(
+  h('div', { class: 'menu-activities' }, [
+    h('button', { type: 'button', class: 'sheet-btn primary', onclick: () => { menu.setOpen(false); myActivities.openPanel(); } }, ['Le mie attività']),
+  ]),
+);
+/** Tracce e heatmap accese o spente da Livelli (o dalle etichette in basso). */
+function setMyShow(key: 'tracks' | 'heat', on: boolean): void {
+  if (key === 'tracks') state.myTracks = on;
+  else state.myHeat = on;
+  save();
+  const show = { tracks: state.myTracks, heat: state.myHeat };
+  myActivities.setShow(show);
+  myPanel.setShow(show);
+  // Senza attività non c'è nulla da vedere: si apre il pannello per importarle.
+  if (on && !myActivities.count) {
+    sheet.setOpen(false);
+    myActivities.openPanel();
+  }
+}
 const myActivities = new MyActivitiesController({
   map,
   panel: myPanel,
   store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
   show: { tracks: state.myTracks, heat: state.myHeat },
   onShare: () => shareView(),
+  onChange: () => {
+    myCount = myActivities.count;
+    chips.redraw();
+  },
   beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
   confirm: confirmDialog,
 });
@@ -806,9 +835,8 @@ mapEl.addEventListener('drop', (e) => {
   if (!e.dataTransfer?.types.includes('Files')) return;
   e.preventDefault();
   if (!files.length) return;
-  // Menu aperto sulla sezione, per vedere avanzamento ed esito.
-  menu.setOpen(true);
-  myPanel.root.scrollIntoView({ block: 'nearest' });
+  // Pannello aperto, per vedere avanzamento ed esito.
+  myActivities.openPanel();
   void myActivities.import(files);
 });
 const strava = new StravaController({
@@ -910,7 +938,7 @@ sunBar.setVisible(state.sun);
 app.append(
   h('div', { class: 'top-left' }, [h('div', { class: 'top-row' }, [menu.root, title.root]), notices.root]),
   rail.root,
-  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, routeChips(sheet.root, (card) => sheet.switchOff(card)), slopeLegend.root, aspectLegend, sunBar.root])]),
+  h('div', { class: 'bottom' }, [h('div', { class: 'bottom-tools' }, [sheet.root, chips.root, slopeLegend.root, aspectLegend, sunBar.root])]),
   stats.root,
 );
 

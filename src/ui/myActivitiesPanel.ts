@@ -20,6 +20,8 @@ export interface MyActivitiesView {
   activities: ActivityRow[];
   busy?: string;
   message?: string;
+  /** Attività da cui si è arrivati all'elenco, da evidenziare. */
+  current?: string | null;
 }
 
 /** Formati accettati dal selettore di file (anche compressi .gz, come nell'archivio Strava). */
@@ -28,7 +30,7 @@ export const ACCEPT = '.zip,.gpx,.fit,.tcx,.gz,.csv,application/zip,application/
 const num = (n: number) => n.toLocaleString('it-IT');
 const size = (chars: number) => (chars < 1e6 ? `${num(Math.max(1, Math.round(chars / 1e3)))} kB` : `${(chars / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`);
 
-/** Sezione "Le mie attività" del pannello Livelli: importazione da file, tracce per sport, mappa di calore. */
+/** "Le mie attività", nella scheda sulla mappa: importazione da file, tracce per sport, heatmap, elenco. */
 export class MyActivitiesPanel {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
@@ -49,8 +51,22 @@ export class MyActivitiesPanel {
       if (files.length) this.cb.import(files);
     });
     this.body = h('div', { class: 'strava-body' });
-    this.root = h('div', { class: 'strava my-activities' }, [h('h2', {}, ['Le mie attività']), this.input, this.body]);
+    this.root = h('div', { class: 'my-activities' }, [this.input, this.body]);
     this.render(this.view);
+  }
+
+  /** Interruttori cambiati da Livelli. */
+  setShow(show: { tracks: boolean; heat: boolean }): void {
+    this.show = { ...show };
+    this.render(this.view);
+  }
+
+  /** Comprende la riga da evidenziare fra quelle mostrate e la porta in vista. */
+  reveal(current: string | null): void {
+    const at = this.view.activities.findIndex((a) => a.id === current);
+    this.shown = Math.max(PAGE, Math.ceil((at + 1) / PAGE) * PAGE);
+    this.render({ ...this.view, current });
+    this.root.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
   }
 
   render(v: MyActivitiesView): void {
@@ -83,7 +99,7 @@ export class MyActivitiesPanel {
       text(`${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`),
       ...status,
       sw('Tracce per sport', 'tracks'),
-      sw('Mappa di calore', 'heat'),
+      sw('Heatmap', 'heat'),
       h(
         'ul',
         { class: 'strava-legend' },
@@ -92,6 +108,7 @@ export class MyActivitiesPanel {
       ...activityList(v.activities, {
         show: (id) => this.cb.show(id),
         remove: (id) => this.cb.remove(id),
+        current: v.current,
         shown: this.shown,
         more: () => {
           this.shown += PAGE;
