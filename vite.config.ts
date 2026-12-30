@@ -6,6 +6,7 @@ import { localDem } from './scripts/vite/localDem';
 import { cesiumAssets } from './scripts/vite/cesiumAssets';
 import { webAnalytics } from './scripts/vite/webAnalytics';
 import { serviceWorker } from './scripts/vite/serviceWorker';
+import { geotiffStubs, licenses } from './scripts/vite/licenses';
 
 /**
  * Proxy locale per il WMS ortofoto PAT 2015: il servizio è pubblico e gratuito
@@ -116,7 +117,8 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   // I test non leggono .env.local (chiavi e indirizzi locali): stessi risultati in locale e in CI.
   envDir: process.env.VITEST ? 'tests/fixtures' : '.',
-  plugins: [localDem(), cesiumAssets(), webAnalytics(), serviceWorker(BUILD)],
+  plugins: [geotiffStubs(), localDem(), cesiumAssets(), webAnalytics(), licenses(repoUrl()), serviceWorker(BUILD)],
+  worker: { format: 'es', plugins: () => [geotiffStubs()] },
   build: {
     target: 'es2022', // await di primo livello in main.ts
     rolldownOptions: { input: { main: 'index.html', cesium: 'cesium.html', privacy: 'privacy.html' } },

@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Licenze (richiesta dell'utente, 2026-12-30; repository reso pubblico): fuori dalla build le dipendenze Apache-2.0 di `geotiff`, nuovo `licenses.txt` con GPL e avvisi delle librerie (Menu, «Licenze delle librerie»), `NOTICE.md` corretto.
 - Menu, «Uso offline»: tasto «Installa l'app», se non è installata (richiesta dell'utente, 2026-12-30).
 - Curve di livello in automatico: la scheda in Livelli si accende solo quando le curve sono a schermo (richiesta dell'utente, 2026-12-30).
 - Livelli, Menu, schede sulla mappa e meteo si escludono a vicenda (segnalato dall'utente, 2026-12-30).

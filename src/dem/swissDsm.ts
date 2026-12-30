@@ -147,7 +147,7 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
     if (!p) {
       p = gate
         .run(async () => {
-          pool ??= new Pool(2);
+          pool ??= new Pool(2, () => new Worker(new URL('./tiffWorker.ts', import.meta.url), { type: 'module' }));
           const img = await f.tiff.getImage(lv.idx);
           const x0 = bx * BLOCK;
           const y0 = by * BLOCK;

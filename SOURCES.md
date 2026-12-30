@@ -348,6 +348,7 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - FATTO: `@openmeteo/weather-map-layer` è GPL-2.0 (file LICENSE; «or later» non dichiarato); `@openmeteo/file-reader` e `file-format-wasm` 0.1.0-alpha.1 dichiarano MIT (NOTICE.md dice GPL: da correggere).
 - FATTO: la build dell'app include `lerc` (Apache-2.0, dipendenza di `geotiff`), caricato solo per TIFF LERC che l'app non usa. INTERPRETAZIONE (FSF): Apache-2.0 non è compatibile con GPL-2.0-only.
 - FATTO: la build non ha un elenco delle licenze di terze parti; nei pezzi principali mancano quasi tutti gli avvisi di copyright (richiesti da MIT, BSD, OFL).
+- AGGIORNAMENTO (2026-12-30): l'utente ha reso pubblico il repository; `lerc` e `web-worker` esclusi dalla build, `licenses.txt` generato, NOTICE.md corretto.
 - DA CHIARIRE: tracce dei club (CC BY-ND) semplificate nelle tessere (tolleranza 1); licenza dei GPX di skitour.fr (ipotesi CC BY-SA); provenienza di alcune anteprime in `public/previews`.
 
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)

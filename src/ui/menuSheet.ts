@@ -77,6 +77,8 @@ export class MenuSheet {
       h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
       // L'app pubblicata include librerie GPL-2.0: licenze e codice sorgente a un tocco.
       ...(__APP_REPO__ ? [h('a', { class: 'sheet-link', href: `${__APP_REPO__}/blob/main/NOTICE.md`, target: '_blank', rel: 'noopener' }, ['Licenze e codice sorgente'])] : []),
+      // Generato dalla build (scripts/vite/licenses.ts).
+      h('a', { class: 'sheet-link', href: 'licenses.txt', target: '_blank', rel: 'noopener' }, ['Licenze delle librerie']),
       h('p', { class: 'sheet-version' }, [
         `Versione ${__APP_VERSION__ || '—'} · commit `,
         // Il «+» (modifiche non salvate) non fa parte dell'identificativo del commit.
