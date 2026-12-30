@@ -36,7 +36,7 @@ export const VIEWS = {
     note: 'Temperatura a 2 m in °C, alla quota del terreno del modello, più liscia di quello vero.',
     in: () => true,
   },
-  freezing: { variable: 'freezing_level_height', breaks: HEIGHT_M, colors: HEIGHT, toFile: 1, clearBelow: false, note: 'Zero termico: quota (m) a cui l’aria è a 0 °C.', in: (m: Model) => Boolean(m.heights) },
+  freezing: { variable: 'freezing_level_height', breaks: HEIGHT_M, colors: HEIGHT, toFile: 1, clearBelow: false, note: 'Zero termico: quota (m) a cui l’aria è a 0 °C.', in: (m: Model) => Boolean(m.heights && !m.noFreezing) },
   snowline: { variable: 'snowfall_height', breaks: HEIGHT_M, colors: HEIGHT, toFile: 1, clearBelow: false, note: 'Quota neve (m): sopra, le precipitazioni arrivano al suolo come neve. Vale dove piove o nevica.', in: (m: Model) => Boolean(m.heights) },
   lowcloud: {
     variable: 'cloud_cover_low',

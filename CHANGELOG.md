@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo: modello «AROME Austria · 1 km, 61 ore» (GeoSphere Austria C-LAEF via Open-Meteo, CC BY 4.0) sulle Alpi; ha la quota neve ma non lo zero termico né la neve al suolo; nebbia e gelicidio non mostrati, perché il suo codice del tempo dava gelicidio con +2 °C, e temporali stimati da CAPE (richiesta dell'utente, 2026-12-30).
 - Licenza del codice: da MIT a GPL-2.0-or-later (scelta dell'utente, 2026-12-30). Le versioni fino alla 0.16.0 restano anche MIT.
 
 ## 0.16.0 — 2026-12-30
