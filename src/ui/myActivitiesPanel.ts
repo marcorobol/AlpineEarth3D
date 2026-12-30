@@ -10,8 +10,6 @@ export interface MyActivitiesCallbacks {
   show(id: string): void;
   remove(id: string): void;
   filter(category: SportCategory): void;
-  /** Interruttore dei file importati. */
-  toggleFiles(on: boolean): void;
 }
 
 export interface MyActivitiesView {
@@ -19,8 +17,6 @@ export interface MyActivitiesView {
   count: number;
   /** Attività di tutte le fonti (anche quelle spente). */
   total: number;
-  /** I file importati sono accesi. */
-  filesOn: boolean;
   /** Spazio stimato nel browser (caratteri JSON). */
   sizeChars: number;
   legend: { id: SportCategory; label: string; color: string; count: number }[];
@@ -40,19 +36,15 @@ export const ACCEPT = '.zip,.gpx,.fit,.tcx,.gz,.csv,application/zip,application/
 const num = (n: number) => n.toLocaleString('it-IT');
 const size = (chars: number) => (chars < 1e6 ? `${num(Math.max(1, Math.round(chars / 1e3)))} kB` : `${(chars / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`);
 
-/** "Le mie attività", nella scheda sulla mappa: le fonti, la legenda per sport e l'elenco. Tracce e heatmap si accendono da Livelli. */
+/** "Le mie attività", nella scheda sulla mappa: importazione da file, legenda per sport, elenco di tutte le fonti. Tracce e heatmap si accendono da Livelli. */
 export class MyActivitiesPanel {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
   private readonly input: HTMLInputElement;
   private shown = PAGE;
-  private view: MyActivitiesView = { count: 0, total: 0, filesOn: true, sizeChars: 0, legend: [], activities: [] };
+  private view: MyActivitiesView = { count: 0, total: 0, sizeChars: 0, legend: [], activities: [] };
 
-  constructor(
-    private readonly cb: MyActivitiesCallbacks,
-    /** Blocco della fonte Strava (src/ui/stravaPanel.ts). */
-    private readonly strava?: HTMLElement,
-  ) {
+  constructor(private readonly cb: MyActivitiesCallbacks) {
     this.input = h('input', { type: 'file', multiple: true, accept: ACCEPT, hidden: true, 'aria-label': 'File delle attività' });
     this.input.addEventListener('change', () => {
       const files = [...(this.input.files ?? [])];
@@ -79,23 +71,16 @@ export class MyActivitiesPanel {
       h('button', { type: 'button', class: primary ? 'sheet-btn primary' : 'sheet-btn', onclick: on, disabled }, [label]);
     const pick = btn(v.busy ? 'Importazione in corso…' : 'Importa attività', () => this.input.click(), v.total === 0, Boolean(v.busy));
     const status = [...(v.busy ? [text(v.busy, 'strava-msg')] : []), ...(v.message ? [text(v.message, 'strava-msg')] : [])];
-    const input = h('input', { type: 'checkbox', role: 'switch', checked: v.filesOn });
-    input.addEventListener('change', () => this.cb.toggleFiles(input.checked));
-    const files = h('div', { class: 'activity-source' }, [
-      v.count ? h('label', { class: 'switch' }, [h('span', {}, ['File importati']), input]) : h('strong', {}, ['File importati']),
-      text(
-        v.count
-          ? `${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`
-          : 'Archivio di Strava (.zip) o file GPX, FIT, TCX (anche .gz) da Garmin, Suunto, Bryton, Komoot…: puoi anche trascinarli sulla mappa. Sono letti solo in questo browser e restano qui.',
-      ),
-      ...status,
-      h('div', { class: 'offline-actions' }, [pick]),
-    ]);
-    const sources = [files, ...(this.strava ? [this.strava] : [])];
-    if (!v.total) return this.body.replaceChildren(...sources);
+    const note = text(
+      v.count
+        ? `${num(v.count)} attività importate da file, circa ${size(v.sizeChars)} in questo browser.`
+        : 'Archivio di Strava (.zip) o file GPX, FIT, TCX (anche .gz) da Garmin, Suunto, Bryton, Komoot…: puoi anche trascinarli sulla mappa. Sono letti solo in questo browser e restano qui.',
+    );
+    if (!v.total) return this.body.replaceChildren(note, ...status, h('div', { class: 'offline-actions' }, [pick]));
     this.body.replaceChildren(
-      ...sources,
-      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit)]),
+      ...(v.count ? [note] : []),
+      ...status,
+      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick]),
       h(
         'ul',
         { class: 'strava-legend' },

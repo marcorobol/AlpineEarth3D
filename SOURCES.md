@@ -357,7 +357,7 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - Tracce dei club (CC BY-ND 4.0): valutazione dell'utente (2026-12-30) che la semplificazione per disegnarle non sia una modifica; non verificata con i titolari.
 
 ## Strava insieme ai file importati (2026-12-30)
-- DECISIONE DELL'UTENTE: elenco unico con un interruttore per fonte. Nell'app le attività Strava restano in una copia e in strati separati (cache al più 7 giorni, non salvate con le aree offline); si uniscono solo le righe e i conteggi a schermo.
+- DECISIONE DELL'UTENTE: elenco unico, con la scelta delle fonti da mostrare. Nell'app le attività Strava restano in una copia e in strati separati (cache al più 7 giorni, non salvate con le aree offline); si uniscono solo le righe e i conteggi a schermo.
 - NON CONFERMATO: se mostrarle insieme ad altre, anche nella heatmap, rientri nel divieto di combinare i dati (API Policy §5.4). Da chiedere a developers@strava.com se il sito fosse usato da altri.
 
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)

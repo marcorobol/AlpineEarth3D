@@ -8,7 +8,7 @@ import { trackLayerIds } from './layers';
 import { importFiles, type ImportProgress, type ImportResult, type ImportedActivity } from './importer';
 import { TrackOverlay } from './overlay';
 import { approxSize, mergeActivities, sortActivities, type ActivityStore } from './store';
-import { mergeRows, rowId, splitRowId, type SourceId } from './sources';
+import { mergeRows, rowId, SOURCE_LABELS, splitRowId, type SourceId } from './sources';
 
 export const MY_TRACKS_IDS = trackLayerIds('mytracks');
 
@@ -167,8 +167,29 @@ export class MyActivitiesController {
     this.overlay.setActivities(this.visible);
   }
 
+  /** Fonti che hanno attività: solo fra più di una si sceglie. */
+  private get available(): SourceId[] {
+    const out: SourceId[] = [];
+    if (this.list.length) out.push('file');
+    if (this.o.strava.activities.length) out.push('strava');
+    return out;
+  }
+
+  /** La fonte si vede? Se è l'unica con attività sì, qualunque fosse la casella. */
+  private isOn(source: SourceId): boolean {
+    return this.available.length < 2 || this.sources[source];
+  }
+
+  /** Le caselle delle etichette in basso. */
+  get choices(): { id: SourceId; label: string; on: boolean }[] {
+    const all = this.available;
+    return all.length < 2 ? [] : all.map((id) => ({ id, label: id === 'file' ? 'File' : SOURCE_LABELS[id], on: this.sources[id] }));
+  }
+
   private showFor(source: SourceId): { tracks: boolean; heat: boolean } {
-    return { tracks: this.shown.tracks && this.sources[source], heat: this.shown.heat && this.sources[source] };
+    // Nel costruttore le attività non ci sono ancora: vale la scelta salvata.
+    const on = this.overlay ? this.isOn(source) : this.sources[source];
+    return { tracks: this.shown.tracks && on, heat: this.shown.heat && on };
   }
 
   /** Accende o spegne una fonte: le sue tracce, le sue righe e la sua parte di legenda. */
@@ -264,7 +285,7 @@ export class MyActivitiesController {
 
   /** Inquadra le tracce delle fonti accese. */
   fit(): void {
-    const boxes = [this.sources.file ? this.overlay.bounds() : null, this.sources.strava ? this.o.strava.bounds() : null].filter((b) => b !== null);
+    const boxes = [this.isOn('file') ? this.overlay.bounds() : null, this.isOn('strava') ? this.o.strava.bounds() : null].filter((b) => b !== null);
     if (!boxes.length) return;
     const min = (i: number) => Math.min(...boxes.map((b) => b[i]));
     const max = (i: number) => Math.max(...boxes.map((b) => b[i]));
@@ -286,8 +307,10 @@ export class MyActivitiesController {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
     const linked = this.o.strava.activities;
     const on: [SourceId, ImportedActivity[] | StravaActivity[]][] = [];
-    if (this.sources.file) on.push(['file', this.list]);
-    if (this.sources.strava) on.push(['strava', linked]);
+    if (this.isOn('file')) on.push(['file', this.list]);
+    if (this.isOn('strava')) on.push(['strava', linked]);
+    // Le fonti disponibili possono essere cambiate (importazione, collegamento, eliminazione).
+    this.setShow(this.shown);
     const all = on.flatMap(([, l]) => l as { sport: string }[]);
     // Una categoria scelta che non ha più attività non deve nascondere tutto.
     const gone = [...this.only].filter((c) => !all.some((a) => sportCategory(a.sport) === c));
@@ -299,7 +322,6 @@ export class MyActivitiesController {
     this.o.panel.render({
       count: this.list.length,
       total: this.count,
-      filesOn: this.sources.file,
       sizeChars: this.sized.chars,
       legend: categoryCounts(all),
       activities: mergeRows(on.map(([s, l]) => [s, filterByCategory(l as StravaActivity[], this.only)])),

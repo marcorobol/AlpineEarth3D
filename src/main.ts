@@ -788,8 +788,9 @@ document.addEventListener(CARD_OPEN_EVENT, () => {
   closeSheets();
   meteo.close();
 });
-// Il numero arriva dal controllore: le etichette si disegnano prima che esista.
+// Numero e fonti arrivano dal controllore: le etichette si disegnano prima che esista.
 let myCount = 0;
+let sourceChoices: () => { id: SourceId; label: string; on: boolean }[] = () => [];
 const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), {
   count: () => myCount,
   // Con Livelli o Menu aperti la scheda è nascosta: si chiudono loro e la si mostra.
@@ -798,14 +799,16 @@ const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), {
     closeSheets();
     myActivities.openPanel();
   },
+  sources: () => sourceChoices(),
+  toggleSource: (id, on) => setSource(id, on),
 });
 // Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
-const stravaPanel = new StravaPanel(state.sourceStrava, {
+const stravaPanel = new StravaPanel({
   connect: () => strava.connect(),
   refresh: () => void strava.sync(),
   disconnect: () => void strava.disconnect(),
-  toggle: (on) => setSource('strava', on),
 });
+menu.addSection(stravaPanel.root);
 const strava: StravaController = new StravaController({
   map,
   panel: stravaPanel,
@@ -818,7 +821,7 @@ const strava: StravaController = new StravaController({
   onShare: () => shareView(),
   onList: (current) => myActivities.openPanel(rowId('strava', current)),
   onChange: () => myActivities.render(),
-  onLogin: () => myActivities.openPanel(),
+  onLogin: () => menu.setOpen(true),
 });
 map.on('style.load', () => strava.applyToStyle());
 function setSource(source: SourceId, on: boolean): void {
@@ -827,7 +830,7 @@ function setSource(source: SourceId, on: boolean): void {
   save();
   myActivities.setSource(source, on);
 }
-// Le mie attività: le fonti in un solo pannello. I file sono letti nel browser (Web Worker), salvati in IndexedDB, mai inviati.
+// Le mie attività: elenco di tutte le fonti in un solo pannello. I file sono letti nel browser (Web Worker), salvati in IndexedDB, mai inviati.
 const myPanel = new MyActivitiesPanel(
   {
     import: (files) => {
@@ -842,9 +845,7 @@ const myPanel = new MyActivitiesPanel(
     show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
     filter: (category) => myActivities.filter(category),
-    toggleFiles: (on) => setSource('file', on),
   },
-  stravaPanel.root,
 );
 /** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
 menu.addSection(
@@ -889,6 +890,7 @@ const myActivities = new MyActivitiesController({
   beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
   confirm: confirmDialog,
 });
+sourceChoices = () => myActivities.choices;
 map.on('style.load', () => myActivities.applyToStyle());
 void myActivities.init();
 // Trascinare i file sulla mappa li importa (solo se ce n'è almeno uno riconosciuto).

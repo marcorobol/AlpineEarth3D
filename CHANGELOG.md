@@ -2,7 +2,7 @@
 
 ## Non rilasciato
 
-- Strava è una fonte dentro «Le mie attività», accanto ai file importati, ognuna con il suo interruttore; elenco, legenda, tracce e heatmap uniscono solo le fonti accese. Sparisce la sezione Strava del Menu. Dati e strati restano separati per fonte (richiesta dell'utente, 2026-12-30).
+- Attività di Strava dentro «Le mie attività» (elenco, legenda, tracce, heatmap), insieme ai file importati. Il collegamento resta nel Menu; quali fonti vedere si sceglie con le caselle delle etichette in basso, quando ce n'è più d'una. Dati e strati restano separati per fonte (richiesta dell'utente, 2026-12-30).
 
 ## 0.15.0 — 2026-12-30
 

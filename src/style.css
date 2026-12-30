@@ -1652,12 +1652,40 @@ output,
   opacity: 0.45;
 }
 
-.activity-source {
-  margin: 0 0 10px;
+/* Etichetta con le caselle delle fonti: un solo riquadro su due righe. */
+.chip-group {
+  border-radius: var(--r-m);
+  background: var(--calcare);
+  backdrop-filter: var(--blur);
+  box-shadow: var(--shadow);
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.activity-source[hidden] {
-  display: none;
+.chip-group .chip-split {
+  display: flex;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.chip-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  padding: 0 12px 6px;
+}
+
+.chip-sources label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.chip-sources input {
+  margin: 0;
+  accent-color: var(--enrosadira-deep);
 }
 
 .activity-list {
