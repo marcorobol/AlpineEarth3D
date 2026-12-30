@@ -993,6 +993,7 @@ initRouteProfile(
     env: downloadEnv,
     name: () => document.querySelector('.route-card .route-card-title, .route-card .strava-pop > strong')?.textContent || title.placeName || 'Itinerario',
     onSaved: () => void offline.refresh(),
+    notify: (text) => notices.message('offline-percorso', text),
   }),
 );
 const routeCard = new SkitourCard(map, WORKER_URL, () => shareView());

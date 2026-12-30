@@ -7,7 +7,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { PMTiles } from 'pmtiles';
 import type { Line } from '../profile/geometry';
 import { h } from '../ui/dom';
-import { planDownload, runDownload, type DownloadEnv, type DownloadPlan } from './download';
+import { planDownload, runDownload, type DownloadEnv } from './download';
 import { fmtBytes, offlineSupport, requestPersist } from './offline';
 import { lngLatToTile, MAX_DOWNLOAD_TILES, type LngLatBox } from './tiles';
 import { recordCacheKeys, saveZone, type SavedTrack } from './zones';
@@ -75,65 +75,118 @@ export interface RouteOfflineOptions {
   name(): string;
   /** Un'area è stata aggiunta: l'elenco nel menu si aggiorna. */
   onSaved(): void;
+  /** Esito di un download la cui scheda nel frattempo è stata chiusa. */
+  notify(text: string): void;
 }
 
+/** Il download in corso: uno alla volta, e continua anche se la scheda si chiude. */
+interface Job {
+  name: string;
+  abort: AbortController;
+  done: number;
+  total: number;
+  bytes: number;
+  estimate: string;
+  /** Blocchi a schermo da aggiornare. */
+  views: Set<View>;
+}
+
+interface View {
+  el: HTMLElement;
+  paint(): void;
+  end(text: string, saved: boolean): void;
+}
+
+const START = 'Salva la mappa per l’uso offline';
+
 export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HTMLElement {
-  let busy = false;
+  let job: Job | undefined;
+  const paint = (): void => job?.views.forEach((v) => v.paint());
+
+  /** Calcola quanto serve e scarica subito, senza chiedere conferma: si ferma con «Annulla». */
+  async function run(j: Job, lines: Line[], track: SavedTrack | undefined): Promise<void> {
+    const recorder = recordCacheKeys();
+    let text = 'Download non riuscito.';
+    let ok = false;
+    try {
+      const p = await planDownload(o.map, routeBox(lines), ROUTE_ZOOM, o.env);
+      j.abort.signal.throwIfAborted();
+      if (p.total > MAX_DOWNLOAD_TILES) {
+        text = 'Percorso troppo grande per un solo download: usa «Uso offline» nel menu.';
+        return;
+      }
+      j.total = p.total;
+      j.estimate = `Stima: circa ${fmtBytes(p.estimatedBytes)} (${num(p.total)} tessere).`;
+      paint();
+      void requestPersist();
+      const res = await runDownload(p, o.env, j.abort.signal, (s) => {
+        [j.done, j.total, j.bytes] = [s.done, s.total, s.bytes];
+        paint();
+      });
+      await fetchArchives(o.map, p.box, j.abort.signal).catch(() => undefined);
+      const saved = res.done - res.failed;
+      const partial = j.abort.signal.aborted;
+      if (saved > 0) {
+        await saveZone({ id: `z${Date.now()}`, name: j.name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb: track ? trackThumb(track.coords) : null, partial, ...(track ? { track } : {}) }, recorder.stop());
+        o.onSaved();
+        ok = true;
+        text = `${partial ? 'Interrotto, salvata in parte' : 'Salvata'}: ${fmtBytes(res.bytes)}. La trovi in Menu, «Uso offline», dove puoi anche eliminarla. Meteo e bollettino richiedono la rete.`;
+      } else if (partial) text = 'Interrotto: niente di salvato.';
+    } catch {
+      if (j.abort.signal.aborted) text = 'Interrotto: niente di salvato.';
+    } finally {
+      recorder.stop();
+      job = undefined;
+      const open = [...j.views].filter((v) => v.el.isConnected);
+      open.forEach((v) => v.end(text, ok));
+      if (!open.length) o.notify(`«${j.name}»: ${text}`);
+    }
+  }
+
   return (lines) => {
+    const button = h('button', { type: 'button', class: 'route-offline-btn' }, [START]);
+    const bar = h('progress', { class: 'offline-progress', max: 1, value: 0, hidden: true });
     const text = h('div', { class: 'route-profile-note' }, ['Per averla senza rete: foto o cartina come le vedi ora, terreno e nomi attorno al percorso.']);
-    const button = h('button', { type: 'button', class: 'route-offline-btn' }, ['Salva la mappa per l’uso offline']);
-    const box = h('div', { class: 'route-offline' }, [button, text]);
+    const box = h('div', { class: 'route-offline' }, [button, bar, text]);
     if (offlineSupport() !== 'attivo') {
       button.disabled = true;
       text.textContent = offlineSupport() === 'sviluppo' ? 'L’uso offline funziona nel sito pubblicato, non in questa versione di prova.' : 'Questo browser non permette l’uso offline.';
       return box;
     }
-    let plan: DownloadPlan | undefined;
-    let abort: AbortController | undefined;
     const name = o.name();
     // Si legge ora: durante il download la scheda può essere chiusa o cambiata.
     const source = document.querySelector<HTMLAnchorElement>('.route-card a.route-card-title')?.href;
     const track = savedTrack(lines, name, source);
-    const run = async (p: DownloadPlan): Promise<void> => {
-      busy = true;
-      abort = new AbortController();
-      button.textContent = 'Annulla';
-      void requestPersist();
-      const recorder = recordCacheKeys();
-      try {
-        const res = await runDownload(p, o.env, abort.signal, (s) => (text.textContent = `${num(s.done)} di ${num(s.total)} tessere, ${fmtBytes(s.bytes)}…`));
-        await fetchArchives(o.map, p.box, abort.signal).catch(() => undefined);
-        const saved = res.done - res.failed;
-        if (saved > 0) {
-          await saveZone({ id: `z${Date.now()}`, name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb: track ? trackThumb(track.coords) : null, partial: abort.signal.aborted, ...(track ? { track } : {}) }, recorder.stop());
-          o.onSaved();
-        }
-        text.textContent = `${abort.signal.aborted ? 'Interrotto' : 'Salvata'}: ${fmtBytes(res.bytes)}. La trovi in Menu, «Uso offline», dove puoi anche eliminarla. Meteo e bollettino richiedono la rete.`;
-        button.hidden = true;
-      } catch {
-        text.textContent = 'Download non riuscito.';
-        button.textContent = 'Salva la mappa per l’uso offline';
-      } finally {
-        recorder.stop();
-        abort = undefined;
-        plan = undefined;
-        busy = false;
-      }
+    const view: View = {
+      el: box,
+      paint: () => {
+        if (!job) return;
+        button.textContent = 'Annulla';
+        bar.hidden = false;
+        bar.max = job.total || 1;
+        bar.value = job.done;
+        text.textContent = job.estimate ? `${num(job.done)} di ${num(job.total)} tessere, ${fmtBytes(job.bytes)}. ${job.estimate}` : 'Calcolo quanto serve…';
+      },
+      end: (result, saved) => {
+        bar.hidden = true;
+        text.textContent = result;
+        button.textContent = START;
+        button.hidden = saved;
+      },
     };
+    // Riaperta la scheda del percorso che si sta salvando: si ritrovano avanzamento e «Annulla».
+    if (job?.name === name) {
+      job.views.add(view);
+      view.paint();
+    }
     button.addEventListener('click', () => {
-      if (abort) return abort.abort();
-      if (plan) return void run(plan);
-      if (busy) return void (text.textContent = 'C’è già un altro download in corso.');
-      text.textContent = 'Calcolo quanto serve…';
-      void planDownload(o.map, routeBox(lines), ROUTE_ZOOM, o.env).then(
-        (p) => {
-          if (p.total > MAX_DOWNLOAD_TILES) return void (text.textContent = 'Percorso troppo grande per un solo download: usa «Uso offline» nel menu.');
-          plan = p;
-          text.textContent = `Circa ${fmtBytes(p.estimatedBytes)} (${num(p.total)} tessere), stima.`;
-          button.textContent = 'Scarica';
-        },
-        () => (text.textContent = 'Stima non riuscita.'),
-      );
+      if (job) {
+        if (job.views.has(view)) return job.abort.abort();
+        return void (text.textContent = `C’è già un altro download in corso: «${job.name}».`);
+      }
+      job = { name, abort: new AbortController(), done: 0, total: 0, bytes: 0, estimate: '', views: new Set([view]) };
+      view.paint();
+      void run(job, lines, track);
     });
     return box;
   };
