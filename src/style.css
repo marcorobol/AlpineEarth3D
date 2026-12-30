@@ -839,17 +839,18 @@ output,
   position: absolute;
   right: 84px;
   top: 18px;
-  padding: 10px 14px;
-  border-radius: var(--r-m);
+  padding: 5px 8px;
+  border-radius: var(--r-s);
   z-index: 3;
 }
 
 .stats dl {
   display: grid;
   grid-template-columns: auto auto;
-  gap: 2px 14px;
+  gap: 0 8px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: 10px;
+  line-height: 1.35;
 }
 
 .stats dt {
