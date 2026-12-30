@@ -8,6 +8,7 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  { version: '0.8.1', items: ['Meteo: con ICON-CH e MET Nordic il tempo significativo mostra anche neve e mista, stimate da temperatura e umidità.'] },
   {
     version: '0.8.0',
     items: [

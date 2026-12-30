@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.8.1 — 2026-12-30
 
 - Tempo significativo con ICON-CH1, ICON-CH2 e MET Nordic, che non distinguono la neve: ora è stimata da temperatura e umidità a 2 m (bulbo umido fino a 0,5 °C neve, da 1,5 °C pioggia, in mezzo mista; soglie nostre). Richiesta dell'utente, 2026-12-30.
 
