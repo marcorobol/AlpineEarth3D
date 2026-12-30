@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.18.0',
+    items: [
+      'Meteo «Significativo»: pioggia, mista o neve seguono il terreno vero (ICON e AROME).',
+      'Nebbia e nubi basse sono puntini, così si vede anche cosa cade sotto.',
+      'L’ombreggiatura del terreno passa sopra i colori.',
+    ],
+  },
+  {
     version: '0.17.0',
     items: [
       'Livelli: strato «Stazioni» con neve, temperatura e vento misurati in quota.',
