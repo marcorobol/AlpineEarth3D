@@ -56,6 +56,8 @@ export function compileLabelRules(layers: LayerSpecification[]): Rule[] {
   };
   for (const l of layers) {
     if (!('source' in l) || l.source !== LABELS_SOURCE_ID || l['source-layer'] === undefined) continue;
+    // I nomi degli stati sono per le viste da molto lontano, che qui non hanno un limite di zoom.
+    if (l.id === 'label-country') continue;
     const layout = (l.layout ?? {}) as Record<string, unknown>;
     const paint = (l.paint ?? {}) as Record<string, unknown>;
     if (l.type === 'symbol' && layout['symbol-placement'] === 'line') continue; // nomi lungo le linee: non ancora

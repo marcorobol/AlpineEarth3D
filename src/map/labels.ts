@@ -4,7 +4,7 @@ import { LABELS } from '../config/sources';
 
 export const LABELS_SOURCE_ID = 'labels';
 /** Livelli delle etichette, dal basso verso l'alto (le cime per ultime: hanno la priorità nelle collisioni). */
-export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-place-minor', 'label-place', 'hut-dot', 'hut-name', 'ridge-name', 'label-peak'] as const;
+export const LABEL_LAYER_IDS = ['label-water', 'label-river', 'label-road', 'label-country', 'label-place-minor', 'label-place', 'hut-dot', 'hut-name', 'ridge-name', 'label-peak'] as const;
 /** Rifugi e bivacchi (poi di OpenFreeMap): cerchio arancione e nome, con i nomi; colori propri anche sulle foto. */
 export const HUT_LAYER_IDS: readonly string[] = ['hut-dot', 'hut-name'];
 
@@ -51,6 +51,7 @@ const peakFilter = (maxRank: number | null): ExpressionSpecification => [
   ['in', ['get', 'class'], ['literal', ['peak', 'volcano', 'saddle']]],
   ...(maxRank === null ? [] : [['<=', ['coalesce', ['get', 'rank'], 1], maxRank] as ExpressionSpecification]),
 ];
+const countryFilter = (maxRank: number): ExpressionSpecification => ['all', ['==', ['get', 'class'], 'country'], ['<=', ['coalesce', ['get', 'rank'], 9], maxRank]];
 const placeFilter = (classes: string[]): ExpressionSpecification => ['in', ['get', 'class'], ['literal', classes]];
 const placeSize = (city: number, town: number, village: number): ExpressionSpecification => ['match', ['get', 'class'], 'city', city, 'town', town, village];
 /** Distanza minima attorno a ogni nome (px): da lontano più larga, così se ne vedono di meno. */
@@ -126,6 +127,27 @@ export function labelLayers(visible: boolean): LayerSpecification[] {
         'text-letter-spacing': 0.04,
       },
       paint: { 'text-color': '#f4f1e8', ...HALO, 'text-halo-width': 1.2 },
+    },
+    {
+      // Da molto lontano: i nomi degli stati, in maiuscolo come nelle carte.
+      id: 'label-country',
+      type: 'symbol',
+      source: LABELS_SOURCE_ID,
+      'source-layer': 'place',
+      maxzoom: 7,
+      // I microstati (rank alto in OpenMapTiles) solo da vicino: coprivano i nomi grandi.
+      filter: ['step', ['zoom'], countryFilter(3), 5, countryFilter(5), 6, countryFilter(9)],
+      layout: {
+        visibility,
+        'text-field': MAIN,
+        'text-font': BOLD,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 2, 11, 6, 17],
+        'text-transform': 'uppercase',
+        'text-letter-spacing': 0.12,
+        'text-max-width': 8,
+        'symbol-sort-key': ['coalesce', ['get', 'rank'], 9],
+      },
+      paint: { 'text-color': '#ffffff', ...HALO },
     },
     {
       id: 'label-place-minor',
