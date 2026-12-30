@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.11.0 — 2026-12-30
 
 - Attività: «Sci Back-country» (e pochi altri nomi italiani) riconosciuti; prima finivano in «Altro». Vale anche per quelle già importate (segnalato dall'utente, 2026-12-30).
 - Curve di livello (richiesta dell'utente, 2026-12-30): in automatico sulla cartina da zoom 14 (prima da 12,4); un tocco sulla scheda in Livelli passa a «sempre» (anche sulle foto), «spente», e di nuovo automatiche. Chi le aveva accese le ritrova «sempre».

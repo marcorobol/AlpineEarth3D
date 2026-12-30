@@ -9,6 +9,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.11.0',
+    items: [
+      'Aree salvate: ora tengono anche la traccia e l’anteprima, con «Mostra».',
+      'Attività importate: puoi cambiare lo sport dalla scheda.',
+      'Curve di livello automatiche sulla cartina da vicino; in Livelli anche «sempre» o «spente».',
+      'Computer: scheda dell’itinerario più larga.',
+    ],
+  },
+  {
     version: '0.10.2',
     items: [
       'Svizzera: corretto il terreno piatto con «Edifici e alberi» accesi.',
