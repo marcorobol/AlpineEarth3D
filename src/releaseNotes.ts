@@ -8,6 +8,14 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.9.0',
+    items: [
+      'Meteo: timeline continua tra i giorni, che scorre sotto il cursore; la mappa la segue.',
+      'Meteo: viste per vento, temperatura, neve al suolo e neve fresca in 48 ore.',
+      'Nomi degli stati nelle viste ampie.',
+    ],
+  },
   { version: '0.8.1', items: ['Meteo: con ICON-CH e MET Nordic il tempo significativo mostra anche neve e mista, stimate da temperatura e umidità.'] },
   {
     version: '0.8.0',
