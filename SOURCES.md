@@ -353,7 +353,7 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 
 ## skitour.fr — licenza ricontrollata (2026-12-30)
 - FATTO (https://skitour.fr/confidentialite, https://skitour.fr/api/): topoguida (contenuto collaborativo) CC BY-SA 4.0; uscite e foto CC BY-NC-ND 4.0. API aperta anche ad applicazioni commerciali, 1.000 richieste/24 h e 60/min, una chiave per applicazione; ogni pagina con i dati deve avere il link alla risorsa e citare l'autore. Nessuna regola su copie o cache.
-- NON INDICATO in nessuna pagina letta: la licenza delle tracce GPX dei topo. Resta un'ipotesi che facciano parte della topoguida. Contatto: modulo https://skitour.fr/mailto.php?id=admin (non letto).
+- NON INDICATO in nessuna pagina letta: la licenza delle tracce GPX dei topo. Resta un'ipotesi che facciano parte della topoguida. Contatto: modulo https://skitour.fr/mailto.php?id=admin (non letto). RICHIESTA INVIATA dall'utente il 2026-12-30: conferma della licenza dei GPX dei topo e della copia semplificata (testo proposto: se la risposta è no, le tracce si tolgono). In attesa.
 - Tracce dei club (CC BY-ND 4.0): valutazione dell'utente (2026-12-30) che la semplificazione per disegnarle non sia una modifica; non verificata con i titolari.
 
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
