@@ -364,6 +364,11 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - FATTO (https://valanghe.report/weather/map/ in Chromium): neve fresca prevista SNOWGRID (GeoSphere Austria) a 6–72 h sull'Euregio; configurazione in `/zamg_meteo/overlays/<parametro>/config.json` (rispondono new-snow, snow-height, snow-line, wind, temp, gust); immagini GIF 1398×858 per istante (~21 KB), senza `Access-Control-Allow-Origin`. La mappa cita «© avalanche.report, CC BY 4.0».
 - FATTO (https://valanghe.report/more/open-data, letta nel browser): CC BY 4.0 per bollettini, eventi valanghivi, blog, dati delle stazioni dei Servizi valanghe e foto con il loro copyright; icone dei problemi CC BY-ND 4.0. Le carte meteo non sono elencate e i «dati meteorologici di GeoSphere Austria» sono esclusi: le immagini SNOWGRID non sono coperte da questa licenza. Per riusarle valgono le condizioni di GeoSphere (il dataset SNOWGRID sul Data Hub è CC BY 4.0; NON CONFERMATO che le immagini della carta siano quel prodotto). Citazione dei bollettini: il servizio competente, link all'originale, licenza, modifiche indicate (la scheda dell'app lo fa già).
 
+## GeoSphere Austria: SNOWGRID aperto (verificato 2026-12-30)
+- FATTO (https://dataset.api.hub.geosphere.at/v1/datasets, Data Hub): l'unico SNOWGRID aperto legato all'attualità è `snowgrid_cl-v2-1d-1km` (CC BY 4.0): analisi giornaliera di altezza neve ed equivalente in acqua, 1 km, dal 1961 al giorno prima; nessuna previsione di neve fresca. (L'altro dataset, FuSE-AT, è di scenari climatici.)
+- MISURATO: valori in Austria (Ötztal 0,8 m), nessun valore a Bolzano, Sella e Val di Cembra (`null`), Trento fuori dai limiti. Quindi non copre il Trentino-Alto Adige e non è il prodotto delle carte di valanghe.report.
+- FATTO: previsioni aperte di GeoSphere (`nwp-v2-1h-1km`, AROME 1 km, 61 h, CC BY 4.0, con neve fresca e limite neve) rispondono anche a Trento. Non usate.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
