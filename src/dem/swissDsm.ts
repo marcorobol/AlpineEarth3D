@@ -12,10 +12,12 @@ export const SWISS_BOUNDS: [number, number, number, number] = [5.95, 45.72, 10.5
 export const SWISS_DSM_ATTRIBUTION =
   '<a href="https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster" target="_blank" rel="noopener">© swisstopo – swissSURFACE3D Raster 0,5 m</a> (OGD)';
 /**
- * Sotto z16 si resta sul terreno nudo: i COG di swisstopo pesano ~16 MB a km² (float32, LZW quasi inutile) e anche la
- * panoramica a 2 m costa ~1 MB a km²; una vista a z14–15 ne tocca decine (misurato: 97 MB per 6 km² a Zermatt a 0,5 m).
+ * Sotto z14 si resta sul terreno nudo: i COG di swisstopo pesano ~16 MB a km² (float32, LZW quasi inutile) e anche la
+ * panoramica a 2 m costa ~1 MB a km². Con la soglia a 14 una vista a zoom 15 ha edifici e alberi ovunque, anche in
+ * lontananza (con 15 solo in primo piano). Misurato il 2026-12-30 a Interlaken su schermo da telefono: zoom 14 dall'alto
+ * 23 MB, zoom 15 8 MB dall'alto e 17 MB inclinato, zoom 16 6 MB.
  */
-const MIN_ZOOM = 16;
+const MIN_ZOOM = 14;
 
 interface StacItem {
   id: string;

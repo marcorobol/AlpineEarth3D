@@ -2,7 +2,8 @@
 
 ## Non rilasciato
 
-- Avviso «Edifici e alberi in Svizzera: avvicinati…»: compariva a ogni spostamento e sembrava un errore. Ora una volta per apertura dell'app, o riaccendendo il pulsante (segnalato dall'utente, 2026-12-30).
+- Edifici e alberi in Svizzera da zoom 14 invece che 16 (richiesta dell'utente, 2026-12-30). Misurato a Interlaken su schermo da telefono: zoom 14 dall'alto 23 MB, zoom 15 8 MB dall'alto e 17 MB inclinato. Più dati sul telefono.
+- Avviso «Edifici e alberi in Svizzera: avvicinati…»: compariva a ogni spostamento e sembrava un errore. Ora solo quando si accende il pulsante (segnalato dall'utente, 2026-12-30).
 
 ## 0.10.1 — 2026-12-30
 

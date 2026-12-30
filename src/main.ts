@@ -627,7 +627,7 @@ const railButtons = rail.addToggles([
       setHdProtocol(mode === 'dsm' ? DSM_PROTOCOL : HD_PROTOCOL);
       shadowTiles.clear(); // le ombre si calcolano dal terreno visualizzato
       if (state.sun) applySun();
-      if (on) syncSwissDsmHint(true);
+      if (on) syncSwissDsmHint();
     },
   },
 ]);
@@ -679,20 +679,16 @@ function syncTreeButton(): void {
 syncTreeButton();
 map.on('moveend', syncTreeButton);
 
-/** In Svizzera il DSM c'è solo da z16 (file da 16 MB a km²): più lontano si vede il terreno nudo e sembra che non funzioni. */
-// Una volta per apertura dell'app (a ogni spostamento sembrava un errore), e di nuovo se si riaccende il pulsante.
-let swissHintShown = false;
-function syncSwissDsmHint(asked = false): void {
-  if ((swissHintShown && !asked) || state.terrain !== 'dsm' || map.getZoom() >= 16) return;
+/** In Svizzera il DSM c'è solo da z14 (file da 16 MB a km²): più lontano si vede il terreno nudo e sembra che non funzioni. */
+// Solo quando si accende il pulsante: a ogni spostamento sembrava un errore.
+function syncSwissDsmHint(): void {
+  if (map.getZoom() >= 14) return;
   const c = map.getCenter();
   const [w, s, e, n] = SWISS_BOUNDS;
   const swiss = c.lng >= w && c.lng <= e && c.lat >= s && c.lat <= n;
   const covered = [...TN_DSM_REGION_ARCHIVES.map((a) => a.bbox), [...HD_DEM.bz05.bounds] as [number, number, number, number]].some(([bw, bs, be, bn]) => c.lng >= bw && c.lng <= be && c.lat >= bs && c.lat <= bn);
-  if (!swiss || covered) return;
-  swissHintShown = true;
-  notices.message('dsm-ch', 'Edifici e alberi in Svizzera: avvicinati (zoom 16 o più) per vedere il modello di superficie.', 6000);
+  if (swiss && !covered) notices.message('dsm-ch', 'Edifici e alberi in Svizzera: avvicinati (zoom 14 o più) per vedere il modello di superficie.', 6000);
 }
-map.on('moveend', () => syncSwissDsmHint());
 
 // "Scarica questa zona": l'area dello schermo vista dall'alto, allargata del 50%.
 const downloadEnv: DownloadEnv = { hd: (p) => (p === HD_PROTOCOL ? dtm : p === DSM_PROTOCOL ? dsm : undefined), cascade: cascadeTiles };
