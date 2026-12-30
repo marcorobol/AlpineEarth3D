@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cacheKey } from '../src/sw/policy';
 import { savedTrack, trackThumb } from '../src/offline/route';
+import { cropAround } from '../src/offline/thumb';
 import { swCacheKey, cacheKeyOf, keysToDelete, recordCacheKeys } from '../src/offline/zones';
 
 describe('aree salvate', () => {
@@ -45,5 +46,16 @@ describe('percorso di un\'area salvata', () => {
     expect(t).toEqual({ name: 'Cima', coords: [[11.12346, 46.1], [11.2, 46.2]], source: 'https://www.camptocamp.org/routes/1' });
     expect(decodeURIComponent(trackThumb(t!.coords))).toContain('<polyline points="');
     expect(savedTrack([], 'x')).toBeUndefined();
+  });
+});
+
+describe('ritaglio dell\'anteprima', () => {
+  it('attorno al percorso, nelle proporzioni della miniatura e dentro la mappa', () => {
+    const r = cropAround([{ x: 500, y: 100 }, { x: 500, y: 500 }], 1280, 800);
+    expect(r.w / r.h).toBeCloseTo(192 / 132);
+    expect(r.h).toBeCloseTo(500);
+    expect(r.y).toBe(50);
+    const edge = cropAround([{ x: 0, y: 0 }, { x: 10, y: 10 }], 390, 780);
+    expect([edge.x, edge.y, edge.w]).toEqual([0, 0, 192]);
   });
 });

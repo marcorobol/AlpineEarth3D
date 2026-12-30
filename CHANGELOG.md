@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Anteprima delle aree salvate da un percorso: la mappa vera (foto o cartina) con la traccia sopra, non più il solo disegno. Le aree già salvate restano com'erano (segnalato dall'utente, 2026-12-30).
 - «Salva la mappa per l'uso offline»: un tocco solo, calcola e scarica con la stima sotto l'avanzamento; «Annulla» ferma. Chiudendo la scheda dell'itinerario il download continua e l'esito arriva con un avviso; riaprendola si ritrova l'avanzamento (richiesta dell'utente, 2026-12-30).
 - «Le mie attività»: elenco delle tracce importate (30 per volta); un tocco inquadra la traccia e ne apre la scheda, il cestino elimina quella sola dopo conferma (richiesta dell'utente, 2026-12-30).
 

@@ -9,6 +9,7 @@ import type { Line } from '../profile/geometry';
 import { h } from '../ui/dom';
 import { planDownload, runDownload, type DownloadEnv } from './download';
 import { fmtBytes, offlineSupport, requestPersist } from './offline';
+import { routeSnapshot } from './thumb';
 import { lngLatToTile, MAX_DOWNLOAD_TILES, type LngLatBox } from './tiles';
 import { recordCacheKeys, saveZone, type SavedTrack } from './zones';
 
@@ -109,6 +110,8 @@ export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HT
     let text = 'Download non riuscito.';
     let ok = false;
     try {
+      // Subito, finché la mappa è com'è quando hai toccato il pulsante; senza immagine resta il disegno della traccia.
+      const thumb = track ? ((await routeSnapshot(o.map, track.coords).catch(() => null)) ?? trackThumb(track.coords)) : null;
       const p = await planDownload(o.map, routeBox(lines), ROUTE_ZOOM, o.env);
       j.abort.signal.throwIfAborted();
       if (p.total > MAX_DOWNLOAD_TILES) {
@@ -127,7 +130,7 @@ export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HT
       const saved = res.done - res.failed;
       const partial = j.abort.signal.aborted;
       if (saved > 0) {
-        await saveZone({ id: `z${Date.now()}`, name: j.name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb: track ? trackThumb(track.coords) : null, partial, ...(track ? { track } : {}) }, recorder.stop());
+        await saveZone({ id: `z${Date.now()}`, name: j.name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb, partial, ...(track ? { track } : {}) }, recorder.stop());
         o.onSaved();
         ok = true;
         text = `${partial ? 'Interrotto, salvata in parte' : 'Salvata'}: ${fmtBytes(res.bytes)}. La trovi in Menu, «Uso offline», dove puoi anche eliminarla. Meteo e bollettino richiedono la rete.`;
