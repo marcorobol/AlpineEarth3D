@@ -1,3 +1,4 @@
+import { registerPhaseProtocol } from './weather/phaseTiles';
 import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
@@ -331,6 +332,8 @@ registerHdProtocol(dsm, DSM_PROTOCOL);
 // Pendenze sempre derivate dal DTM, anche quando la mappa mostra il DSM.
 const slopeTiles = new SlopeTiles(dtm);
 registerSlopeProtocol(slopeTiles);
+// Tempo significativo: pioggia o neve decise sulla quota del terreno (src/weather/phaseTiles.ts).
+registerPhaseProtocol(dtm);
 /** DEM HD della modalità attiva (statistiche e fonte al centro). */
 const activeHd = () => (state.terrain === 'dsm' ? dsm : dtm);
 // Ombre portate del sole dal DEM del terreno visualizzato (DTM o DSM).

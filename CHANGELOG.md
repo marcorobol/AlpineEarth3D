@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo, «Significativo» con ICON 2I, ICON-CH e AROME (richiesta dell'utente, 2026-12-30): pioggia, mista o neve decise sulla quota del terreno vero rispetto alla quota neve del modello (mista entro 100 m, soglia nostra); quantità, nuvole e nebbia restano a celle di 1–2 km, sfumate. ECMWF e MET Nordic restano com'erano.
+
 ## 0.17.0 — 2026-12-30
 
 - La neve fresca si somma su 24 ore invece di 48, così c'è con tutti i modelli, anche ICON-CH1; la timeline si ferma 24 ore prima della fine del modello, quindi la somma è sempre intera (prima poteva sommarne meno senza dirlo) (richiesta dell'utente, 2026-12-30).

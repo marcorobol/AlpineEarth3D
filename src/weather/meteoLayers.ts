@@ -1,3 +1,4 @@
+import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
@@ -150,7 +151,12 @@ export class MeteoLayers {
     void load().catch(() => undefined);
   }
 
-  async show(model: Model, base: string, ahead: string[] = []): Promise<void> {
+  /** File datato dell'istante, per le tessere calcolate sul terreno. */
+  private file = '';
+  private phaseCount = 0;
+
+  async show(model: Model, base: string, ahead: string[] = [], file = this.file): Promise<void> {
+    this.file = file;
     this.on = true;
     this.ahead = ahead;
     this.model = model;
@@ -328,7 +334,14 @@ export class MeteoLayers {
         this.raster(CLOUD, 'cloud_cover', RAIN);
         if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
         else this.removeRaster(SNOW);
-      } else if (mode === 'significant') this.raster(SIG, this.model?.codes ? WEATHER_VARIABLE : NO_CODE_VARIABLE);
+      } else if (mode === 'significant') {
+        if (this.model.heights && this.file) await this.drawPhase();
+        else {
+          // Arrivando da un modello con la quota neve la sorgente è di altro tipo.
+          if (this.isPhase()) this.removeRaster(SIG);
+          this.raster(SIG, this.model.codes ? WEATHER_VARIABLE : NO_CODE_VARIABLE);
+        }
+      }
       else if (mode === 'fresh') await this.fresh();
       else this.raster(VIEW, mode === 'depth' ? 'snow_depth' : VIEWS[mode].variable);
       if (mode === 'wind') await this.drawWind();
@@ -382,6 +395,8 @@ export class MeteoLayers {
     if (isView(this.mode)) return [VIEWS[this.mode].variable];
     switch (this.mode) {
       case 'significant':
+        if (this.model?.heights)
+          return ['precipitation', 'cloud_cover', 'snowfall_height', ...(this.model.snow ? snow : []), ...(this.model.codes ? ['weather_code'] : []), ...(this.model.convection ? ['cloud_cover_low', ...(this.model.codes ? [] : ['cape'])] : [])];
         return ['precipitation', 'cloud_cover', ...(this.model?.snow ? snow : air), ...(this.model?.codes ? ['weather_code'] : []), ...(this.model?.convection ? ['cloud_cover_low', ...(this.model.codes ? [] : ['cape'])] : [])];
       case 'depth':
         return ['snow_depth'];
@@ -404,6 +419,49 @@ export class MeteoLayers {
     // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
     const ranges = l.getRanges(domain.grid, l.currentBounds);
     await Promise.all(this.variables().map((v) => reader.prefetchVariable(file, v, ranges, signal)));
+  }
+
+  private isPhase(): boolean {
+    const src = this.map.getSource(SIG) as maplibregl.RasterTileSource | undefined;
+    return src?.tiles?.[0]?.startsWith(PHASE_PROTOCOL) ?? false;
+  }
+
+  /** I campi del modello per le tessere calcolate sul terreno (phaseTiles.ts). */
+  private async drawPhase(): Promise<void> {
+    const { lib: l, settings } = await load();
+    const model = this.model;
+    const domain = settings.domainOptions.find((d) => d.value === model?.id);
+    if (!model || !domain || !this.area) return;
+    const file = this.file;
+    const reader = l.getProtocolInstance(settings).omFileReader;
+    const ranges = l.getRanges(domain.grid, l.currentBounds);
+    const grid = l.GridFactory.create(domain.grid, ranges);
+    const values = new Map(
+      await Promise.all(this.variables().map(async (v) => [v, (await reader.readVariable(file, v, ranges, undefined, { deltaTimeHours: 1, domain })).values!] as const)),
+    );
+    // Nel frattempo si è passati a un'altra ora, vista o modello.
+    if (file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
+    const none = (): number => NaN;
+    const at = (data: Float32Array | undefined, method: 'nearest' | 'linear' = 'linear'): Field => (data ? (lat, lng) => grid.getInterpolatedValue(data, lat, lng, method) : none);
+    const code = values.get('weather_code');
+    setPhaseField({
+      rain: at(values.get('precipitation')),
+      snow: at(values.get('snowfall_water_equivalent')),
+      snowline: at(values.get('snowfall_height')),
+      cloud: at(values.get('cloud_cover')),
+      low: at(values.get('cloud_cover_low')),
+      code: code ? smoothCode(at(code, 'nearest'), at(code.map((c) => (c === 45 ? 1 : 0))), at(code.map((c) => (c === 48 ? 1 : 0)))) : none,
+      cape: at(values.get('cape')),
+    });
+    // La rotella di caricamento aspetterebbe una tessera dei file del modello, che qui non si chiede.
+    masks?.loaded();
+    const tiles = [`${PHASE_PROTOCOL}://{z}/{x}/{y}?k=${++this.phaseCount}`];
+    if (this.isPhase()) return void (this.map.getSource(SIG) as maplibregl.RasterTileSource).setTiles(tiles);
+    this.removeRaster(SIG);
+    // Passo doppio e arrotondamento del terreno, come le pendenze: le stesse tessere del DEM, nessuna richiesta in più.
+    this.map.addSource(SIG, { type: 'raster', tiles, tileSize: 512, maxzoom: 14, attribution: OPEN_METEO_ATTRIBUTION });
+    (this.map.getSource(SIG) as maplibregl.RasterTileSource).roundZoom = false;
+    this.map.addLayer({ id: SIG, type: 'raster', source: SIG, paint: { 'raster-fade-duration': 0 } }, this.beforeLayer());
   }
 
   private raster(id: string, variable: string, under?: string): void {

@@ -7,6 +7,7 @@ import { isView, VIEWS } from './views';
 import { DEPTH_CM, FRESH_CM, FRESH_HOURS, freshReach, SNOW_SCALE } from './snow';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
+import { MIX_M } from './phaseTiles';
 import { HEAVY_MM, LOW_CLOUD, MODERATE_MM, STORM_CAPE, WEATHER_KEY } from './significant';
 import { lightAt } from './daylight';
 import { Timeline } from './timeline';
@@ -214,7 +215,7 @@ export class MeteoPanel {
     const [items, note]: [HTMLElement[], string] = isView(this.mode)
       ? [scale(VIEWS[this.mode].colors, VIEWS[this.mode].breaks), VIEWS[this.mode].note]
       : this.mode === 'significant'
-        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
+        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.heights ? ` Neve sopra la quota neve sul terreno (mista entro ${MIX_M} m): nostra elaborazione.` : this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
         : this.mode === 'depth'
           ? [scale(SNOW_SCALE, DEPTH_CM), 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.']
           : this.mode === 'fresh'
@@ -240,7 +241,7 @@ export class MeteoPanel {
         const s = this.flat[this.liveNext];
         this.liveNext = null;
         if (!s) continue;
-        void this.o.layers.show(this.model, s.base);
+        void this.o.layers.show(this.model, s.base, [], s.file);
         await this.o.layers.drawn(1500);
       }
       this.liveBusy = false;
@@ -537,7 +538,7 @@ export class MeteoPanel {
     this.writeWhen(at);
     this.liveNext = null;
     this.renderDetail();
-    void this.o.layers.show(this.model, s.base, this.mode === 'fresh' ? this.ahead(s.time) : []);
+    void this.o.layers.show(this.model, s.base, this.mode === 'fresh' ? this.ahead(s.time) : [], s.file);
     void this.follow();
   }
 
