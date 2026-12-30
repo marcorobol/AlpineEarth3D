@@ -40,6 +40,7 @@ export class Timeline {
   private readonly light: HTMLElement;
   private readonly ready: HTMLElement;
   private readonly marks: HTMLElement;
+  private readonly now: HTMLElement;
   private times: number[] = [];
   private index = 0;
   private settle: ReturnType<typeof setTimeout> | undefined;
@@ -49,7 +50,8 @@ export class Timeline {
     this.light = h('i', { class: 'meteo-tl-light' });
     this.marks = h('div', { class: 'meteo-tl-marks' });
     this.ready = h('i', { class: 'meteo-tl-ready' });
-    this.track = h('div', { class: 'meteo-tl-track' }, [this.light, this.marks, this.ready]);
+    this.now = h('i', { class: 'meteo-tl-now', title: 'Adesso' }, [h('span', {}, ['adesso'])]);
+    this.track = h('div', { class: 'meteo-tl-track' }, [this.light, this.marks, this.ready, this.now]);
     this.scroller = h('div', { class: 'meteo-tl-scroll', tabindex: '0', role: 'slider', 'aria-label': 'Ora della previsione' }, [this.track]);
     this.root = h('div', { class: 'meteo-tl' }, [this.scroller, h('span', { class: 'meteo-tl-cursor', 'aria-hidden': 'true' })]);
     this.scroller.addEventListener('scroll', () => this.scrolled());
@@ -115,6 +117,13 @@ export class Timeline {
     );
   }
 
+  /** Il segno di «adesso», se cade tra le ore mostrate. */
+  markNow(time: number = Date.now()): void {
+    const inside = this.times.length > 0 && time >= this.times[0] && time <= this.times[this.times.length - 1];
+    this.now.hidden = !inside;
+    if (inside) this.now.style.left = `${xOf(time, this.times[0])}px`;
+  }
+
   /** Fasce di giorno, crepuscolo e notte per il punto guardato. */
   setLight(lat: number, lng: number): void {
     if (this.times.length) this.light.style.background = daylightGradient(new Date(this.times[0]), new Date(this.times[this.times.length - 1]), lat, lng, 0);
@@ -146,6 +155,7 @@ export class Timeline {
     this.scroller.setAttribute('aria-valuemax', String(this.times.length - 1));
     this.scroller.setAttribute('aria-valuenow', String(this.index));
     this.scroller.setAttribute('aria-valuetext', this.o.label(new Date(this.times[this.index])));
+    this.markNow();
   }
 
   private scrolled(): void {

@@ -2,7 +2,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
-import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, WIND_STOPS, type MeteoLayers, type MeteoMode, type PointValues } from './meteoLayers';
+import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, TEMPERATURE_C, TEMPERATURE_RGB, WIND_KMH, WIND_RGB, type MeteoLayers, type MeteoMode } from './meteoLayers';
 import { DEPTH_CM, FRESH_CM, FRESH_HOURS, SNOW_SCALE } from './snow';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
@@ -11,9 +11,8 @@ import { lightAt } from './daylight';
 import { Timeline } from './timeline';
 
 const CACHE_MS = 30 * 60_000;
-const WIND_KEY = 'ae3d-meteo-wind';
 const MODE_KEY = 'ae3d-meteo-mode';
-const MODES: [MeteoMode, string][] = [['significant', 'Tempo significativo'], ['depth', 'Neve al suolo'], ['fresh', `Neve ${FRESH_HOURS} h`]];
+const MODES: [MeteoMode, string][] = [['forecast', 'Pioggia e nuvole'], ['significant', 'Significativo'], ['wind', 'Vento'], ['temperature', 'Temperatura'], ['depth', 'Neve al suolo'], ['fresh', `Neve ${FRESH_HOURS} h`]];
 /**
  * Ore scaricate insieme. Misurato il 2026-12-30: un giorno in 10 s con 2, 6–7 s con 4, instabile con 6; il server è
  * HTTP/1.1, quindi il browser apre al più 6 connessioni e ne restano per l'ora guardata.
@@ -35,10 +34,17 @@ const n0 = (v: number | null): string => (v === null ? '–' : String(Math.round
 const mm = (v: number): string => (v < 0.05 ? '' : v.toLocaleString('it-IT', { maximumFractionDigits: 1 }));
 const compass = (deg: number | null): string => (deg === null ? '' : ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(deg / 45) % 8]);
 const dayName = (date: string): string => new Date(`${date}T12:00`).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric' });
-const ramp = (colors: readonly (readonly number[])[]): string => `linear-gradient(90deg, ${colors.map((c) => `rgb(${c[0]} ${c[1]} ${c[2]})`).join(', ')})`;
+const swatch = (color: readonly number[]): HTMLElement => h('i', { style: `background:rgb(${color[0]} ${color[1]} ${color[2]})` });
+/** Voce di legenda: uno o più quadretti e il nome. */
+const entry = (colors: readonly (readonly number[])[], label: string): HTMLElement => h('span', {}, [...colors.map(swatch), label]);
+const relative = (time: Date): string => {
+  const day = (offset: number): string => localDate(new Date(Date.now() + offset * 86_400_000));
+  const d = localDate(time);
+  return d === day(0) ? 'oggi' : d === day(-1) ? 'ieri' : d === day(1) ? 'domani' : '';
+};
 
 /**
- * Pannello del meteo. Chiuso a metà: cursore delle ore, legenda e scelta del giorno, con la mappa in vista. Alzato:
+ * Pannello del meteo. Chiuso a metà: timeline delle ore, scelta della vista e legenda, con la mappa in vista. Alzato:
  * anche la previsione ora per ora del centro della vista, alla quota del terreno.
  */
 export class MeteoPanel {
@@ -55,7 +61,7 @@ export class MeteoPanel {
   private shown = 0;
   /** Istante da ritrovare nel modello appena scelto. */
   private wanted: number | null = null;
-  /** File già scaricati per `bufferKey` (modello, zona, vento). */
+  /** File già scaricati per `bufferKey` (modello, zona, vista). */
   private buffered = new Set<string>();
   private bufferKey = '';
   private buffering: AbortController | null = null;
@@ -64,15 +70,13 @@ export class MeteoPanel {
   /** Margine in basso dato alla mappa quanto è alto il pannello, perché il centro (la croce) resti in vista. */
   private padding = 0;
   private cross!: HTMLElement;
-  private wind = localStorage.getItem(WIND_KEY) === '1';
   private mode: MeteoMode = MODES.find(([m]) => m === localStorage.getItem(MODE_KEY))?.[0] ?? 'forecast';
   private readonly modeButtons = new Map<MeteoMode, HTMLButtonElement>();
-  private sigKey!: HTMLElement;
-  private snowKeyBox!: HTMLElement;
-  private readonly tabs: HTMLElement;
+  private readonly legend: HTMLElement;
+  /** Ora da mostrare mentre la timeline scorre (la più recente). */
+  private liveNext: number | null = null;
+  private liveBusy = false;
   private readonly detail: HTMLElement;
-  private readonly values: Record<'cloud' | 'rain' | 'snow' | 'wind', HTMLElement>;
-  private readonly snowRamp: HTMLElement;
   private readonly grip: HTMLElement;
   private model: Model = MODELS[0];
   private readonly select: HTMLSelectElement;
@@ -88,14 +92,17 @@ export class MeteoPanel {
   constructor(private readonly o: MeteoPanelOptions) {
     this.when = h('strong', { class: 'meteo-when' });
     this.timeline = new Timeline({
-      onMove: (i) => this.writeWhen(i),
+      onMove: (i) => {
+        this.writeWhen(i);
+        this.follow3d(i);
+      },
       onPick: (i) => this.goTo(i),
       onGrab: () => this.stop(),
       label: (t) => `${dayName(localDate(t))}, ore ${t.getHours()}`,
-      dayLabel: (t) => dayName(localDate(t)),
+      dayLabel: (t) => [relative(t), dayName(localDate(t))].filter(Boolean).join(' '),
     });
     this.playBtn = h('button', { type: 'button', class: 'meteo-play', 'aria-label': 'Riproduci le ore', onclick: () => (this.playing ? this.stop() : this.play()) }, ['▶']);
-    this.tabs = h('div', { class: 'meteo-days' });
+    this.legend = h('div', { class: 'meteo-sig-key' });
     this.status = h('div', { class: 'meteo-status', role: 'status' });
     this.detail = h('div', { class: 'meteo-detail', hidden: true });
     const model = h('select', { class: 'meteo-model', 'aria-label': 'Modello' }, []);
@@ -105,17 +112,6 @@ export class MeteoPanel {
       this.keepTime();
       void this.loadTimes();
     });
-    // Legenda e valore del punto sotto la croce, una colonna per strato; quella del vento accende le frecce.
-    this.values = { cloud: h('b', {}, ['–']), rain: h('b', {}, ['–']), snow: h('b', {}, ['–']), wind: h('b', {}, ['–']) };
-    const bar = (css: string): HTMLElement => h('i', { style: `background:${css}` });
-    this.snowRamp = h('small', {}, []);
-    const column = (name: string, value: HTMLElement, scale: HTMLElement[]): HTMLElement => h('span', { class: 'meteo-col' }, [h('span', {}, [name]), value, ...scale]);
-    const legend = h('div', { class: 'meteo-legend' }, [
-      column('nuvole', this.values.cloud, [bar('linear-gradient(90deg, #f8f0dd, #7687a3)'), h('small', {}, ['0–100%'])]),
-      column('pioggia', this.values.rain, [bar(ramp(RAIN_COLORS)), h('small', {}, [`fino a ${RAIN_BREAKS.at(-1)}+ mm/h`])]),
-      column('neve', this.values.snow, [bar(ramp(SNOW_COLORS)), this.snowRamp]),
-      this.windToggle(),
-    ]);
     // La maniglia è un pulsante (tocco, clic o Invio); tutta la testata si trascina.
     const grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Previsione oraria: alza o abbassa il pannello', 'aria-expanded': 'false' });
     this.grip = grip;
@@ -123,7 +119,7 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), this.status, this.significantKey(), this.snowScale(), legend, this.tabs, this.detail]);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), this.status, this.legend, this.detail]);
     this.drag(head, grip);
     o.layers.onFreshProgress = (done, total) => {
       if (this.loading) this.status.textContent = `Sommo la neve: ${done} di ${total} ore…`;
@@ -150,87 +146,72 @@ export class MeteoPanel {
     });
   }
 
-  /** La colonna del vento è anche l'interruttore delle frecce: spente, i dati della mappa non si scaricano. */
-  private windToggle(): HTMLButtonElement {
-    this.o.layers.setWind(this.wind);
-    const scale = h('small', {}, [this.wind ? 'frecce accese' : 'tocca: frecce']);
-    const b = h('button', { type: 'button', class: 'meteo-col meteo-toggle', 'aria-pressed': String(this.wind), 'aria-label': 'Frecce del vento' }, [
-      h('span', {}, ['vento']),
-      this.values.wind,
-      h('i', { style: `background:linear-gradient(90deg, ${WIND_STOPS.map((s) => s[1]).join(', ')})` }),
-      scale,
-    ]);
-    b.addEventListener('click', () => {
-      this.wind = !this.wind;
-      localStorage.setItem(WIND_KEY, this.wind ? '1' : '0');
-      b.setAttribute('aria-pressed', String(this.wind));
-      scale.textContent = this.wind ? 'frecce accese' : 'tocca: frecce';
-      this.o.layers.setWind(this.wind);
-      if (this.days.length) void this.follow();
-    });
-    return b;
-  }
-
   /** File delle ore nelle 48 che seguono `from`. */
   private ahead(from: Date): string[] {
     const end = from.getTime() + FRESH_HOURS * 3_600_000;
     return this.flat.filter((s) => s.time.getTime() > from.getTime() && s.time.getTime() <= end).map((s) => s.file);
   }
 
-  /** Valori del punto sotto la croce; null finché l'ora non è arrivata. */
-  private writeHere(p: PointValues | null): void {
-    const num = (v: number): string => v.toLocaleString('it-IT', { maximumFractionDigits: v < 10 ? 1 : 0 });
-    const text = (v: number | null | undefined, unit: string): string => (v === null || v === undefined ? '–' : `${num(v)}${unit}`);
-    const whole = (v: number | null | undefined): number | null => (v === null || v === undefined ? null : Math.round(v));
-    this.values.cloud.textContent = text(whole(p?.cloud), '%');
-    this.values.rain.textContent = text(p?.rain, ' mm');
-    // Nei file la neve è in millimetri d'acqua equivalente.
-    this.values.snow.textContent = text(p?.snow, ' mm');
-    this.values.wind.textContent = `${text(whole(p?.wind), ' km/h')}${p && p.wind !== null ? ` ${compass(p.windDir)}` : ''}`;
-  }
-
-  /** Le viste a richiesta, una alla volta: toccando quella accesa si torna alla previsione. */
+  /** Le viste della mappa, una alla volta. */
   private modeRow(): HTMLElement {
-    const row = h('div', { class: 'meteo-modes' }, MODES.map(([mode, label]) => {
-      const b = h('button', { type: 'button', class: 'meteo-signs', 'aria-pressed': 'false', onclick: () => this.setMode(this.mode === mode ? 'forecast' : mode, true) }, [label]);
+    return h('div', { class: 'meteo-modes', role: 'group', 'aria-label': 'Cosa mostra la mappa' }, MODES.map(([mode, label]) => {
+      const b = h('button', { type: 'button', class: 'meteo-signs', 'aria-pressed': 'false', onclick: () => this.setMode(mode, true) }, [label]);
       this.modeButtons.set(mode, b);
       return b;
     }));
-    return row;
   }
 
   private setMode(mode: MeteoMode, byUser = false): void {
     this.mode = mode;
     if (byUser) localStorage.setItem(MODE_KEY, mode);
     for (const [m, b] of this.modeButtons) b.setAttribute('aria-pressed', String(m === mode));
-    this.sigKey.hidden = mode !== 'significant';
-    this.snowKeyBox.hidden = mode !== 'depth' && mode !== 'fresh';
-    if (!this.snowKeyBox.hidden) this.paintSnowScale();
-    this.root?.classList.toggle('plain', mode !== 'forecast');
+    if (byUser) this.modeButtons.get(mode)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    this.paintLegend();
     this.o.layers.setMode(mode);
     if (byUser && this.days.length) this.setHour(this.hour);
   }
 
-  private snowScale(): HTMLElement {
-    this.snowKeyBox = h('div', { class: 'meteo-sig-key', hidden: true });
-    return this.snowKeyBox;
+  /** Stessa forma per tutte le viste: quadretti di colore con il loro nome, e sotto una riga che spiega. */
+  private paintLegend(): void {
+    const num = (v: number): string => v.toLocaleString('it-IT');
+    const scale = (colors: readonly (readonly number[])[], breaks: number[]): HTMLElement[] => colors.map((c, i) => entry([c], `${num(breaks[i])}${i === colors.length - 1 ? '+' : ''}`));
+    const [items, note]: [HTMLElement[], string] =
+      this.mode === 'significant'
+        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve è stimata da temperatura e umidità.`]
+        : this.mode === 'wind'
+          ? [scale(WIND_RGB, WIND_KMH), 'Vento a 10 m in km/h; le frecce indicano dove va.']
+          : this.mode === 'temperature'
+            ? [scale(TEMPERATURE_RGB, TEMPERATURE_C), 'Temperatura a 2 m in °C, alla quota del terreno del modello, più liscia di quello vero.']
+            : this.mode === 'depth'
+              ? [scale(SNOW_SCALE, DEPTH_CM), 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.']
+              : this.mode === 'fresh'
+                ? [scale(SNOW_SCALE, FRESH_CM), `Neve che cade nelle ${FRESH_HOURS} ore dopo l’ora scelta, in cm (1 mm d’acqua ≈ 1 cm): senza assestamento, vento e fusione.`]
+                : [
+                    [entry([[206, 212, 222], [160, 170, 186], [112, 126, 150]], 'nuvole'), entry(RAIN_COLORS, 'pioggia'), ...(this.model.snow ? [entry(SNOW_COLORS, 'neve')] : [])],
+                    `Dal più debole al più forte: nuvole dal 10 al 100%, pioggia${this.model.snow ? ' e neve' : ''} da ${num(RAIN_BREAKS[0])} a ${RAIN_BREAKS.at(-1)}+ mm/h.${this.model.snow ? '' : ' Questo modello non distingue la neve.'}`,
+                  ];
+    this.legend.replaceChildren(...items, h('small', {}, [note]));
   }
 
-  private paintSnowScale(): void {
-    const breaks = this.mode === 'depth' ? DEPTH_CM : FRESH_CM;
-    this.snowKeyBox.replaceChildren(
-      ...SNOW_SCALE.map(([r, g, b], i) => h('span', {}, [h('i', { style: `background:rgb(${r} ${g} ${b})` }), `${breaks[i].toLocaleString('it-IT')}${i === SNOW_SCALE.length - 1 ? '+' : ''}`])),
-      h('small', {}, [this.mode === 'depth' ? 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.' : `Neve che cade nelle ${FRESH_HOURS} ore dopo l’ora scelta, in cm (1 mm d’acqua ≈ 1 cm): senza assestamento, vento e fusione.`]),
-    );
-  }
-
-  private significantKey(): HTMLElement {
-    const swatch = ([r, g, b]: [number, number, number]): HTMLElement => h('i', { style: `background:rgb(${r} ${g} ${b})` });
-    this.sigKey = h('div', { class: 'meteo-sig-key', hidden: true }, [
-      ...WEATHER_KEY.map((k) => h('span', {}, [...k.colors.map(swatch), k.label])),
-      h('small', {}, [`Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve è stimata da temperatura e umidità.`]),
-    ]);
-    return this.sigKey;
+  /**
+   * Mentre la timeline scorre la mappa la segue: un'ora alla volta, e finita quella si passa all'ultima raggiunta
+   * (quelle saltate non si caricano). La neve fresca, che somma 48 ore, aspetta che lo scorrimento finisca.
+   */
+  private follow3d(index: number): void {
+    if (this.mode === 'fresh') return;
+    this.liveNext = index;
+    if (this.liveBusy) return;
+    this.liveBusy = true;
+    void (async () => {
+      while (this.liveNext !== null && this.open_) {
+        const s = this.flat[this.liveNext];
+        this.liveNext = null;
+        if (!s) continue;
+        void this.o.layers.show(this.model, s.base);
+        await this.o.layers.drawn(1500);
+      }
+      this.liveBusy = false;
+    })();
   }
 
   get isOpen(): boolean {
@@ -247,6 +228,7 @@ export class MeteoPanel {
     this.o.focus.focus();
     this.expand(false);
     this.pickModels();
+    this.paintLegend();
     this.o.layers.prepare();
     void this.loadTimes();
   }
@@ -378,10 +360,9 @@ export class MeteoPanel {
     const depth = this.modeButtons.get('depth')!;
     depth.hidden = !this.model.depth;
     if (!this.model.depth && this.mode === 'depth') this.setMode('forecast');
+    this.paintLegend();
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';
-    this.tabs.replaceChildren();
-    this.snowRamp.textContent = this.model.snow ? 'acqua equivalente' : 'non distinta';
     try {
       const id = this.model.id;
       const newest = fetch(`${DATA_URL}/${id}/latest.json`, { signal: AbortSignal.timeout(20_000) }).then(async (res) => {
@@ -398,10 +379,10 @@ export class MeteoPanel {
       const today = Math.max(0, days.findIndex((d) => d.date === localDate(new Date())));
       this.days = days;
       this.stopBuffer();
-      this.renderDays();
+      this.renderSteps();
       const wanted = this.wanted;
       this.wanted = null;
-      if (wanted === null) this.setDay(this.day ? Math.min(this.day, days.length - 1) : today);
+      if (wanted === null) this.showNow(today);
       else {
         const gap = (s: { time: Date }): number => Math.abs(s.time.getTime() - wanted);
         const all = days.flatMap((d, day) => d.steps.map((s, hour) => ({ day, hour, gap: gap(s) })));
@@ -417,34 +398,18 @@ export class MeteoPanel {
     }
   }
 
-  private renderDays(): void {
+  private renderSteps(): void {
     this.flat = this.days.flatMap((d, day) => d.steps.map((s, hour) => ({ day, hour, ...s })));
-    const now = Date.now();
-    const today = localDate(new Date(now));
-    const yesterday = localDate(new Date(now - 86_400_000));
-    const name = (date: string): string => (date === today ? 'oggi' : date === yesterday ? 'ieri' : dayName(date));
-    this.tabs.replaceChildren(...this.days.map((d, k) => h('button', { type: 'button', class: 'meteo-day', 'aria-pressed': 'false', onclick: () => this.setDay(k, true) }, [name(d.date)])));
     this.timeline.setSteps(this.flat.map((s) => s.time));
     this.paintDaylight();
     this.paintBuffer();
   }
 
-  private markDay(): void {
-    Array.from(this.tabs.children).forEach((b, k) => b.setAttribute('aria-pressed', String(k === this.day)));
-    this.tabs.children[this.day]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }
-
-  /** `fromTab`: giorno scelto con la sua linguetta, si parte dall'alba. All'apertura, oggi parte da adesso. */
-  private setDay(i: number, fromTab = false): void {
+  /** All'apertura: l'ora di adesso (o la prima di `today`). */
+  private showNow(today: number): void {
     this.stop();
-    this.day = i;
-    const steps = this.days[i].steps;
-    const now = Date.now();
-    const c = this.o.map.getCenter();
-    const dawn = steps.findIndex((s) => lightAt(s.time, c.lat, c.lng) !== 'notte');
-    // Notte polare o giorno senza ore chiare nei dati: mezzogiorno.
-    const morning = dawn >= 0 ? dawn : steps.findIndex((s) => s.time.getHours() >= 12);
-    const from = !fromTab && this.days[i].date === localDate(new Date(now)) ? steps.findIndex((s) => s.time.getTime() >= now - 3_600_000) : morning;
+    this.day = today;
+    const from = this.days[today].steps.findIndex((s) => s.time.getTime() >= Date.now() - 3_600_000);
     this.setHour(Math.max(0, from));
   }
 
@@ -463,10 +428,11 @@ export class MeteoPanel {
   private writeWhen(index: number): void {
     const s = this.flat[index];
     if (!s) return;
-    const past = s.time.getTime() < Date.now() - 3_600_000 ? ' · passato' : '';
     const c = this.o.map.getCenter();
     const light = lightAt(s.time, c.lat, c.lng);
-    this.when.textContent = `${dayName(this.days[s.day].date)}, ore ${String(s.time.getHours()).padStart(2, '0')}:00${light === 'giorno' ? '' : ` · ${light}`}${past}`;
+    const moon = light === 'giorno' ? '' : ' ☾';
+    this.when.textContent = `${[relative(s.time), dayName(this.days[s.day].date)].filter(Boolean).join(' ')}, ${String(s.time.getHours()).padStart(2, '0')}:00${moon}`;
+    this.when.title = light === 'giorno' ? 'giorno' : light;
   }
 
   private stopBuffer(): void {
@@ -536,32 +502,31 @@ export class MeteoPanel {
     const at = this.position();
     this.timeline.select(at);
     this.writeWhen(at);
-    this.markDay();
+    this.liveNext = null;
     this.renderDetail();
     void this.o.layers.show(this.model, s.base, this.mode === 'fresh' ? this.ahead(s.time) : []);
     void this.follow();
   }
 
-  /** Dice se l'ora scelta è ancora in arrivo o è asciutta, poi prepara quella dopo. */
+  /** Dice se l'ora scelta è ancora in arrivo, poi scarica e prepara le successive. */
   private async follow(): Promise<void> {
     const mine = ++this.shown;
-    this.status.textContent = this.wind ? 'Carico pioggia, neve, nuvole e vento…' : 'Carico pioggia, neve e nuvole…';
+    this.status.textContent = 'Carico la mappa…';
     this.status.classList.add('busy');
     this.loading = true;
-    this.writeHere(null);
     await this.o.layers.ready();
     const c = this.o.map.getCenter();
-    const [wet, here] = await Promise.all([this.o.layers.wet(), this.o.layers.valuesAt(c.lng, c.lat)]);
+    let text = '';
+    if (this.mode === 'forecast' && (await this.o.layers.wet()) === false) text = 'Nessuna pioggia né neve attorno al centro della vista';
+    if (this.mode === 'depth' || this.mode === 'fresh') {
+      const cm = await this.o.layers.snowAt(c.lng, c.lat);
+      const value = cm === null ? 'non disponibile' : `${this.mode === 'fresh' ? 'circa ' : ''}${Math.round(cm).toLocaleString('it-IT')} cm`;
+      text = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : `Neve fresca al centro nelle ${FRESH_HOURS} h seguenti: ${value}`;
+    }
     if (mine !== this.shown || !this.open_) return;
     this.status.classList.remove('busy');
     this.loading = false;
-    this.writeHere(here);
-    if (this.mode === 'depth' || this.mode === 'fresh') {
-      const cm = await this.o.layers.snowAt(c.lng, c.lat);
-      if (mine !== this.shown) return;
-      const value = cm === null ? 'non disponibile' : `${this.mode === 'fresh' ? 'circa ' : ''}${Math.round(cm).toLocaleString('it-IT')} cm`;
-      this.status.textContent = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : `Neve fresca al centro nelle ${FRESH_HOURS} h seguenti: ${value}`;
-    } else this.status.textContent = wet === false ? 'Nessuna pioggia né neve attorno al centro della vista' : '';
+    this.status.textContent = text;
     const shownStep = this.days[this.day]?.steps[this.hour];
     if (shownStep) this.markBuffered(shownStep.file);
     void this.fillBuffer();

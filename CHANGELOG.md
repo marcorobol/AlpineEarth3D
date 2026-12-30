@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo (richiesta dell'utente, 2026-12-30): la mappa segue la timeline mentre scorre; segno di «adesso»; «ieri», «oggi», «domani» sulla data e sulla timeline, senza più le linguette dei giorni; una riga di viste, una alla volta (pioggia e nuvole, significativo, vento, temperatura, neve al suolo, neve 48 h); legende tutte nella stessa forma; tolti i quattro valori del punto. Il vento è una vista propria, con i colori per velocità e le frecce (non più sopra le altre). Nuovo strato della temperatura a 2 m.
 - Meteo, timeline continua su tutti i giorni (richiesta dell'utente, 2026-12-30, come MeteoSvizzera): scorre lei sotto un cursore fisso al centro (dito, trascinamento, rotella, frecce), con fasce di giorno e notte, nome del giorno a mezzanotte e ore già scaricate; la riproduzione prosegue da un giorno all'altro e scarica in anticipo le 16 ore seguenti.
 - Meteo: «Neve al suolo» (spessore del modello; ICON ed ECMWF) e «Neve 48 h» (neve che cade nelle 48 ore dopo l'ora scelta, sommata dai file; 1 mm d'acqua ≈ 1 cm; per ICON-CH e MET Nordic stimata da temperatura e umidità). La somma scarica fino a 48 file.
 - Nomi degli stati nelle viste ampie, fino a zoom 7: sulla cartina, nel meteo e sulle foto (richiesta dell'utente, 2026-12-30).

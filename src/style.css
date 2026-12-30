@@ -2056,9 +2056,6 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-status { min-height: 15px; font-size: 11.5px; line-height: 15px; color: var(--notte-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meteo-status.busy::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: meteo-spin 0.9s linear infinite; }
 @keyframes meteo-spin { to { transform: rotate(360deg); } }
-.meteo-days { display: flex; gap: 4px; overflow-x: auto; }
-.meteo-day { flex: 1; padding: 5px 8px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 12.5px; color: inherit; white-space: nowrap; cursor: pointer; }
-.meteo-day[aria-pressed='true'] { background: var(--notte); color: var(--calcare-solid); font-weight: 600; }
 .meteo-model { min-width: 0; flex: 0 1 auto; text-overflow: ellipsis; padding: 2px 4px; border: 0; border-radius: var(--r-s); background: rgba(29, 42, 54, 0.05); font: inherit; font-size: 11px; color: var(--notte-2); }
 @media (max-width: 760px) {
   .meteo-panel { position: fixed; left: 0; right: 0; bottom: calc(var(--attrib-h, 44px) - 12px); width: auto; max-height: 72vh; padding-bottom: 6px; border-radius: var(--r-m) var(--r-m) 0 0; }
@@ -2117,15 +2114,6 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .route-offline-btn:disabled { opacity: 0.5; cursor: default; }
 .route-offline-btn[hidden] { display: none; }
 
-/* Legenda del meteo: una colonna per strato con il valore del punto sotto la croce. */
-.meteo-legend { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; font-size: 11px; color: var(--notte-2); }
-.meteo-col { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 4px 2px; border: 1px solid transparent; border-radius: var(--r-s); text-align: center; white-space: nowrap; }
-.meteo-col b { font-size: 14px; line-height: 18px; color: var(--notte); font-variant-numeric: tabular-nums; }
-.meteo-col i { width: 80%; height: 6px; border-radius: 3px; box-shadow: 0 0 0 1px rgba(29, 42, 54, 0.25); }
-.meteo-col small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 9.5px; line-height: 12px; }
-button.meteo-toggle { border-color: rgba(29, 42, 54, 0.25); background: none; font: inherit; color: inherit; cursor: pointer; }
-button.meteo-toggle[aria-pressed='true'] { background: rgba(224, 108, 125, 0.16); border-color: transparent; }
-button.meteo-toggle[aria-pressed='false'] i { filter: grayscale(1); opacity: 0.5; }
 .meteo-cross { display: none; position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; pointer-events: none; z-index: 1; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff); }
 .meteo-cross::before, .meteo-cross::after { content: ''; position: absolute; background: #111827; }
 .meteo-cross::before { left: 12px; top: 0; width: 2px; height: 26px; }
@@ -2155,8 +2143,6 @@ body.meteo-mode .meteo-cross { display: block; }
 .meteo-sig-key i { width: 10px; height: 10px; box-shadow: 0 0 0 1px rgba(29, 42, 54, 0.3); }
 .meteo-sig-key i:last-of-type { margin-right: 3px; }
 .meteo-sig-key small { flex-basis: 100%; font-size: 9.5px; line-height: 12px; }
-/* Con il tempo significativo la legenda è quella a categorie: restano i valori. */
-.meteo-panel.plain .meteo-col:not(.meteo-toggle) i, .meteo-panel.plain .meteo-col:not(.meteo-toggle) small { display: none; }
 
 /* Timeline continua (src/weather/timeline.ts): scorre lei, il cursore sta al centro. */
 .meteo-tl { position: relative; flex: 1; min-width: 0; height: 38px; }
@@ -2173,6 +2159,12 @@ body.meteo-mode .meteo-cross { display: block; }
 .meteo-tl-marks .day::before { content: ''; position: absolute; left: 50%; top: -13px; width: 2px; height: 12px; background: var(--notte); }
 .meteo-tl-cursor { position: absolute; left: 50%; top: 0; width: 3px; height: 30px; margin-left: -1.5px; border-radius: 2px; background: #1d2a36; box-shadow: 0 0 0 1.5px #fff; pointer-events: none; }
 
-.meteo-modes { display: flex; gap: 6px; }
-.meteo-modes .meteo-signs { flex: 1; min-width: 0; padding: 4px 6px; white-space: nowrap; }
+
+/* Viste della mappa: una riga che scorre. */
+.meteo-modes { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.meteo-modes::-webkit-scrollbar { display: none; }
+.meteo-modes .meteo-signs { flex: none; padding: 4px 11px; white-space: nowrap; }
 .meteo-modes .meteo-signs[hidden] { display: none; }
+.meteo-tl-now { position: absolute; top: 0; width: 2px; height: 34px; margin-left: -1px; background: #e0203f; pointer-events: none; }
+.meteo-tl-now[hidden] { display: none; }
+.meteo-tl-now span { position: absolute; left: 4px; bottom: 3px; padding: 0 3px; border-radius: 3px; background: #e0203f; color: #fff; font-size: 8.5px; font-style: normal; font-weight: 700; line-height: 11px; }
