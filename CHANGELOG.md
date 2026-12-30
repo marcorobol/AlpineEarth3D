@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.14.1 — 2026-12-30
 
 - Informativa sulla privacy: collegamento a Intervals.icu (in preparazione), percorsi salvati con le aree offline, dove si cancellano le attività importate (richiesta dell'utente, 2026-12-30).
 

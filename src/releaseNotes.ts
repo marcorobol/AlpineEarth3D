@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.14.1',
+    items: ['Informativa sulla privacy aggiornata: collegamento a Intervals.icu (in preparazione) e percorsi salvati offline.'],
+  },
+  {
     version: '0.14.0',
     items: [
       'Le mie attività: la legenda filtra per tipo elenco, tracce e heatmap.',
