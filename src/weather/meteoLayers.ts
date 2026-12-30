@@ -153,10 +153,13 @@ export class MeteoLayers {
 
   /** File datato dell'istante, per le tessere calcolate sul terreno. */
   private file = '';
+  /** Ore coperte dal passo mostrato (1, 3 o 6): la precipitazione nei file è la loro somma. */
+  private hours = 1;
   private phaseCount = 0;
 
-  async show(model: Model, base: string, ahead: string[] = [], file = this.file): Promise<void> {
+  async show(model: Model, base: string, ahead: string[] = [], file = this.file, hours = this.hours): Promise<void> {
     this.file = file;
+    this.hours = hours;
     this.on = true;
     this.ahead = ahead;
     this.model = model;
@@ -433,6 +436,7 @@ export class MeteoLayers {
     const domain = settings.domainOptions.find((d) => d.value === model?.id);
     if (!model || !domain || !this.area) return;
     const file = this.file;
+    const hours = this.hours;
     const reader = l.getProtocolInstance(settings).omFileReader;
     const ranges = l.getRanges(domain.grid, l.currentBounds);
     const grid = l.GridFactory.create(domain.grid, ranges);
@@ -441,6 +445,10 @@ export class MeteoLayers {
     );
     // Nel frattempo si è passati a un'altra ora, vista o modello.
     if (file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
+    for (const v of ['precipitation', 'snowfall_water_equivalent']) {
+      const data = values.get(v);
+      if (data && hours !== 1) values.set(v, data.map((mm) => mm / hours));
+    }
     const none = (): number => NaN;
     const at = (data: Float32Array | undefined, method: 'nearest' | 'linear' = 'linear'): Field => (data ? (lat, lng) => grid.getInterpolatedValue(data, lat, lng, method) : none);
     const code = values.get('weather_code');

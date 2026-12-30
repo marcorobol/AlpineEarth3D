@@ -162,6 +162,13 @@ export class MeteoPanel {
     });
   }
 
+  /** Ore tra il passo e il precedente (per il primo, fino al successivo). */
+  private stepHours(file: string): number {
+    const i = this.flat.findIndex((s) => s.file === file);
+    const [a, b] = i > 0 ? [this.flat[i - 1], this.flat[i]] : [this.flat[i], this.flat[i + 1]];
+    return a && b ? Math.max(1, Math.round((b.time.getTime() - a.time.getTime()) / 3_600_000)) : 1;
+  }
+
   /** File delle ore nelle 24 che seguono `from`. */
   private ahead(from: Date): string[] {
     const end = from.getTime() + FRESH_HOURS * 3_600_000;
@@ -241,7 +248,7 @@ export class MeteoPanel {
         const s = this.flat[this.liveNext];
         this.liveNext = null;
         if (!s) continue;
-        void this.o.layers.show(this.model, s.base, [], s.file);
+        void this.o.layers.show(this.model, s.base, [], s.file, this.stepHours(s.file));
         await this.o.layers.drawn(1500);
       }
       this.liveBusy = false;
@@ -538,7 +545,7 @@ export class MeteoPanel {
     this.writeWhen(at);
     this.liveNext = null;
     this.renderDetail();
-    void this.o.layers.show(this.model, s.base, this.mode === 'fresh' ? this.ahead(s.time) : [], s.file);
+    void this.o.layers.show(this.model, s.base, this.mode === 'fresh' ? this.ahead(s.time) : [], s.file, this.stepHours(s.file));
     void this.follow();
   }
 
