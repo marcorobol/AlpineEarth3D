@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- All'apertura l'app propone di installarsi, se non è già installata (su iPhone e iPad spiega come); chiusa, non torna per un mese (richiesta dell'utente, 2026-12-30).
 - «Le mie attività» e «Heatmap» si escludono a vicenda; in Livelli le schede con anteprima sono a griglia di tre anche su computer (richiesta dell'utente, 2026-12-30).
 
 ## 0.14.1 — 2026-12-30

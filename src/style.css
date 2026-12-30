@@ -2268,6 +2268,8 @@ body.meteo-mode .meteo-cross { display: block; }
 /* Nuova versione (src/offline/update.ts): sopra tutto, in alto. */
 .update-banner { position: fixed; z-index: 30; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 14px; border-radius: var(--r-m); background: var(--calcare-solid); box-shadow: var(--shadow); font-size: 13px; font-weight: 600; }
 .update-banner button { border: 0; border-radius: var(--r-s); font: inherit; cursor: pointer; }
+.update-banner ~ .update-banner { top: calc(62px + env(safe-area-inset-top)); }
+.install-banner span { min-width: 0; }
 .update-reload { padding: 6px 12px; background: var(--notte); color: #fff; }
 .update-later { width: 30px; height: 30px; background: none; color: inherit; font-size: 18px; }
 
