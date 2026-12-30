@@ -6,10 +6,11 @@ export const DEPTH_CM = [1, 5, 20, 50, 100, 200, 300];
 export const FRESH_CM = [0.5, 2, 5, 10, 20, 40, 70];
 export const SNOW_SCALE: Rgb[] = [[198, 232, 255], [134, 196, 250], [78, 148, 236], [52, 100, 214], [98, 68, 196], [160, 60, 186], [224, 70, 150]];
 /** Ore sommate per la neve fresca. */
-export const FRESH_HOURS = 48;
+/** Ore della somma: 24, così la vista c'è anche con i modelli corti (richiesta dell'utente, 2026-12-30; prima 48). */
+export const FRESH_HOURS = 24;
 
 /**
- * Quante delle ore (in ordine) si possono scegliere per «Neve 48 h»: quelle che hanno davanti tutte le 48 ore della
+ * Quante delle ore (in ordine) si possono scegliere per «Neve 24 h»: quelle che hanno davanti tutte le ore della
  * somma. Zero se il modello è troppo corto (richiesta dell'utente, 2026-12-30).
  */
 export function freshReach(times: Date[]): number {

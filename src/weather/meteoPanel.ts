@@ -161,7 +161,7 @@ export class MeteoPanel {
     });
   }
 
-  /** File delle ore nelle 48 che seguono `from`. */
+  /** File delle ore nelle 24 che seguono `from`. */
   private ahead(from: Date): string[] {
     const end = from.getTime() + FRESH_HOURS * 3_600_000;
     return this.flat.filter((s) => s.time.getTime() > from.getTime() && s.time.getTime() <= end).map((s) => s.file);
@@ -185,11 +185,11 @@ export class MeteoPanel {
     this.o.layers.setMode(mode);
     if (!this.days.length) return;
     this.paintSteps();
-    // Passando a «Neve 48 h» da un'ora troppo avanti si torna all'ultima che ha tutte le 48 ore.
+    // Passando a «Neve 24 h» da un'ora troppo avanti si torna all'ultima che ha tutte le 24 ore.
     if (byUser) this.goTo(Math.min(this.position(), this.reach - 1));
   }
 
-  /** Ore che la timeline lascia scegliere (con «Neve 48 h» si ferma 48 ore prima della fine del modello). */
+  /** Ore che la timeline lascia scegliere (con «Neve 24 h» si ferma 24 ore prima della fine del modello). */
   private get reach(): number {
     return this.mode === 'fresh' ? freshReach(this.flat.map((s) => s.time)) : this.flat.length;
   }
@@ -200,7 +200,7 @@ export class MeteoPanel {
     this.paintBuffer();
   }
 
-  /** «Neve 48 h» solo se da adesso il modello ha ancora tutte le 48 ore. */
+  /** «Neve 24 h» solo se da adesso il modello ha ancora tutte le 24 ore. */
   private offerFresh(): void {
     const fits = (this.flat.at(-1)?.time.getTime() ?? 0) - Date.now() >= FRESH_HOURS * 3_600_000;
     this.modeButtons.get('fresh')!.hidden = !fits;
@@ -228,7 +228,7 @@ export class MeteoPanel {
 
   /**
    * Mentre la timeline scorre la mappa la segue: un'ora alla volta, e finita quella si passa all'ultima raggiunta
-   * (quelle saltate non si caricano). La neve fresca, che somma 48 ore, aspetta che lo scorrimento finisca.
+   * (quelle saltate non si caricano). La neve fresca, che somma 24 ore, aspetta che lo scorrimento finisca.
    */
   private follow3d(index: number): void {
     if (this.mode === 'fresh') return;
