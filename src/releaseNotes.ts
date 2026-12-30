@@ -9,6 +9,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.10.1',
+    items: [
+      'Il meteo si apre sul tempo significativo.',
+      'Vento: frecce più fitte.',
+    ],
+  },
+  {
     version: '0.10.0',
     items: [
       'Meteo: nuove viste per raffiche, zero termico, quota neve, nubi basse e temporali.',
