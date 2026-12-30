@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- «Le mie attività»: elenco delle tracce importate (30 per volta); un tocco inquadra la traccia e ne apre la scheda, il cestino elimina quella sola dopo conferma (richiesta dell'utente, 2026-12-30).
+
 ## 0.11.0 — 2026-12-30
 
 - Attività: «Sci Back-country» (e pochi altri nomi italiani) riconosciuti; prima finivano in «Altro». Vale anche per quelle già importate (segnalato dall'utente, 2026-12-30).

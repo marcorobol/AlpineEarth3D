@@ -378,3 +378,13 @@ describe('sport names found in files', () => {
     expect(normalizeSport('Sci Back-country')).toBe('BackcountrySki');
   });
 });
+
+describe('deleting one activity', () => {
+  it('removes only that one from the store', async () => {
+    const store = new MemoryActivityStore();
+    const a = { id: 't1', name: 'a', sport: 'Hike', start: '', distanceM: 1, gainM: 0, movingS: 0, polyline: 'x', file: 'a.gpx', points: 2 };
+    await store.putMany([a, { ...a, id: 't2' }]);
+    await store.delete('t1');
+    expect((await store.all()).map((x) => x.id)).toEqual(['t2']);
+  });
+});

@@ -9,6 +9,7 @@ import type { ImportedActivity } from './importer';
 export interface ActivityStore {
   all(): Promise<ImportedActivity[]>;
   putMany(list: ImportedActivity[]): Promise<void>;
+  delete(id: string): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -98,6 +99,13 @@ export class IdbActivityStore implements ActivityStore {
     await done(tx);
   }
 
+  async delete(id: string): Promise<void> {
+    const db = await this.open();
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    await done(tx);
+  }
+
   async clear(): Promise<void> {
     const db = await this.open();
     const tx = db.transaction(STORE, 'readwrite');
@@ -114,6 +122,9 @@ export class MemoryActivityStore implements ActivityStore {
   }
   async putMany(list: ImportedActivity[]): Promise<void> {
     for (const a of list) this.m.set(a.id, { ...a });
+  }
+  async delete(id: string): Promise<void> {
+    this.m.delete(id);
   }
   async clear(): Promise<void> {
     this.m.clear();

@@ -100,10 +100,32 @@ export class TrackOverlay {
   private popup(e: maplibregl.MapLayerMouseEvent): void {
     const f = e.features?.[0];
     if (!f) return;
-    const p = f.properties as unknown as TrackProps;
+    const others = new Set((e.features ?? []).map((x) => (x.properties as { id: number | string }).id)).size - 1;
+    this.openCard(f.properties as unknown as TrackProps, others);
+  }
+
+  /** Dall'elenco: apre la scheda dell'attività e la inquadra nello spazio lasciato libero dalla scheda. */
+  show(id: string): void {
+    const p = this.data.features.find((f) => String(f.properties.id) === id);
+    const bounds = p && tracksBounds({ type: 'FeatureCollection', features: [p] });
+    if (!p || !bounds) return;
+    this.openCard(p.properties, 0);
+    const box = this.card?.el.getBoundingClientRect();
+    // Computer: scheda a sinistra; telefono: foglio in basso fino a metà schermo (si misura così, non la scheda, che
+    // cresce quando arriva il profilo).
+    const wide = window.innerWidth > 760;
+    const padding = { top: wide ? 70 : 100, right: 70, bottom: wide ? 60 : window.innerHeight / 2 + 20, left: wide && box ? box.right + 30 : 30 };
+    this.map.fitBounds(bounds, { padding, pitch: Math.min(this.map.getPitch(), 50), duration: 1200, maxZoom: 15 });
+  }
+
+  /** Chiude la scheda se è di questa attività (eliminata). */
+  forget(id: string): void {
+    if (this.selectedId === id) this.card?.close();
+  }
+
+  private openCard(p: TrackProps, others: number): void {
     const stravaId = p.stravaId === undefined ? NaN : Number(p.stravaId);
     const cat = CATEGORIES.find((c) => c.id === sportCategory(String(p.sport))) ?? CATEGORIES[CATEGORIES.length - 1];
-    const others = new Set((e.features ?? []).map((x) => (x.properties as { id: number | string }).id)).size - 1;
     const date = fmtActivity.date(String(p.start));
     const figures = [fmtActivity.km(Number(p.distanceM)), fmtActivity.gain(Number(p.gainM)), Number(p.movingS) > 0 ? fmtActivity.duration(Number(p.movingS)) : ''].filter(Boolean);
     const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
@@ -130,7 +152,7 @@ export class TrackOverlay {
       this.card = null;
       this.clearSelected();
     });
-    this.select(String((f.properties as { id: number | string }).id));
+    this.select(String(p.id));
     const track = this.selectedTrack();
     if (track) addRouteProfile(content, async () => [track.coords], content.querySelector('.card-share'));
   }

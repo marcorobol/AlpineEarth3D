@@ -769,6 +769,11 @@ const myPanel = new MyActivitiesPanel(
     import: (files) => void myActivities.import(files),
     fit: () => myActivities.fit(),
     clear: () => void myActivities.clear(),
+    show: (id) => {
+      menu.setOpen(false);
+      myActivities.show(id);
+    },
+    remove: (id) => void myActivities.remove(id),
     setShow: (s) => {
       state.myTracks = s.tracks;
       state.myHeat = s.heat;

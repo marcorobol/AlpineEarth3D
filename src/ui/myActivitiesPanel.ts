@@ -1,4 +1,6 @@
-import type { SportCategory } from '../strava/activities';
+import { CATEGORIES, fmtActivity, sportCategory, type SportCategory } from '../strava/activities';
+import { svg } from './dom';
+import { ICON } from './icons';
 import { h } from './dom';
 
 export interface MyActivitiesCallbacks {
@@ -6,6 +8,8 @@ export interface MyActivitiesCallbacks {
   fit(): void;
   clear(): void;
   setShow(show: { tracks: boolean; heat: boolean }): void;
+  show(id: string): void;
+  remove(id: string): void;
 }
 
 export interface MyActivitiesView {
@@ -13,12 +17,17 @@ export interface MyActivitiesView {
   /** Spazio stimato nel browser (caratteri JSON). */
   sizeChars: number;
   legend: { id: SportCategory; label: string; color: string; count: number }[];
+  /** Più recenti prima. */
+  activities: { id: string; name: string; sport: string; start: string; distanceM: number }[];
   busy?: string;
   message?: string;
 }
 
 /** Formati accettati dal selettore di file (anche compressi .gz, come nell'archivio Strava). */
 export const ACCEPT = '.zip,.gpx,.fit,.tcx,.gz,.csv,application/zip,application/gzip';
+
+/** Righe dell'elenco mostrate per volta: un archivio di Strava ne conta migliaia. */
+const PAGE = 30;
 
 const num = (n: number) => n.toLocaleString('it-IT');
 const size = (chars: number) => (chars < 1e6 ? `${num(Math.max(1, Math.round(chars / 1e3)))} kB` : `${(chars / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`);
@@ -29,6 +38,8 @@ export class MyActivitiesPanel {
   private readonly body: HTMLElement;
   private readonly input: HTMLInputElement;
   private show: { tracks: boolean; heat: boolean };
+  private shown = PAGE;
+  private view: MyActivitiesView = { count: 0, sizeChars: 0, legend: [], activities: [] };
 
   constructor(
     show: { tracks: boolean; heat: boolean },
@@ -43,10 +54,33 @@ export class MyActivitiesPanel {
     });
     this.body = h('div', { class: 'strava-body' });
     this.root = h('div', { class: 'strava my-activities' }, [h('h2', {}, ['Le mie attività']), this.input, this.body]);
-    this.render({ count: 0, sizeChars: 0, legend: [] });
+    this.render(this.view);
+  }
+
+  private list(activities: MyActivitiesView['activities']): HTMLElement[] {
+    const rows = activities.slice(0, this.shown).map((a) => {
+      const cat = CATEGORIES.find((c) => c.id === sportCategory(a.sport)) ?? CATEGORIES[CATEGORIES.length - 1];
+      const open = h('button', { type: 'button', class: 'activity-open', onclick: () => this.cb.show(a.id) }, [
+        h('span', { class: 'strava-swatch', style: `background:${cat.color}`, title: cat.label }),
+        h('span', { class: 'activity-name' }, [a.name]),
+        h('span', { class: 'activity-meta' }, [[fmtActivity.date(a.start), fmtActivity.km(a.distanceM)].filter(Boolean).join(' · ')]),
+      ]);
+      const del = h('button', { type: 'button', class: 'icon-btn activity-delete', title: 'Elimina', 'aria-label': `Elimina ${a.name}`, onclick: () => this.cb.remove(a.id) }, [svg(ICON.trash)]);
+      return h('li', {}, [open, del]);
+    });
+    const rest = activities.length - rows.length;
+    const more = () => {
+      this.shown += PAGE;
+      this.render(this.view);
+    };
+    return [
+      h('ul', { class: 'activity-list' }, rows),
+      ...(rest > 0 ? [h('button', { type: 'button', class: 'sheet-btn', onclick: more }, [`Mostra altre (${num(rest)})`])] : []),
+    ];
   }
 
   render(v: MyActivitiesView): void {
+    this.view = v;
     const text = (t: string, cls = '') => h('p', { class: `offline-text ${cls}`.trim() }, [t]);
     const btn = (label: string, on: () => void, primary = false, disabled = false) =>
       h('button', { type: 'button', class: primary ? 'sheet-btn primary' : 'sheet-btn', onclick: on, disabled }, [label]);
@@ -81,6 +115,7 @@ export class MyActivitiesPanel {
         { class: 'strava-legend' },
         v.legend.map((c) => h('li', {}, [h('span', { class: 'strava-swatch', style: `background:${c.color}` }), `${c.label} `, h('span', { class: 'strava-n' }, [num(c.count)])])),
       ),
+      ...this.list(v.activities),
       h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick, btn('Elimina le attività importate', this.cb.clear, false, Boolean(v.busy))]),
     );
   }

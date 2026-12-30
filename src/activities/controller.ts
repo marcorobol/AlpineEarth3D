@@ -129,6 +129,34 @@ export class MyActivitiesController {
     this.render();
   }
 
+  /** Inquadra una traccia dell'elenco e ne apre la scheda. */
+  show(id: string): void {
+    this.overlay.show(id);
+  }
+
+  /** Elimina una sola attività, dopo conferma. */
+  async remove(id: string): Promise<void> {
+    const a = this.list.find((x) => x.id === id);
+    if (!a) return;
+    const ok = await this.o.confirm({
+      title: 'Eliminare questa attività?',
+      body: [`«${a.name}» viene cancellata da questo browser. Il file originale non viene toccato: puoi importarlo di nuovo.`],
+      confirm: 'Elimina',
+    });
+    if (!ok) return;
+    try {
+      await this.o.store.delete(id);
+      this.message = `«${a.name}» eliminata.`;
+    } catch (e) {
+      this.message = `Eliminazione non riuscita: ${e instanceof Error ? e.message : e}.`;
+      return this.render();
+    }
+    this.overlay.forget(id);
+    this.list = this.list.filter((x) => x.id !== id);
+    this.overlay.setActivities(this.list);
+    this.render();
+  }
+
   async clear(): Promise<void> {
     const ok = await this.o.confirm({
       title: 'Eliminare le attività importate?',
@@ -165,6 +193,6 @@ export class MyActivitiesController {
 
   private render(): void {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
-    this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), busy: this.busy, message: this.message });
+    this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), activities: this.list, busy: this.busy, message: this.message });
   }
 }
