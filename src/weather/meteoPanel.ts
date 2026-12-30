@@ -4,7 +4,7 @@ import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, type MeteoLayers, type MeteoMode } from './meteoLayers';
 import { isView, VIEWS } from './views';
-import { coveredHours, DEPTH_CM, FRESH_CM, FRESH_HOURS, freshText, SNOW_SCALE } from './snow';
+import { DEPTH_CM, FRESH_CM, FRESH_HOURS, freshReach, SNOW_SCALE } from './snow';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
 import { HEAVY_MM, LOW_CLOUD, MODERATE_MM, STORM_CAPE, WEATHER_KEY } from './significant';
@@ -183,7 +183,28 @@ export class MeteoPanel {
     if (byUser) this.modeButtons.get(mode)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     this.paintLegend();
     this.o.layers.setMode(mode);
-    if (byUser && this.days.length) this.setHour(this.hour);
+    if (!this.days.length) return;
+    this.paintSteps();
+    // Passando a «Neve 48 h» da un'ora troppo avanti si torna all'ultima che ha tutte le 48 ore.
+    if (byUser) this.goTo(Math.min(this.position(), this.reach - 1));
+  }
+
+  /** Ore che la timeline lascia scegliere (con «Neve 48 h» si ferma 48 ore prima della fine del modello). */
+  private get reach(): number {
+    return this.mode === 'fresh' ? freshReach(this.flat.map((s) => s.time)) : this.flat.length;
+  }
+
+  private paintSteps(): void {
+    this.timeline.setSteps(this.flat.slice(0, this.reach).map((s) => s.time));
+    this.paintDaylight();
+    this.paintBuffer();
+  }
+
+  /** «Neve 48 h» solo se da adesso il modello ha ancora tutte le 48 ore. */
+  private offerFresh(): void {
+    const fits = (this.flat.at(-1)?.time.getTime() ?? 0) - Date.now() >= FRESH_HOURS * 3_600_000;
+    this.modeButtons.get('fresh')!.hidden = !fits;
+    if (!fits && this.mode === 'fresh') this.setMode('significant');
   }
 
   /** Stessa forma per tutte le viste: quadretti di colore con il loro nome, e sotto una riga che spiega. */
@@ -343,7 +364,7 @@ export class MeteoPanel {
   /** Scorre le ore, di giorno in giorno; la successiva parte quando le tessere di quella corrente sono arrivate. */
   private play(): void {
     if (!this.flat.length) return;
-    if (this.position() >= this.flat.length - 1) this.goTo(0);
+    if (this.position() >= this.reach - 1) this.goTo(0);
     this.playing = true;
     this.playBtn.textContent = '❚❚';
     this.playBtn.setAttribute('aria-label', 'Ferma');
@@ -354,7 +375,7 @@ export class MeteoPanel {
         // Il tempo per guardare l'ora, a tessere arrivate.
         await new Promise((done) => window.setTimeout(done, 700));
         if (run !== this.run) return;
-        if (this.position() >= this.flat.length - 1) return this.stop();
+        if (this.position() >= this.reach - 1) return this.stop();
         this.goTo(this.position() + 1);
       }
     })();
@@ -411,9 +432,8 @@ export class MeteoPanel {
 
   private renderSteps(): void {
     this.flat = this.days.flatMap((d, day) => d.steps.map((s, hour) => ({ day, hour, ...s })));
-    this.timeline.setSteps(this.flat.map((s) => s.time));
-    this.paintDaylight();
-    this.paintBuffer();
+    this.offerFresh();
+    this.paintSteps();
   }
 
   /** All'apertura: l'ora di adesso (o la prima di `today`). */
@@ -430,7 +450,7 @@ export class MeteoPanel {
   }
 
   private goTo(index: number): void {
-    const s = this.flat[index];
+    const s = this.flat[Math.min(index, this.reach - 1)];
     if (!s) return;
     this.day = s.day;
     this.setHour(s.hour);
@@ -497,7 +517,7 @@ export class MeteoPanel {
   }
 
   private paintBuffer(): void {
-    if (this.flat.length) this.timeline.setReady(this.flat.map((s) => this.buffered.has(s.file)));
+    if (this.flat.length) this.timeline.setReady(this.flat.slice(0, this.reach).map((s) => this.buffered.has(s.file)));
   }
 
   /** Fasce di giorno e notte sulla timeline, per il centro della vista. */
@@ -511,6 +531,8 @@ export class MeteoPanel {
     const s = this.days[this.day]?.steps[this.hour];
     if (!s) return;
     const at = this.position();
+    // Un'ora ripresa da un altro modello o vista può essere oltre quelle che si possono scegliere.
+    if (this.reach && at >= this.reach) return this.goTo(this.reach - 1);
     this.timeline.select(at);
     this.writeWhen(at);
     this.liveNext = null;
@@ -532,9 +554,7 @@ export class MeteoPanel {
     if (this.mode === 'depth' || this.mode === 'fresh') {
       const cm = await this.o.layers.snowAt(c.lng, c.lat);
       const value = cm === null ? 'non disponibile' : `${this.mode === 'fresh' ? 'circa ' : ''}${Math.round(cm).toLocaleString('it-IT')} cm`;
-      const from = this.days[this.day]?.steps[this.hour]?.time;
-      const last = this.flat.at(-1)?.time;
-      text = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : freshText(from && last ? coveredHours(from, last) : 0, value);
+      text = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : `Neve fresca al centro nelle ${FRESH_HOURS} h seguenti: ${value}`;
     }
     if (mine !== this.shown || !this.open_) return;
     this.status.classList.remove('busy');

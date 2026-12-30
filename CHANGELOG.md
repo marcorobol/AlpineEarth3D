@@ -2,7 +2,7 @@
 
 ## Non rilasciato
 
-- Corretto: «Neve 48 h» diceva 48 ore anche quando il modello ne aveva meno davanti (sempre con ICON-CH1, 33 ore; con AROME e gli altri verso la fine della corsa). Ora dice quante ore ha sommato.
+- «Neve 48 h»: la timeline si ferma 48 ore prima della fine del modello, così la somma è sempre di 48 ore (prima ne sommava anche meno, senza dirlo); con i modelli più corti, come ICON-CH1, la vista non c'è (richiesta dell'utente, 2026-12-30).
 - «Le mie attività»: le caselle delle fonti anche nel pannello, e una riga fra legenda ed elenco (richiesta dell'utente, 2026-12-30).
 - Strato «Stazioni» in Livelli (richiesta dell'utente, 2026-12-30): stazioni meteo in quota con neve, temperatura e vento misurati. Trentino da Meteotrentino (i dati al tocco), Alto Adige, Tirolo e gestori CC BY 4.0 dal file di valanghe.report tramite il nuovo `/stations` del Worker; misure più vecchie di 24 ore non mostrate.
 - Meteo: modello «AROME Austria · 1 km, 61 ore» (GeoSphere Austria C-LAEF via Open-Meteo, CC BY 4.0) sulle Alpi; ha la quota neve ma non lo zero termico né la neve al suolo; nebbia e gelicidio non mostrati, perché il suo codice del tempo dava gelicidio con +2 °C, e temporali stimati da CAPE (richiesta dell'utente, 2026-12-30).
