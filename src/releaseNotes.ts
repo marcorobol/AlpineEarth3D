@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.10.2',
+    items: [
+      'Svizzera: corretto il terreno piatto con «Edifici e alberi» accesi.',
+      'Svizzera: edifici e alberi da zoom 14, con il modello a 2 m.',
+      'Corretto il conteggio dei dati scaricati, molto gonfiato con il meteo.',
+    ],
+  },
+  {
     version: '0.10.1',
     items: [
       'Il meteo si apre sul tempo significativo.',

@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.10.2 — 2026-12-30
 
 - Corretto: «Dati scaricati» nel pannello delle misure contava l'intera dimensione dei file meteo anche quando ne veniva chiesta solo la dimensione (richieste HEAD): 1004 MB contro 28 MB veri, soprattutto cambiando modello (segnalato dall'utente, 2026-12-30).
 - Corretto: con «Edifici e alberi» accesi in Svizzera le tessere del terreno fallivano («Terreno: N tessere non caricate», terreno piatto): allo strato swissSURFACE3D mancava l'attribuzione. Il difetto c'era dalla 0.6.0 (segnalato dall'utente, 2026-12-30).
