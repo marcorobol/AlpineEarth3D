@@ -9,6 +9,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.15.0',
+    items: [
+      'L’app si può installare: avviso all’apertura e tasto nel Menu.',
+      '«Le mie attività» e «Heatmap» si escludono; Livelli a griglia anche su computer.',
+      'Livelli, Menu, schede e meteo non si aprono più insieme.',
+      'Curve di livello: in automatico la scheda è accesa solo quando si vedono.',
+      'Menu: licenze delle librerie.',
+    ],
+  },
+  {
     version: '0.14.1',
     items: ['Informativa sulla privacy aggiornata: collegamento a Intervals.icu (in preparazione) e percorsi salvati offline.'],
   },

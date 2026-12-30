@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.15.0 — 2026-12-30
 
 - Licenze (richiesta dell'utente, 2026-12-30; repository reso pubblico): fuori dalla build le dipendenze Apache-2.0 di `geotiff`, nuovo `licenses.txt` con GPL e avvisi delle librerie (Menu, «Licenze delle librerie»), `NOTICE.md` corretto.
 - Menu, «Uso offline»: tasto «Installa l'app», se non è installata (richiesta dell'utente, 2026-12-30).
