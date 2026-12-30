@@ -3,6 +3,7 @@ import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
 import { arrowGrid, arrowLines, contains, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
+import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { snowShare, WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
 
 const CLOUD = 'meteo-cloud';
@@ -11,6 +12,11 @@ const SNOW = 'meteo-snow';
 const WIND = 'meteo-wind';
 /** Tempo significativo: il campo unico che, quando è scelto, prende il posto di nuvole, pioggia e neve. */
 const SIG = 'meteo-sig';
+const DEPTH = 'meteo-depth';
+const FRESH = 'meteo-fresh';
+
+/** Cosa mostra la mappa: la previsione, il tempo significativo, la neve al suolo o quella fresca. */
+export type MeteoMode = 'forecast' | 'significant' | 'depth' | 'fresh';
 /** Passo (pixel) tra le frecce del vento. */
 const ARROW_PX = 32;
 
@@ -69,6 +75,8 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // successiva preparata e una di margine.
     const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384), derivationRules: [weatherRule(), ...l.defaultDerivationRules] };
     const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS), cloud_cover: scale(CLOUD_COLORS, CLOUD_BREAKS, '%') } };
+    // Spessore nei file in metri.
+    settings.colorScales.snow_depth = { type: 'breakpoint', unit: 'm', breakpoints: [0, ...DEPTH_CM.map((cm) => cm / 100)], colors: [[255, 255, 255, 0], ...SNOW_SCALE.map(([r, g, b]): Rgba => [r, g, b, 0.88])] };
     // Una categoria per colore: le soglie sono i numeri delle categorie.
     settings.colorScales[WEATHER_VARIABLE] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_COLORS.map((_, i) => i), colors: WEATHER_COLORS.map(([r, g, b]): Rgba => [r, g, b, 0.86]) };
     maplibregl.addProtocol('om', async (params, abort) => {
@@ -105,7 +113,16 @@ export class MeteoLayers {
   private on = false;
   /** Il vento è la parte più pesante dei dati: si scarica solo se chiesto. */
   private windOn = false;
-  private significant = false;
+  private mode: MeteoMode = 'forecast';
+  /** File delle ore successive, per la neve fresca. */
+  private ahead: string[] = [];
+  private freshRun: AbortController | null = null;
+  /** Somma in corso o fatta, per modello, zona e ore: la stessa richiesta non ricomincia. */
+  private freshJob?: { key: string; done: Promise<void> };
+  /** Neve fresca (cm) in un punto, dall'ultima somma. */
+  private freshAt?: (lat: number, lng: number) => number;
+  /** Avanzamento della somma (ore lette, totale). */
+  onFreshProgress: (done: number, total: number) => void = () => undefined;
   private request = 0;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
@@ -132,8 +149,9 @@ export class MeteoLayers {
     void load().catch(() => undefined);
   }
 
-  async show(model: Model, base: string): Promise<void> {
+  async show(model: Model, base: string, ahead: string[] = []): Promise<void> {
     this.on = true;
+    this.ahead = ahead;
     this.model = model;
     this.base = base;
     this.drawing = this.draw();
@@ -147,7 +165,7 @@ export class MeteoLayers {
     // Due controlli buoni di fila: tra una tessera e l'altra può non esserci per un attimo niente in attesa.
     for (let ok = 0; this.on && ok < 2 && Date.now() < until; ) {
       await new Promise((done) => setTimeout(done, 150));
-      const loaded = [CLOUD, RAIN, SNOW, SIG].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
+      const loaded = [CLOUD, RAIN, SNOW, SIG, DEPTH].every((id) => !this.map.getSource(id) || this.map.isSourceLoaded(id));
       ok = loaded && !masks?.busy ? ok + 1 : 0;
     }
   }
@@ -157,16 +175,103 @@ export class MeteoLayers {
     if (this.map.getSource(id)) this.map.removeSource(id);
   }
 
-  /** Tempo significativo: nuvolosità e fenomeni in un solo campo a categorie (significant.ts). */
-  setSignificant(on: boolean): void {
-    this.significant = on;
+  setMode(mode: MeteoMode): void {
+    this.mode = mode;
+    if (mode !== 'fresh') this.stopFresh();
     if (this.map.getLayer(WIND)) this.map.setPaintProperty(WIND, 'line-color', this.windColor());
     if (this.on) this.drawing = this.draw();
   }
 
+  /** Il valore della neve nel punto, in cm (spessore o fresca), o null. */
+  async snowAt(lng: number, lat: number): Promise<number | null> {
+    if (!this.on) return null;
+    if (this.mode === 'fresh') return this.freshAt ? this.freshAt(lat, wrapLng(lng)) : null;
+    const { lib: l } = await load();
+    const v = await l.getValueFromLatLong(lat, wrapLng(lng), `om://${fieldUrl(this.base, 'snow_depth')}&interpolation=nearest`).catch(() => null);
+    return v && Number.isFinite(v.value) ? v.value * 100 : null;
+  }
+
+  private stopFresh(): void {
+    this.freshRun?.abort();
+    this.freshRun = null;
+    this.freshJob = undefined;
+    this.freshAt = undefined;
+    this.removeRaster(FRESH);
+  }
+
+  private fresh(): Promise<void> {
+    const key = `${this.model?.id}|${this.area?.join(',')}|${this.ahead.join(',')}`;
+    if (this.freshJob?.key !== key) {
+      const done = this.drawFresh().catch((e: unknown) => {
+        // Interrotta da una richiesta più nuova: non è un guasto.
+        if (this.freshJob?.key !== key) return;
+        this.freshJob = undefined;
+        throw e;
+      });
+      this.freshJob = { key, done };
+    }
+    return this.freshJob.done;
+  }
+
+  /**
+   * Somma la neve delle ore successive leggendo i file uno per uno (acqua equivalente dove il modello la dà, altrimenti
+   * stimata da precipitazione, temperatura e umidità; 1 mm d'acqua ≈ 1 cm di neve) e la disegna sulla zona scaricata.
+   */
+  private async drawFresh(): Promise<void> {
+    const { lib: l, settings } = await load();
+    const model = this.model;
+    const domain = settings.domainOptions.find((d) => d.value === model?.id);
+    if (!model || !domain || !this.area) return;
+    this.freshRun?.abort();
+    const run = (this.freshRun = new AbortController());
+    const reader = l.getProtocolInstance(settings).omFileReader;
+    const ranges = l.getRanges(domain.grid, l.currentBounds);
+    const read = async (file: string, variable: string): Promise<Float32Array> => (await reader.readVariable(file, variable, ranges, run.signal, { deltaTimeHours: 1, domain })).values!;
+    let sum: Float32Array | undefined;
+    let done = 0;
+    const queue = [...this.ahead];
+    const total = queue.length;
+    const worker = async (): Promise<void> => {
+      for (let file = queue.shift(); file && !run.signal.aborted; file = queue.shift()) {
+        let snow: Float32Array;
+        if (model.snow) snow = await read(file, 'snowfall_water_equivalent');
+        else {
+          const [rain, t, rh] = await Promise.all([read(file, 'precipitation'), read(file, 'temperature_2m'), read(file, 'relative_humidity_2m')]);
+          snow = rain.map((mm, i) => mm * snowShare(t[i], rh[i]));
+        }
+        sum ??= new Float32Array(snow.length);
+        for (let i = 0; i < snow.length; i++) sum[i] += snow[i] || 0;
+        this.onFreshProgress(++done, total);
+      }
+    };
+    try {
+      await Promise.all(Array.from({ length: 4 }, worker));
+    } catch (e) {
+      if (run.signal.aborted) return;
+      throw e;
+    }
+    if (run.signal.aborted || !sum || !this.area) return;
+    const grid = l.GridFactory.create(domain.grid, ranges);
+    const values = sum;
+    this.freshAt = (lat, lng) => grid.getInterpolatedValue(values, lat, lng, 'nearest');
+    const [w, s, e, n] = this.area;
+    const box: [number, number, number, number] = [w, Math.max(-85, s), e, Math.min(85, n)];
+    const picture = paintBox(box, 512, this.freshAt, FRESH_CM);
+    const canvas = document.createElement('canvas');
+    canvas.width = picture.width;
+    canvas.height = picture.height;
+    canvas.getContext('2d')!.putImageData(new ImageData(picture.data, picture.width, picture.height), 0, 0);
+    const coordinates: [[number, number], [number, number], [number, number], [number, number]] = [[box[0], box[3]], [box[2], box[3]], [box[2], box[1]], [box[0], box[1]]];
+    const url = canvas.toDataURL();
+    const src = this.map.getSource(FRESH) as maplibregl.ImageSource | undefined;
+    if (src) src.updateImage({ url, coordinates });
+    else this.map.addSource(FRESH, { type: 'image', url, coordinates });
+    if (!this.map.getLayer(FRESH)) this.map.addLayer({ id: FRESH, type: 'raster', source: FRESH, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, this.beforeLayer());
+  }
+
   /** Sui colori pieni del tempo significativo le frecce sono scure; altrimenti colorate per velocità. */
   private windColor(): maplibregl.ExpressionSpecification | string {
-    return this.significant ? '#14181f' : (['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification);
+    return this.mode === 'significant' ? '#14181f' : (['interpolate', ['linear'], ['get', 'kmh'], ...WIND_STOPS.flat()] as maplibregl.ExpressionSpecification);
   }
 
   setWind(on: boolean): void {
@@ -186,7 +291,8 @@ export class MeteoLayers {
     this.area = undefined;
     masks?.hide();
     this.removeWind();
-    for (const id of [SIG, CLOUD, SNOW, RAIN]) this.removeRaster(id);
+    this.stopFresh();
+    for (const id of [DEPTH, SIG, CLOUD, SNOW, RAIN]) this.removeRaster(id);
   }
 
   /**
@@ -214,18 +320,22 @@ export class MeteoLayers {
       this.frame();
       // Prima delle tessere, così il caricamento si vede subito.
       if (domain) masks?.setDomain(l.getDomainBoundary(domain));
-      if (this.significant) {
-        for (const id of [CLOUD, RAIN, SNOW]) this.removeRaster(id);
-        this.raster(SIG, WEATHER_VARIABLE);
-        // I singoli campi servono ancora per i valori sotto la croce.
-        await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(this.base, v)).catch(() => undefined)));
-      } else {
-        this.removeRaster(SIG);
+      const mode = this.mode;
+      // Ogni vista ha i suoi strati: si tolgono quelli delle altre.
+      for (const [id, of] of [[CLOUD, 'forecast'], [RAIN, 'forecast'], [SNOW, 'forecast'], [SIG, 'significant'], [DEPTH, 'depth'], [FRESH, 'fresh']] as const) if (of !== mode) this.removeRaster(id);
+      if (mode === 'forecast') {
         this.raster(RAIN, 'precipitation');
         // Sotto pioggia e neve, che restano leggibili.
         this.raster(CLOUD, 'cloud_cover', RAIN);
         if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
         else this.removeRaster(SNOW);
+      } else {
+        if (mode === 'significant') this.raster(SIG, WEATHER_VARIABLE);
+        if (mode === 'depth') this.raster(DEPTH, 'snow_depth');
+        // I singoli campi servono ancora per i valori sotto la croce.
+        await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(this.base, v)).catch(() => undefined)));
+        if (mode === 'depth') await this.fetchData(fieldUrl(this.base, 'snow_depth'));
+        if (mode === 'fresh') await this.fresh();
       }
       await this.drawWind();
     } catch (e) {
@@ -289,11 +399,11 @@ export class MeteoLayers {
 
   /** Cambia quando i dati scaricati in anticipo non valgono più: modello, zona o frecce del vento. */
   get dataKey(): string {
-    return `${this.model?.id}|${this.area?.join(',')}|${this.windOn}|${this.significant}`;
+    return `${this.model?.id}|${this.area?.join(',')}|${this.windOn}|${this.mode}`;
   }
 
   private variables(): string[] {
-    return ['precipitation', ...(this.model?.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : []), ...(this.significant && this.model?.codes ? ['weather_code'] : [])];
+    return ['precipitation', ...(this.model?.snow ? ['snowfall_water_equivalent'] : []), 'cloud_cover', ...(this.windOn ? ['wind_speed_10m'] : []), ...(this.mode === 'significant' && this.model?.codes ? ['weather_code'] : []), ...(this.mode === 'depth' ? ['snow_depth'] : [])];
   }
 
   /**
