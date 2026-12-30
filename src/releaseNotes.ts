@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.16.0',
+    items: [
+      'Le attività di Strava compaiono in «Le mie attività», insieme ai file importati.',
+      'Con più fonti, le scegli dalle caselle sotto «Heatmap» o «Le mie attività».',
+      '«Le mie attività» si apre da Livelli o dall’etichetta in basso.',
+    ],
+  },
+  {
     version: '0.15.0',
     items: [
       'L’app si può installare: avviso all’apertura e tasto nel Menu.',

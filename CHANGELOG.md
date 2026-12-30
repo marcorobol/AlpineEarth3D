@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.16.0 — 2026-12-30
 
 - Dal Menu è tolto il tasto «Le mie attività»: il pannello si apre da Livelli, dall'etichetta in basso o dalla scheda di una traccia (richiesta dell'utente, 2026-12-30).
 - Attività di Strava dentro «Le mie attività» (elenco, legenda, tracce, heatmap), insieme ai file importati. Il collegamento resta nel Menu; quali fonti vedere si sceglie con le caselle delle etichette in basso, quando ce n'è più d'una. Dati e strati restano separati per fonte (richiesta dell'utente, 2026-12-30).
