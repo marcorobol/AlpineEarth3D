@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.13.0 — 2026-12-30
 
 - «Le mie attività» (richiesta dell'utente, 2026-12-30): nuova sezione in Livelli con «Le mie attività» e «Heatmap»; etichette in basso per spegnerle, quella delle attività apre e chiude l'elenco. Importazione, interruttori, elenco ed eliminazione sono ora in una scheda sulla mappa; nel menu resta il tasto che la apre.
 - Scheda di un'attività importata: «‹ Tutte le mie attività» apre l'elenco nella stessa scheda, per passare da una traccia all'altra (richiesta dell'utente, 2026-12-30). La freccia e il titolo dell'elenco restano in alto mentre la scheda scorre.

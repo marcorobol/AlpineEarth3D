@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.13.0',
+    items: [
+      'In Livelli: «Le mie attività» e «Heatmap», con le etichette in basso per spegnerle.',
+      'Le mie attività si aprono sulla mappa, anche dal menu: elenco, importazione ed eliminazione.',
+      'Dalla scheda di una traccia torni all’elenco con «‹ Tutte le mie attività».',
+    ],
+  },
+  {
     version: '0.12.0',
     items: [
       'Le mie attività: elenco delle tracce, con un tocco le inquadri e col cestino le elimini.',
