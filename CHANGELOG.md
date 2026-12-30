@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Informativa sulla privacy: collegamento a Intervals.icu (in preparazione), percorsi salvati con le aree offline, dove si cancellano le attività importate (richiesta dell'utente, 2026-12-30).
+
 ## 0.14.0 — 2026-12-30
 
 - «Le mie attività»: la legenda dei tipi fa da filtro su elenco, tracce e heatmap; un tocco sceglie una categoria, altri ne aggiungono, di nuovo la toglie (richiesta dell'utente, 2026-12-30).

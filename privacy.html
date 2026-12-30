@@ -29,7 +29,7 @@
     <main>
       <p><a href="./">← Torna alla mappa</a></p>
       <h1>Informativa sulla privacy</h1>
-      <p class="meta">Alpine Earth 3D · aggiornata il 23 dicembre 2026 (link di condivisione con strati e traccia; attività importate da file, collegamento facoltativo al profilo Strava, posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
+      <p class="meta">Alpine Earth 3D · aggiornata il 30 dicembre 2026 (collegamento facoltativo a Intervals.icu, in preparazione; percorsi salvati con le aree offline; prima: link di condivisione con strati e traccia; attività importate da file, collegamento facoltativo al profilo Strava, posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
 
       <p>
         Alpine Earth 3D è un visualizzatore 3D delle montagne del Trentino-Alto Adige, realizzato per uso personale e
@@ -120,7 +120,7 @@
           <strong>Uso offline.</strong> Il sito salva nel tuo browser (Cache Storage) il proprio codice e una copia
           delle immagini, del terreno e dei nomi che la mappa ha già scaricato, per poterli mostrare senza rete. Le
           copie restano sul dispositivo, non vengono inviate a nessuno e non rivelano al titolare quali zone hai
-          guardato. Puoi cancellarle con "Svuota le tessere salvate" nel pannello Livelli o dalle impostazioni del
+          guardato. Puoi cancellarle con "Svuota le tessere salvate" nel Menu, in "Uso offline", o dalle impostazioni del
           browser. Con "Scarica questa zona" il browser chiede in anticipo
           ai servizi elencati sotto le immagini, il terreno e i nomi dell'area scelta, come se la percorressi sulla
           mappa: quei servizi ricevono quindi le richieste per quell'area. Il sito può essere installato come app: è
@@ -132,7 +132,7 @@
           browser, sul tuo dispositivo: non vengono caricati su alcun server, né del titolare né di terzi. Il browser
           ne conserva una versione semplificata (percorso, nome, sport, data, distanza, dislivello, tempo e, se presente
           nell'archivio di Strava, il numero dell'attività) nella propria memoria (IndexedDB) per mostrartela di nuovo
-          alle visite successive. Puoi cancellarla con "Elimina le attività importate" nel pannello Livelli o
+          alle visite successive. Puoi cancellare una singola attività con il cestino, o tutte con "Elimina le attività importate", nel pannello "Le mie attività", oppure
           cancellando i dati del sito dalle impostazioni del browser. Il collegamento "View on Strava" apre la pagina
           dell'attività su strava.com solo se lo tocchi.
         </li>
@@ -146,6 +146,22 @@
           inoltra la richiesta a Strava senza salvare nulla; le attività non passano dal Worker. "Scollega" revoca
           l'autorizzazione su Strava e cancella token e attività dal browser; puoi revocarla anche da Strava
           (<a href="https://www.strava.com/settings/apps">strava.com/settings/apps</a>).
+        </li>
+        <li>
+          <strong>Le tue attività su Intervals.icu (facoltativo; collegamento in preparazione, non ancora attivo).</strong>
+          Solo se premi "Collega Intervals.icu" e lo autorizzi nella pagina di Intervals.icu, il sito legge le tue
+          attività in sola lettura (permesso <code>ACTIVITY:READ</code>): nome, sport, data, distanza, dislivello, tempo e
+          percorso. Il browser le chiede direttamente a Intervals.icu, senza passare da server del titolare, e le
+          conserva solo sul tuo dispositivo: il codice di accesso nel <code>localStorage</code>, le attività nella memoria
+          del browser (IndexedDB) come quelle importate da file. Restano finché non le elimini; "Scollega" revoca
+          l'autorizzazione e cancella dal browser il codice e le attività arrivate da Intervals.icu. Il titolare non
+          riceve né vede i tuoi dati, non li cede e non li usa per altro. Puoi revocare l'autorizzazione anche dalle
+          impostazioni di Intervals.icu.
+        </li>
+        <li>
+          <strong>Aree salvate per l'uso offline.</strong> Se salvi la mappa attorno a un percorso, il browser conserva
+          con l'area anche il tracciato, il suo nome e un'immagine della mappa, solo sul tuo dispositivo, finché non
+          elimini l'area in "Uso offline". Per le attività lette da Strava il tracciato non viene salvato.
         </li>
       </ul>
       <p>Il sito non usa cookie, né di profilazione né di altro tipo, e non mostra pubblicità.</p>
@@ -255,6 +271,11 @@
             <td><a href="https://www.esri.com/en-us/privacy/overview">Esri</a></td>
           </tr>
           <tr>
+            <td>Intervals.icu Ltd (Regno Unito; dati conservati nell'Unione europea)</td>
+            <td>Le tue attività, solo se colleghi il tuo profilo (in preparazione)</td>
+            <td><a href="https://www.intervals.icu/privacy-policy/">Intervals.icu</a></td>
+          </tr>
+          <tr>
             <td>Strava, Inc. (USA)</td>
             <td>Le tue attività, solo se colleghi il tuo profilo</td>
             <td><a href="https://www.strava.com/legal/privacy">Strava</a></td>
@@ -268,7 +289,8 @@
         all'EU-U.S. Data Privacy Framework, riconosciuto dalla Commissione europea come garanzia adeguata. Il servizio
         svizzero (swisstopo) riceve i dati tecnici di navigazione in Svizzera, paese per cui la Commissione europea ha
         adottato una decisione di adeguatezza. Anche Strava ha sede negli Stati Uniti: se colleghi il tuo profilo, i
-        tuoi dati sono già presso Strava secondo il rapporto che hai con quel servizio e la sua informativa.
+        tuoi dati sono già presso Strava secondo il rapporto che hai con quel servizio e la sua informativa. Intervals.icu ha sede nel Regno Unito, paese per cui la Commissione europea ha adottato una
+        decisione di adeguatezza, e dichiara di conservare i dati in Germania e Finlandia.
       </p>
 
       <h2>Conservazione</h2>

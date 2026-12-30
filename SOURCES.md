@@ -340,7 +340,8 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - FATTO (specifica https://intervals.icu/api/v1/docs): Basic (utente `API_KEY`) o Bearer OAuth; `GET /athlete/{id}/activities?oldest&newest`, `/activity/{id}/file` (originale, "Strava activities not supported"), `/gpx-file`, `/streams`, `/map` (`latlngs`).
 - FATTO (https://forum.intervals.icu/t/api-access-to-intervals-icu/609): 5.000 richieste/giorno e 2.500/15 min con chiave; i dati arrivati da Strava non escono dall'API; nota del 2026-10-09 su un possibile blocco dei dati Garmin, stato attuale non confermato.
 - FATTO (https://www.intervals.icu/api-terms/, in vigore dal 2026-12-31): conservazione dei dati ammessa con informativa e criterio di conservazione; un'app per più utenti deve usare OAuth, non le chiavi personali (§3.1, §8.2); chiavi mai nel codice distribuito (§3.3); attribuzione Garmin dove richiesta. Letto in parte.
-- NON CONFERMATO: codice aperto (nessuna fonte lo dice); se l'API richieda il piano a pagamento; informativa privacy non letta.
+- NON CONFERMATO: codice aperto (nessuna fonte lo dice); se l'API richieda il piano a pagamento.
+- FATTO (https://www.intervals.icu/privacy-policy/, in vigore dal 2026-11-30): gestito da Intervals.icu Ltd (Londra); dati trasferiti e trattati in Germania e Finlandia, nuvola solo in regioni UE; app terze solo se autorizzate, revocabili da /settings.
 
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
