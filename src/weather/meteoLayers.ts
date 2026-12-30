@@ -34,17 +34,20 @@ export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
 export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
 
 /** Dalle variabili del file (tutte sulla stessa griglia) alla categoria di ogni cella. */
-function weatherRule(): import('@openmeteo/weather-map-layer').VariableDerivationRule {
+/** La stessa variabile senza il codice del tempo, per i modelli di cui non si usa (anche se il file lo contiene). */
+const NO_CODE_VARIABLE = `${WEATHER_VARIABLE}_nocode`;
+
+function weatherRule(useCode: boolean): import('@openmeteo/weather-map-layer').VariableDerivationRule {
   /** Se il file non distingue la neve, la si stima dall'aria a 2 m. */
   const AIR = ['temperature_2m', 'relative_humidity_2m'];
   const extras = (stored: ReadonlySet<string>): string[] => [
-    ...['snowfall_water_equivalent', 'weather_code', 'cloud_cover_low'].filter((v) => stored.has(v)),
+    ...['snowfall_water_equivalent', ...(useCode ? ['weather_code'] : []), 'cloud_cover_low'].filter((v) => stored.has(v)),
     // Il CAPE serve solo a stimare i temporali dove manca il codice del tempo.
-    ...(!stored.has('weather_code') && stored.has('cape') ? ['cape'] : []),
+    ...(!(useCode && stored.has('weather_code')) && stored.has('cape') ? ['cape'] : []),
     ...(!stored.has('snowfall_water_equivalent') && AIR.every((v) => stored.has(v)) ? AIR : []),
   ];
   return {
-    pattern: new RegExp(`^${WEATHER_VARIABLE}$`),
+    pattern: new RegExp(`^${useCode ? WEATHER_VARIABLE : NO_CODE_VARIABLE}$`),
     provides: { directions: false, barbs: false },
     // La precipitazione nei file è la somma sul passo (1, 3 o 6 ore).
     usesDeltaTime: true,
@@ -75,7 +78,7 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Blocchi da 128 KB invece di 32: l'indice del file si legge con meno richieste una dopo l'altra (il bucket è
     // lontano); 48 MB di blocchi, circa un giorno di ore scaricate in anticipo; 9 stati in memoria: l'ora mostrata, la
     // successiva preparata e una di margine.
-    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384), derivationRules: [weatherRule(), ...l.defaultDerivationRules] };
+    const fileReaderConfig = { ...d.fileReaderConfig, cache: new reader.LruBlockCache(128 * 1024, 384), derivationRules: [weatherRule(true), weatherRule(false), ...l.defaultDerivationRules] };
     const settings: OmProtocolSettings = { ...d, fileReaderConfig, maxStatesWithData: 9, colorScales: { ...d.colorScales, precipitation: scale(RAIN_COLORS), snowfall_water_equivalent: scale(SNOW_COLORS), cloud_cover: scale(CLOUD_COLORS, CLOUD_BREAKS, '%') } };
     // Una scala per ogni vista, nelle unità dei file.
     for (const v of Object.values(VIEWS) as View[]) {
@@ -85,7 +88,7 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Spessore nei file in metri.
     settings.colorScales.snow_depth = { type: 'breakpoint', unit: 'm', breakpoints: [0, ...DEPTH_CM.map((cm) => cm / 100)], colors: [[255, 255, 255, 0], ...SNOW_SCALE.map(([r, g, b]): Rgba => [r, g, b, 0.88])] };
     // Una categoria per colore: le soglie sono i numeri delle categorie.
-    settings.colorScales[WEATHER_VARIABLE] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_COLORS.map((_, i) => i), colors: WEATHER_COLORS.map(([r, g, b]): Rgba => [r, g, b, 0.86]) };
+    for (const v of [WEATHER_VARIABLE, NO_CODE_VARIABLE]) settings.colorScales[v] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_COLORS.map((_, i) => i), colors: WEATHER_COLORS.map(([r, g, b]): Rgba => [r, g, b, 0.86]) };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
       if (done) abort.signal.addEventListener('abort', done);
@@ -325,7 +328,7 @@ export class MeteoLayers {
         this.raster(CLOUD, 'cloud_cover', RAIN);
         if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
         else this.removeRaster(SNOW);
-      } else if (mode === 'significant') this.raster(SIG, WEATHER_VARIABLE);
+      } else if (mode === 'significant') this.raster(SIG, this.model?.codes ? WEATHER_VARIABLE : NO_CODE_VARIABLE);
       else if (mode === 'fresh') await this.fresh();
       else this.raster(VIEW, mode === 'depth' ? 'snow_depth' : VIEWS[mode].variable);
       if (mode === 'wind') await this.drawWind();
