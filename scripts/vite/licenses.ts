@@ -57,7 +57,7 @@ export function licenseText(root: string, repo: string): string {
   }
   return [
     'Alpine Earth 3D — licenze',
-    `Il codice del progetto è MIT. L'app MapLibre compilata, che include le librerie meteo di Open-Meteo, è distribuita con licenza GPL-2.0.\nSorgente completo: ${repo || 'il repository del progetto'}`,
+    `Il codice del progetto è GPL-2.0-or-later (Copyright (C) 2026 Marco Robol). L'app MapLibre compilata, che include le librerie meteo di Open-Meteo, vale come GPL-2.0.\nSorgente completo: ${repo || 'il repository del progetto'}`,
     `${'='.repeat(72)}\nGNU General Public License, versione 2`,
     readFileSync(join(root, 'licenses/GPL-2.0.txt'), 'utf8').trim(),
     ...blocks,

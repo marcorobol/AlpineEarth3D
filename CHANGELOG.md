@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Licenza del codice: da MIT a GPL-2.0-or-later (scelta dell'utente, 2026-12-30). Le versioni fino alla 0.16.0 restano anche MIT.
+
 ## 0.16.0 — 2026-12-30
 
 - Dal Menu è tolto il tasto «Le mie attività»: il pannello si apre da Livelli, dall'etichetta in basso o dalla scheda di una traccia (richiesta dell'utente, 2026-12-30).
