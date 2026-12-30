@@ -1644,6 +1644,27 @@ output,
   padding: 1px 0;
 }
 
+.legend-filter {
+  padding: 2px 6px;
+  margin: 0 -6px;
+  border: 0;
+  border-radius: var(--r-s);
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.legend-filter:hover,
+.legend-filter[aria-pressed='true'] {
+  background: rgba(29, 42, 54, 0.1);
+}
+
+.legend-filter.off {
+  opacity: 0.45;
+}
+
 .activity-list {
   list-style: none;
   margin: 8px 0;

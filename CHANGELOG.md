@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- «Le mie attività»: la legenda dei tipi fa da filtro su elenco, tracce e heatmap; un tocco sceglie una categoria, altri ne aggiungono, di nuovo la toglie (richiesta dell'utente, 2026-12-30).
 - Computer: la barra di scorrimento è sottile e senza binario bianco in tutti i pannelli, compresi Livelli e Menu (segnalato dall'utente, 2026-12-30).
 - Pannello «Le mie attività»: «Inquadra le tracce» e «Importa attività» in alto (richiesta dell'utente, 2026-12-30).
 - In Livelli, accendere «Le mie attività» apre subito il pannello; spegnerle non apre nulla. Nel pannello non ci sono più gli interruttori «Tracce per sport» e «Heatmap» (richiesta dell'utente, 2026-12-30).

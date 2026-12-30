@@ -8,6 +8,7 @@ export interface MyActivitiesCallbacks {
   clear(): void;
   show(id: string): void;
   remove(id: string): void;
+  filter(category: SportCategory): void;
 }
 
 export interface MyActivitiesView {
@@ -15,7 +16,9 @@ export interface MyActivitiesView {
   /** Spazio stimato nel browser (caratteri JSON). */
   sizeChars: number;
   legend: { id: SportCategory; label: string; color: string; count: number }[];
-  /** Più recenti prima. */
+  /** Categorie scelte nella legenda (vuoto = tutte). */
+  only?: SportCategory[];
+  /** Più recenti prima, già filtrate. */
   activities: ActivityRow[];
   busy?: string;
   message?: string;
@@ -82,7 +85,16 @@ export class MyActivitiesPanel {
       h(
         'ul',
         { class: 'strava-legend' },
-        v.legend.map((c) => h('li', {}, [h('span', { class: 'strava-swatch', style: `background:${c.color}` }), `${c.label} `, h('span', { class: 'strava-n' }, [num(c.count)])])),
+        v.legend.map((c) => {
+          const on = !v.only?.length || v.only.includes(c.id);
+          return h('li', {}, [
+            h('button', { type: 'button', class: on ? 'legend-filter' : 'legend-filter off', 'aria-pressed': String(Boolean(v.only?.includes(c.id))), title: `Filtra: ${c.label}`, onclick: () => this.cb.filter(c.id) }, [
+              h('span', { class: 'strava-swatch', style: `background:${c.color}` }),
+              `${c.label} `,
+              h('span', { class: 'strava-n' }, [num(c.count)]),
+            ]),
+          ]);
+        }),
       ),
       ...activityList(v.activities, {
         show: (id) => this.cb.show(id),

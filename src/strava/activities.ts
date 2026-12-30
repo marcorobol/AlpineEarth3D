@@ -150,3 +150,8 @@ export const fmtActivity = {
     return h ? `${h} h ${String(m).padStart(2, '0')} min` : `${m} min`;
   },
 };
+
+/** Le attività delle categorie scelte nella legenda; nessuna scelta = tutte. */
+export function filterByCategory<T extends { sport: string }>(list: T[], only: ReadonlySet<SportCategory>): T[] {
+  return only.size ? list.filter((a) => only.has(sportCategory(a.sport))) : list;
+}

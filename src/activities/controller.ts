@@ -2,7 +2,7 @@ import { normalizeSport, SPORT_CHOICES } from './sports';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import type * as maplibregl from 'maplibre-gl';
-import { categoryCounts } from '../strava/activities';
+import { categoryCounts, filterByCategory, sportCategory, type SportCategory } from '../strava/activities';
 import type { MyActivitiesPanel } from '../ui/myActivitiesPanel';
 import { trackLayerIds } from './layers';
 import { importFiles, type ImportProgress, type ImportResult, type ImportedActivity } from './importer';
@@ -58,6 +58,8 @@ export class MyActivitiesController {
   private readonly overlay: TrackOverlay;
   private sized?: { list: ImportedActivity[]; chars: number };
   private card: OpenCard | null = null;
+  /** Categorie scelte nella legenda (vuoto = tutte); dura quanto la visita. */
+  private only = new Set<SportCategory>();
 
   constructor(private readonly o: MyActivitiesOptions) {
     this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) }, onList: (current) => this.openPanel(current) });
@@ -72,7 +74,7 @@ export class MyActivitiesController {
     } catch (e) {
       this.message = `Archivio del browser non disponibile: ${e instanceof Error ? e.message : e}. Le attività importate resteranno solo fino alla chiusura della pagina.`;
     }
-    this.overlay.setActivities(this.list);
+    this.draw();
     this.render();
   }
 
@@ -84,6 +86,7 @@ export class MyActivitiesController {
     if (this.busy || !files.length) return;
     const t0 = performance.now();
     this.message = undefined;
+    this.only.clear();
     this.busy = 'Leggo i file…';
     this.render();
     try {
@@ -102,7 +105,7 @@ export class MyActivitiesController {
       const byId = new Map(this.list.map((a) => [a.id, a]));
       for (const a of merged) byId.set(a.id, a);
       this.list = sortActivities([...byId.values()]);
-      this.overlay.setActivities(this.list);
+      this.draw();
       const sec = (performance.now() - t0) / 1000;
       const s = sec < 1 ? 'meno di 1 s' : `${sec.toLocaleString('it-IT', { maximumFractionDigits: 1 })} s`;
       const parts = [
@@ -126,12 +129,34 @@ export class MyActivitiesController {
     if (!old) return;
     const next = { ...old, sport, sportByUser: true };
     this.list = this.list.map((a) => (a === old ? next : a));
-    this.overlay.setActivities(this.list);
+    // Con un filtro attivo l'attività appena cambiata resta a schermo.
+    if (this.only.size) this.only.add(sportCategory(sport));
+    this.draw();
     try {
       await this.o.store.putMany([next]);
     } catch (e) {
       this.message = `Sport non salvato nel browser (${e instanceof Error ? e.message : e}): resta fino alla chiusura della pagina.`;
     }
+    this.render();
+  }
+
+  /** Le attività che passano il filtro della legenda. */
+  private get visible(): ImportedActivity[] {
+    return filterByCategory(this.list, this.only);
+  }
+
+  private draw(): void {
+    // Una categoria scelta che non ha più attività non deve nascondere tutto.
+    for (const c of this.only) if (!this.list.some((a) => sportCategory(a.sport) === c)) this.only.delete(c);
+    this.overlay.setActivities(this.visible);
+  }
+
+  /** Un tocco sulla legenda aggiunge o toglie una categoria dal filtro. */
+  filter(category: SportCategory): void {
+    if (!this.only.delete(category)) this.only.add(category);
+    const open = this.overlay.selectedId;
+    if (open !== null && !this.visible.some((a) => a.id === open)) this.overlay.forget(open);
+    this.draw();
     this.render();
   }
 
@@ -174,7 +199,7 @@ export class MyActivitiesController {
     }
     this.overlay.forget(id);
     this.list = this.list.filter((x) => x.id !== id);
-    this.overlay.setActivities(this.list);
+    this.draw();
     this.render();
   }
 
@@ -192,7 +217,7 @@ export class MyActivitiesController {
       this.message = `Eliminazione non riuscita: ${e instanceof Error ? e.message : e}.`;
     }
     this.list = [];
-    this.overlay.setActivities([]);
+    this.draw();
     this.render();
   }
 
@@ -214,7 +239,7 @@ export class MyActivitiesController {
 
   private render(): void {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
-    this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), activities: this.list, busy: this.busy, message: this.message });
+    this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), activities: this.visible, only: [...this.only], busy: this.busy, message: this.message });
     this.o.onChange?.();
   }
 }

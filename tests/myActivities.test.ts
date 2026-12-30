@@ -1,3 +1,4 @@
+import { filterByCategory } from '../src/strava/activities';
 import { describe, expect, it } from 'vitest';
 import { readZipEntry, readZipIndex } from '../src/activities/zip';
 import { decompress, isGzip, maybeGunzip } from '../src/activities/decompress';
@@ -386,5 +387,13 @@ describe('deleting one activity', () => {
     await store.putMany([a, { ...a, id: 't2' }]);
     await store.delete('t1');
     expect((await store.all()).map((x) => x.id)).toEqual(['t2']);
+  });
+});
+
+describe('filtering by the legend', () => {
+  it('no choice shows everything, a choice only those categories', () => {
+    const list = [{ sport: 'Hike' }, { sport: 'BackcountrySki' }, { sport: 'Workout' }];
+    expect(filterByCategory(list, new Set())).toHaveLength(3);
+    expect(filterByCategory(list, new Set(['inverno', 'altro'] as const))).toEqual([{ sport: 'BackcountrySki' }, { sport: 'Workout' }]);
   });
 });

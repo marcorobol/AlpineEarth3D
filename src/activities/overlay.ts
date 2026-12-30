@@ -34,7 +34,8 @@ export class TrackOverlay {
   private readonly map: maplibregl.Map;
   private card: OpenCard | null = null;
   private list: ActivitySummary[] = [];
-  private selectedId: string | null = null;
+  /** Attività della scheda aperta. */
+  selectedId: string | null = null;
 
   constructor(private readonly o: TrackOverlayOptions) {
     this.map = o.map;

@@ -789,6 +789,7 @@ const myPanel = new MyActivitiesPanel(
     clear: () => void myActivities.clear(),
     show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
+    filter: (category) => myActivities.filter(category),
   },
 );
 /** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
