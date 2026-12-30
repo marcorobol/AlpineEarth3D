@@ -1473,9 +1473,14 @@ setInterval(() => {
   updateStats();
 }, 1000);
 
-function netSummary(): string {
+/** Righe «Dati scaricati» e «Richieste» delle misure. */
+function netRows(): [string, string][] {
   const n = netBytes();
-  return `${fmtMB(n.bytes)} in ${n.requests} richieste${n.offline ? ` (${n.offline} dalla memoria offline)` : ''}`;
+  const fromNet = `${(n.requests - n.offline).toLocaleString('it-IT')} dalla rete`;
+  return [
+    ['Dati scaricati', fmtMB(n.bytes)],
+    ['Richieste', n.offline ? `${fromNet} + ${n.offline.toLocaleString('it-IT')} dalla cache` : fromNet],
+  ];
 }
 
 function updateStats(): void {
@@ -1483,7 +1488,7 @@ function updateStats(): void {
     ['Frame al secondo', `${fps}${fps === 0 ? ' (vista ferma)' : ''}`],
     ['Primo caricamento', firstIdleMs === null ? 'in corso' : `${(firstIdleMs / 1000).toFixed(1)} s`],
     ['Zoom', map.getZoom().toFixed(2)],
-    ['Dati scaricati', netSummary()],
+    ...netRows(),
     ['Tessere DEM HD create', `${activeHd().builtTiles()}`],
     ['Tempo medio per tessera HD', `${activeHd().averageBuildMs().toFixed(0)} ms`],
   ]);

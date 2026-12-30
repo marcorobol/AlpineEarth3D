@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Misure: «Dati scaricati» e «Richieste» (dalla rete + dalla cache) su due righe (richiesta dell'utente, 2026-12-30).
 - Computer: la scheda dell'itinerario è larga come il menu e ha gli angoli arrotondati anche dal lato della barra di scorrimento (richiesta dell'utente, 2026-12-30).
 - Aree salvate da un percorso: ora tengono anche la traccia (con la fonte) e un disegno come anteprima; «Mostra» porta la mappa sull'area e ridisegna il percorso. Le aree salvate prima non hanno la traccia (richiesta dell'utente, 2026-12-30).
 - Attività importate: lo sport si può cambiare nella scheda; una nuova importazione non lo sovrascrive.
