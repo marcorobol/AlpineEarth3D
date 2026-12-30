@@ -855,6 +855,7 @@ const myPanel = new MyActivitiesPanel(
     show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
     filter: (category) => myActivities.filter(category),
+    toggleSource: (id, on) => setSource(id, on),
   },
 );
 /** Tracce e heatmap accese o spente da Livelli (o dalle etichette in basso). */

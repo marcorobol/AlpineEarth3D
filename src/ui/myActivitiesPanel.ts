@@ -1,5 +1,6 @@
 import type { SportCategory } from '../strava/activities';
-import type { ActivityRow } from '../activities/sources';
+import type { ActivityRow, SourceId } from '../activities/sources';
+import { sourceBoxes } from './sourceBoxes';
 import { activityList, PAGE } from './activityList';
 import { h } from './dom';
 
@@ -10,6 +11,7 @@ export interface MyActivitiesCallbacks {
   show(id: string): void;
   remove(id: string): void;
   filter(category: SportCategory): void;
+  toggleSource(id: SourceId, on: boolean): void;
 }
 
 export interface MyActivitiesView {
@@ -22,6 +24,8 @@ export interface MyActivitiesView {
   legend: { id: SportCategory; label: string; color: string; count: number }[];
   /** Categorie scelte nella legenda (vuoto = tutte). */
   only?: SportCategory[];
+  /** Fonti fra cui scegliere (vuoto se ce n'è una sola), come nelle etichette in basso. */
+  choices?: { id: SourceId; label: string; on: boolean }[];
   /** Più recenti prima, già filtrate. */
   activities: ActivityRow[];
   busy?: string;
@@ -81,6 +85,7 @@ export class MyActivitiesPanel {
       ...(v.count ? [note] : []),
       ...status,
       h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick]),
+      ...(v.choices?.length ? [h('div', { class: 'chip-sources panel-sources' }, sourceBoxes(v.choices, (id, on) => this.cb.toggleSource(id, on)))] : []),
       h(
         'ul',
         { class: 'strava-legend' },

@@ -1683,6 +1683,17 @@ output,
   cursor: pointer;
 }
 
+.panel-sources {
+  padding: 8px 10px 0;
+  font-size: 12.5px;
+}
+
+/* Riga fra la legenda e le attività. */
+.my-activities .activity-list {
+  border-top: 1px solid rgba(29, 42, 54, 0.16);
+  padding-top: 6px;
+}
+
 .chip-sources input {
   margin: 0;
   accent-color: var(--enrosadira-deep);

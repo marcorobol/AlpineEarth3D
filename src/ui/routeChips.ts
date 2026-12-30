@@ -1,5 +1,6 @@
 import { h, svg } from './dom';
 import { ICON } from './icons';
+import { sourceBoxes } from './sourceBoxes';
 import type { SourceId } from '../activities/sources';
 
 const ROUTES = [
@@ -38,13 +39,7 @@ export function routeChips(layers: HTMLElement, switchOff: (card: string) => voi
     const head = h('span', { class: 'route-chip chip-split' }, [name, h('button', { type: 'button', class: 'chip-off', 'aria-label': `Spegni ${label.toLowerCase()}`, onclick: () => switchOff(card) }, [svg(ICON.close)])]);
     const sources = m.sources();
     if (!sources.length) return head;
-    const alone = sources.filter((s) => s.on).length === 1;
-    const boxes = sources.map((s) => {
-      // L'unica fonte spuntata resta: per non vedere nulla c'è la ✕.
-      const input = h('input', { type: 'checkbox', checked: s.on, disabled: s.on && alone });
-      input.addEventListener('change', () => m.toggleSource(s.id, input.checked));
-      return h('label', {}, [input, s.label]);
-    });
+    const boxes = sourceBoxes(sources, (id, on) => m.toggleSource(id, on));
     head.classList.remove('route-chip');
     return h('div', { class: 'chip-group' }, [head, h('div', { class: 'chip-sources' }, boxes)]);
   };

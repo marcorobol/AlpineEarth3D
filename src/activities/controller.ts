@@ -326,6 +326,7 @@ export class MyActivitiesController {
       legend: categoryCounts(all),
       activities: mergeRows(on.map(([s, l]) => [s, filterByCategory(l as StravaActivity[], this.only)])),
       only: [...this.only],
+      choices: this.choices,
       busy: this.busy,
       message: this.message,
     });
