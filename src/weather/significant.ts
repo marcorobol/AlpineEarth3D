@@ -12,7 +12,11 @@ export const MODERATE_MM = 1;
 export const HEAVY_MM = 4;
 
 /** Categorie oltre le dieci fasce di nuvolosità (0–9). L'ordine è quello della scala dei colori. */
-export const CLASS = { fog: 10, freezingFog: 11, rain: 12, mixed: 15, snow: 17, ice: 20, storm: 22 } as const;
+export const CLASS = { fog: 10, freezingFog: 11, rain: 12, mixed: 15, snow: 17, ice: 20, storm: 22, lowCloud: 24 } as const;
+/** Nuvole basse (%) da cui una cella asciutta le mostra come tali. */
+export const LOW_CLOUD = 75;
+/** Temporale stimato (dove il modello non dà il codice del tempo): CAPE (J/kg) da qui, con pioggia almeno moderata. */
+export const STORM_CAPE = 500;
 
 const strength = (mm: number): number => (mm >= HEAVY_MM ? 2 : mm >= MODERATE_MM ? 1 : 0);
 
@@ -25,11 +29,17 @@ export interface WeatherInput {
   snow: number;
   /** Codice WMO; NaN se il modello non lo dà. */
   code: number;
+  /** Nuvole basse, % (NaN o assente se il modello non le dà). */
+  low?: number;
+  /** J/kg (NaN o assente se il modello non lo dà). */
+  cape?: number;
 }
 
 /** Categoria di una cella, o NaN senza dati. */
-export function weatherClass({ rain, cloud, snow, code }: WeatherInput): number {
+export function weatherClass({ rain, cloud, snow, code, low = NaN, cape = NaN }: WeatherInput): number {
   if (code >= 95) return CLASS.storm + (code >= 96 ? 1 : 0);
+  // Con il codice del tempo decide il modello; senza, si stima dall'energia disponibile e dalla pioggia.
+  if (Number.isNaN(code) && cape >= STORM_CAPE && rain >= MODERATE_MM) return CLASS.storm;
   if (code === 56 || code === 66) return CLASS.ice;
   if (code === 57 || code === 67) return CLASS.ice + 1;
   if (rain >= WET_MM) {
@@ -40,6 +50,7 @@ export function weatherClass({ rain, cloud, snow, code }: WeatherInput): number 
   }
   if (code === 45) return CLASS.fog;
   if (code === 48) return CLASS.freezingFog;
+  if (low >= LOW_CLOUD) return CLASS.lowCloud;
   return Number.isNaN(cloud) ? NaN : Math.min(9, Math.max(0, Math.floor(cloud / 10)));
 }
 
@@ -69,6 +80,7 @@ export const WEATHER_KEY: { label: string; colors: Rgb[] }[] = [
   { label: 'neve', colors: [[84, 226, 255], [70, 132, 255], [44, 88, 196]] },
   { label: 'gelicidio', colors: [[255, 80, 80], [188, 0, 0]] },
   { label: 'temporale, grandine', colors: [[255, 102, 240], [164, 20, 184]] },
+  { label: 'nubi basse', colors: [[190, 170, 120]] },
 ];
 
 /** Colori di tutte le categorie, indice = categoria. */

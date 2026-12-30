@@ -10,18 +10,22 @@ export interface Model {
   codes?: boolean;
   /** Il modello dà lo spessore della neve al suolo. */
   depth?: boolean;
+  /** Il modello dà zero termico e quota neve. */
+  heights?: boolean;
+  /** Il modello dà nuvole basse e CAPE. */
+  convection?: boolean;
   /** Zona in cui si propone [O, S, E, N]; senza, ovunque. */
   area?: [number, number, number, number];
 }
 
 /** Copertura verificata il 2026-12-25 (Alpi: ICON 2I e ICON-CH2; Lyngen: MET Nordic); ECMWF è globale, maglia 9 km. */
 export const MODELS: Model[] = [
-  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', depth: true, snow: true, codes: true, area: [3, 42, 18, 50] },
-  { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', depth: true, snow: false, area: [3, 42, 18, 50] },
+  { id: 'italia_meteo_arpae_icon_2i', label: 'ICON 2I · 3 giorni', heights: true, convection: true, depth: true, snow: true, codes: true, area: [3, 42, 18, 50] },
+  { id: 'meteoswiss_icon_ch2', label: 'ICON-CH2 · 5 giorni', heights: true, convection: true, depth: true, snow: false, area: [3, 42, 18, 50] },
   // La più fine sulle Alpi, ma solo per il giorno dopo (34 istanti il 2026-12-30).
-  { id: 'meteoswiss_icon_ch1', label: 'ICON-CH1 · 1 km, 33 ore', depth: true, snow: false, area: [3, 42, 18, 50] },
+  { id: 'meteoswiss_icon_ch1', label: 'ICON-CH1 · 1 km, 33 ore', heights: true, convection: true, depth: true, snow: false, area: [3, 42, 18, 50] },
   { id: 'metno_nordic_pp', label: 'MET Nordic · 1 km', snow: false, area: [3, 54, 33, 73] },
-  { id: 'ecmwf_ifs', label: 'ECMWF · 9 km', depth: true, snow: true },
+  { id: 'ecmwf_ifs', label: 'ECMWF · 9 km', convection: true, depth: true, snow: true },
 ];
 
 /** Modelli da proporre nel punto, il preferito per primo. */

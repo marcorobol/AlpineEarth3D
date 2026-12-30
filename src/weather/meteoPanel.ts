@@ -2,17 +2,32 @@ import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
-import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, TEMPERATURE_C, TEMPERATURE_RGB, WIND_KMH, WIND_RGB, type MeteoLayers, type MeteoMode } from './meteoLayers';
+import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, type MeteoLayers, type MeteoMode } from './meteoLayers';
+import { isView, VIEWS } from './views';
 import { DEPTH_CM, FRESH_CM, FRESH_HOURS, SNOW_SCALE } from './snow';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
-import { HEAVY_MM, MODERATE_MM, WEATHER_KEY } from './significant';
+import { HEAVY_MM, LOW_CLOUD, MODERATE_MM, STORM_CAPE, WEATHER_KEY } from './significant';
 import { lightAt } from './daylight';
 import { Timeline } from './timeline';
 
 const CACHE_MS = 30 * 60_000;
 const MODE_KEY = 'ae3d-meteo-mode';
-const MODES: [MeteoMode, string][] = [['forecast', 'Pioggia e nuvole'], ['significant', 'Significativo'], ['wind', 'Vento'], ['temperature', 'Temperatura'], ['depth', 'Neve al suolo'], ['fresh', `Neve ${FRESH_HOURS} h`]];
+const MODES: [MeteoMode, string][] = [
+  ['forecast', 'Pioggia e nuvole'],
+  ['significant', 'Significativo'],
+  ['wind', 'Vento'],
+  ['gusts', 'Raffiche'],
+  ['temperature', 'Temperatura'],
+  ['freezing', 'Zero termico'],
+  ['snowline', 'Quota neve'],
+  ['depth', 'Neve al suolo'],
+  ['fresh', `Neve ${FRESH_HOURS} h`],
+  ['lowcloud', 'Nubi basse'],
+  ['storms', 'Temporali'],
+];
+/** Il modello ha i dati della vista. */
+const offers = (model: Model, mode: MeteoMode): boolean => (isView(mode) ? VIEWS[mode].in(model) : mode !== 'depth' || Boolean(model.depth));
 /**
  * Ore scaricate insieme. Misurato il 2026-12-30: un giorno in 10 s con 2, 6–7 s con 4, instabile con 6; il server è
  * HTTP/1.1, quindi il browser apre al più 6 connessioni e ne restano per l'ora guardata.
@@ -175,21 +190,18 @@ export class MeteoPanel {
   private paintLegend(): void {
     const num = (v: number): string => v.toLocaleString('it-IT');
     const scale = (colors: readonly (readonly number[])[], breaks: number[]): HTMLElement[] => colors.map((c, i) => entry([c], `${num(breaks[i])}${i === colors.length - 1 ? '+' : ''}`));
-    const [items, note]: [HTMLElement[], string] =
-      this.mode === 'significant'
-        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve è stimata da temperatura e umidità.`]
-        : this.mode === 'wind'
-          ? [scale(WIND_RGB, WIND_KMH), 'Vento a 10 m in km/h; le frecce indicano dove va.']
-          : this.mode === 'temperature'
-            ? [scale(TEMPERATURE_RGB, TEMPERATURE_C), 'Temperatura a 2 m in °C, alla quota del terreno del modello, più liscia di quello vero.']
-            : this.mode === 'depth'
-              ? [scale(SNOW_SCALE, DEPTH_CM), 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.']
-              : this.mode === 'fresh'
-                ? [scale(SNOW_SCALE, FRESH_CM), `Neve che cade nelle ${FRESH_HOURS} ore dopo l’ora scelta, in cm (1 mm d’acqua ≈ 1 cm): senza assestamento, vento e fusione.`]
-                : [
-                    [entry([[206, 212, 222], [160, 170, 186], [112, 126, 150]], 'nuvole'), entry(RAIN_COLORS, 'pioggia'), ...(this.model.snow ? [entry(SNOW_COLORS, 'neve')] : [])],
-                    `Dal più debole al più forte: nuvole dal 10 al 100%, pioggia${this.model.snow ? ' e neve' : ''} da ${num(RAIN_BREAKS[0])} a ${RAIN_BREAKS.at(-1)}+ mm/h.${this.model.snow ? '' : ' Questo modello non distingue la neve.'}`,
-                  ];
+    const [items, note]: [HTMLElement[], string] = isView(this.mode)
+      ? [scale(VIEWS[this.mode].colors, VIEWS[this.mode].breaks), VIEWS[this.mode].note]
+      : this.mode === 'significant'
+        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
+        : this.mode === 'depth'
+          ? [scale(SNOW_SCALE, DEPTH_CM), 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.']
+          : this.mode === 'fresh'
+            ? [scale(SNOW_SCALE, FRESH_CM), `Neve che cade nelle ${FRESH_HOURS} ore dopo l’ora scelta, in cm (1 mm d’acqua ≈ 1 cm): senza assestamento, vento e fusione.`]
+            : [
+                [entry([[206, 212, 222], [160, 170, 186], [112, 126, 150]], 'nuvole'), entry(RAIN_COLORS, 'pioggia'), ...(this.model.snow ? [entry(SNOW_COLORS, 'neve')] : [])],
+                `Dal più debole al più forte: nuvole dal 10 al 100%, pioggia${this.model.snow ? ' e neve' : ''} da ${num(RAIN_BREAKS[0])} a ${RAIN_BREAKS.at(-1)}+ mm/h.${this.model.snow ? '' : ' Questo modello non distingue la neve.'}`,
+              ];
     this.legend.replaceChildren(...items, h('small', {}, [note]));
   }
 
@@ -357,9 +369,8 @@ export class MeteoPanel {
 
   private async loadTimes(): Promise<void> {
     this.stop();
-    const depth = this.modeButtons.get('depth')!;
-    depth.hidden = !this.model.depth;
-    if (!this.model.depth && this.mode === 'depth') this.setMode('forecast');
+    for (const [mode, b] of this.modeButtons) b.hidden = !offers(this.model, mode);
+    if (!offers(this.model, this.mode)) this.setMode('forecast');
     this.paintLegend();
     const req = ++this.request;
     this.when.textContent = 'Carico il meteo…';

@@ -20,7 +20,7 @@ describe('tempo significativo', () => {
     expect([45, 48].map((code) => weatherClass({ ...dry, code, cloud: 100 }))).toEqual([CLASS.fog, CLASS.freezingFog]);
     expect(weatherClass({ ...dry, rain: 2, code: 66 })).toBe(CLASS.ice);
     expect(weatherClass({ ...dry, rain: 9, code: 99 })).toBe(CLASS.storm + 1);
-    expect(WEATHER_COLORS).toHaveLength(CLASS.storm + 2);
+    expect(WEATHER_COLORS).toHaveLength(CLASS.lowCloud + 1);
   });
 });
 
@@ -31,5 +31,17 @@ describe('neve stimata', () => {
     expect(snowShare(2, 40)).toBe(1);
     expect(snowShare(1.6, 95)).toBeGreaterThan(0.2);
     expect(snowShare(1.6, 95)).toBeLessThan(0.8);
+  });
+});
+
+describe('nubi basse e temporali stimati', () => {
+  const dryCell = { rain: 0, cloud: 100, snow: NaN, code: NaN };
+
+  it('cella asciutta con nuvole basse; temporale da CAPE e pioggia solo senza codice del tempo', () => {
+    expect(weatherClass({ ...dryCell, low: 90 })).toBe(CLASS.lowCloud);
+    expect(weatherClass({ ...dryCell, low: 40 })).toBe(9);
+    expect(weatherClass({ ...dryCell, rain: 3, low: 90, cape: 800 })).toBe(CLASS.storm);
+    expect(weatherClass({ ...dryCell, rain: 3, code: 61, cape: 800 })).toBe(CLASS.rain + 1);
+    expect(weatherClass({ ...dryCell, rain: 0.3, cape: 800 })).toBe(CLASS.rain);
   });
 });

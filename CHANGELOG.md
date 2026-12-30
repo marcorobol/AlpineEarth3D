@@ -1,5 +1,10 @@
 # Changelog
 
+## Non rilasciato
+
+- Meteo, nuove viste (richiesta dell'utente, 2026-12-30): raffiche, zero termico, quota neve (ICON), nubi basse, temporali (CAPE). Si vedono solo quelle che il modello ha.
+- Tempo significativo: celle asciutte con nubi basse (da 75%) distinte; con ICON-CH ed ECMWF, che non danno il codice del tempo, temporale stimato con CAPE da 500 J/kg e pioggia almeno moderata (soglie nostre).
+
 ## 0.9.0 — 2026-12-30
 
 - Meteo (richiesta dell'utente, 2026-12-30): la mappa segue la timeline mentre scorre; segno di «adesso»; «ieri», «oggi», «domani» sulla data e sulla timeline, senza più le linguette dei giorni; una riga di viste, una alla volta (pioggia e nuvole, significativo, vento, temperatura, neve al suolo, neve 48 h); legende tutte nella stessa forma; tolti i quattro valori del punto. Il vento è una vista propria, con i colori per velocità e le frecce (non più sopra le altre). Nuovo strato della temperatura a 2 m.
