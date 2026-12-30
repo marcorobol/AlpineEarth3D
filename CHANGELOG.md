@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- «Le mie attività» e «Heatmap» si escludono a vicenda; in Livelli le schede con anteprima sono a griglia di tre anche su computer (richiesta dell'utente, 2026-12-30).
+
 ## 0.14.1 — 2026-12-30
 
 - Informativa sulla privacy: collegamento a Intervals.icu (in preparazione), percorsi salvati con le aree offline, dove si cancellano le attività importate (richiesta dell'utente, 2026-12-30).

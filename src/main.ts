@@ -254,6 +254,8 @@ if (shared.extra) {
   if (LIGHT_MODES.includes(x.light as LightMode)) state.light = x.light as LightMode;
   if (SLOPE_PALETTES.some((s) => s.id === x.palette)) state.slopePalette = x.palette!;
 }
+// Fino al 2026-12-30 tracce e heatmap potevano essere accese insieme: restano le tracce.
+if (state.myTracks) state.myHeat = false;
 // Sentieri e strade hanno un solo pulsante (2026-12-26): uno stato o un link con uno solo dei due li accende entrambi.
 if (state.sport === 'hiking') state.trails = state.roads = state.trails || state.roads;
 /** Lo strato colorato delle pendenze è acceso (pendenze o esposizione) e con quale colorazione. */
@@ -802,6 +804,12 @@ menu.addSection(
 function setMyShow(key: 'tracks' | 'heat', on: boolean): void {
   if (key === 'tracks') state.myTracks = on;
   else state.myHeat = on;
+  // Tracce e heatmap si escludono: accendere l'una spegne l'altra.
+  if (on) {
+    if (key === 'tracks') state.myHeat = false;
+    else state.myTracks = false;
+    sheet.setCardChecked(key === 'tracks' ? 'heat' : 'tracks', false);
+  }
   save();
   const show = { tracks: state.myTracks, heat: state.myHeat };
   myActivities.setShow(show);
