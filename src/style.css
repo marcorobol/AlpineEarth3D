@@ -2187,7 +2187,6 @@ body:has(.sheet:not([hidden])) .route-card {
 .chip-split button { align-self: stretch; display: inline-flex; align-items: center; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .chip-open { padding: 0 6px 0 12px; }
 .chip-off { padding: 0 8px 0 4px; }
-.menu-activities { margin: 12px 0 4px; }
 .snow-legend .legend-close { float: right; margin: -2px -4px 0 8px; }
 .aspect-legend { display: flex; align-items: center; gap: 10px; }
 .aspect-legend:not([hidden]) > svg { flex: none; width: 76px; height: 76px; }

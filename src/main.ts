@@ -847,12 +847,6 @@ const myPanel = new MyActivitiesPanel(
     filter: (category) => myActivities.filter(category),
   },
 );
-/** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
-menu.addSection(
-  h('div', { class: 'menu-activities' }, [
-    h('button', { type: 'button', class: 'sheet-btn primary', onclick: () => { menu.setOpen(false); myActivities.openPanel(); } }, ['Le mie attività']),
-  ]),
-);
 /** Tracce e heatmap accese o spente da Livelli (o dalle etichette in basso). */
 function setMyShow(key: 'tracks' | 'heat', on: boolean): void {
   if (key === 'tracks') state.myTracks = on;
