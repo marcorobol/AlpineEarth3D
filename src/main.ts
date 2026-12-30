@@ -532,12 +532,13 @@ const sheet = new LayersSheet(
         save();
         snowLayers.setOn('wet', on);
       },
-      myTracks: state.myTracks,
+      // Senza attività la scheda è spenta: il primo tocco la accende e apre il pannello per importarle.
+      myTracks: false,
       myHeat: state.myHeat,
-      // Toccare la scheda accende le tracce e apre il pannello; si spengono dall'etichetta in basso.
-      onMyTracks: () => {
-        setMyShow('tracks', true);
-        sheet.setCardChecked('tracks', true);
+      // Accendendole si apre anche il pannello; spegnendole, si spengono e basta.
+      onMyTracks: (on) => {
+        setMyShow('tracks', on);
+        if (!on) return;
         sheet.setOpen(false);
         myActivities.openPanel();
       },
@@ -774,16 +775,16 @@ const stravaPanel = new StravaPanel(
 menu.addSection(stravaPanel.root);
 // Il numero arriva dal controllore: le etichette si disegnano prima che esista.
 let myCount = 0;
-const switchOffLayer = (card: string): void => {
-  if (card !== 'tracks') return sheet.switchOff(card);
-  setMyShow('tracks', false);
-  sheet.setCardChecked('tracks', false);
-};
-const chips = routeChips(sheet.root, switchOffLayer, { count: () => myCount, toggleList: () => myActivities.togglePanel() });
+const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), { count: () => myCount, toggleList: () => myActivities.togglePanel() });
 // Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
 const myPanel = new MyActivitiesPanel(
   {
-    import: (files) => void myActivities.import(files),
+    import: (files) => {
+      // Chi importa vuole vedere le tracce, anche se le aveva spente.
+      setMyShow('tracks', true);
+      sheet.setCardChecked('tracks', true);
+      void myActivities.import(files);
+    },
     fit: () => myActivities.fit(),
     clear: () => void myActivities.clear(),
     show: (id) => myActivities.show(id),
@@ -816,7 +817,10 @@ const myActivities = new MyActivitiesController({
   show: { tracks: state.myTracks, heat: state.myHeat },
   onShare: () => shareView(),
   onChange: () => {
-    myCount = myActivities.count;
+    if (myCount !== myActivities.count) {
+      myCount = myActivities.count;
+      sheet.setCardChecked('tracks', state.myTracks && myCount > 0);
+    }
     chips.redraw();
   },
   beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
@@ -838,6 +842,8 @@ mapEl.addEventListener('drop', (e) => {
   if (!files.length) return;
   // Pannello aperto, per vedere avanzamento ed esito.
   myActivities.openPanel();
+  setMyShow('tracks', true);
+  sheet.setCardChecked('tracks', true);
   void myActivities.import(files);
 });
 const strava = new StravaController({

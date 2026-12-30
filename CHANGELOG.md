@@ -2,7 +2,8 @@
 
 ## Non rilasciato
 
-- In Livelli, «Le mie attività» accende le tracce e apre subito il pannello; si spengono dalla ✕ dell'etichetta in basso. Nel pannello non ci sono più gli interruttori «Tracce per sport» e «Heatmap» (richiesta dell'utente, 2026-12-30).
+- Pannello «Le mie attività»: «Inquadra le tracce» e «Importa attività» in alto (richiesta dell'utente, 2026-12-30).
+- In Livelli, accendere «Le mie attività» apre subito il pannello; spegnerle non apre nulla. Nel pannello non ci sono più gli interruttori «Tracce per sport» e «Heatmap» (richiesta dell'utente, 2026-12-30).
 - Corretto: salvando per l'uso offline un'attività presa dall'API Strava, la traccia restava nell'area senza scadenza (dalla 0.11.0), contro il limite di 7 giorni dell'API Policy §6.2. Ora l'area si salva senza traccia; quelle già salvate vanno eliminate a mano.
 
 ## 0.13.0 — 2026-12-30

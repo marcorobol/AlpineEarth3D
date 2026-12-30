@@ -78,6 +78,7 @@ export class MyActivitiesPanel {
     this.body.replaceChildren(
       text(`${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`),
       ...status,
+      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick]),
       h(
         'ul',
         { class: 'strava-legend' },
@@ -93,7 +94,7 @@ export class MyActivitiesPanel {
           this.render(this.view);
         },
       }),
-      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick, btn('Elimina le attività importate', this.cb.clear, false, Boolean(v.busy))]),
+      h('div', { class: 'offline-actions' }, [btn('Elimina le attività importate', this.cb.clear, false, Boolean(v.busy))]),
     );
   }
 }
