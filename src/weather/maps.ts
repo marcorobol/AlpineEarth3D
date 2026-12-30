@@ -33,6 +33,9 @@ export const MODELS: Model[] = [
   { id: 'ecmwf_ifs', label: 'ECMWF · 9 km', convection: true, depth: true, snow: true },
 ];
 
+/** Il tempo significativo del modello si disegna sul terreno (phaseTiles.ts): quota neve, puntini per le nubi basse. */
+export const drawsOnTerrain = (m: Model): boolean => Boolean(m.heights || m.convection);
+
 /** Modelli da proporre nel punto, il preferito per primo. */
 export const modelsAt = (lng: number, lat: number): Model[] => MODELS.filter((m) => !m.area || (lng >= m.area[0] && lat >= m.area[1] && lng <= m.area[2] && lat <= m.area[3]));
 

@@ -2,7 +2,7 @@ import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTi
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
-import { arrowGrid, arrowLines, contains, fieldUrl, padded, wrapLng, type Model } from './maps';
+import { arrowGrid, arrowLines, contains, drawsOnTerrain, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
 import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { isView, VIEWS, type View, type ViewMode } from './views';
@@ -338,7 +338,7 @@ export class MeteoLayers {
         if (this.model.snow) this.raster(SNOW, 'snowfall_water_equivalent');
         else this.removeRaster(SNOW);
       } else if (mode === 'significant') {
-        if (this.model.heights && this.file) await this.drawPhase();
+        if (drawsOnTerrain(this.model) && this.file) await this.drawPhase();
         else {
           // Arrivando da un modello con la quota neve la sorgente è di altro tipo.
           if (this.isPhase()) this.removeRaster(SIG);
@@ -398,8 +398,8 @@ export class MeteoLayers {
     if (isView(this.mode)) return [VIEWS[this.mode].variable];
     switch (this.mode) {
       case 'significant':
-        if (this.model?.heights)
-          return ['precipitation', 'cloud_cover', 'snowfall_height', ...(this.model.snow ? snow : []), ...(this.model.codes ? ['weather_code'] : []), ...(this.model.convection ? ['cloud_cover_low', ...(this.model.codes ? [] : ['cape'])] : [])];
+        if (this.model && drawsOnTerrain(this.model))
+          return ['precipitation', 'cloud_cover', ...(this.model.heights ? ['snowfall_height'] : []), ...(this.model.snow ? snow : []), ...(this.model.codes ? ['weather_code'] : []), ...(this.model.convection ? ['cloud_cover_low', ...(this.model.codes ? [] : ['cape'])] : [])];
         return ['precipitation', 'cloud_cover', ...(this.model?.snow ? snow : air), ...(this.model?.codes ? ['weather_code'] : []), ...(this.model?.convection ? ['cloud_cover_low', ...(this.model.codes ? [] : ['cape'])] : [])];
       case 'depth':
         return ['snow_depth'];
@@ -469,7 +469,8 @@ export class MeteoLayers {
     // Passo doppio e arrotondamento del terreno, come le pendenze: le stesse tessere del DEM, nessuna richiesta in più.
     this.map.addSource(SIG, { type: 'raster', tiles, tileSize: 512, maxzoom: 14, attribution: OPEN_METEO_ATTRIBUTION });
     (this.map.getSource(SIG) as maplibregl.RasterTileSource).roundZoom = false;
-    this.map.addLayer({ id: SIG, type: 'raster', source: SIG, paint: { 'raster-fade-duration': 0 } }, this.beforeLayer());
+    // Sotto l'ombreggiatura, che così resta sopra i colori: si leggono i versanti.
+    this.map.addLayer({ id: SIG, type: 'raster', source: SIG, paint: { 'raster-fade-duration': 0 } }, this.map.getLayer('hillshade') ? 'hillshade' : this.beforeLayer());
   }
 
   private raster(id: string, variable: string, under?: string): void {

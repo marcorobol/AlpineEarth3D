@@ -7,7 +7,7 @@ import { addProtocol } from 'maplibre-gl';
 import { HD_TILE_SIZE, type HdDem } from '../dem/hdDem';
 import { LruCache } from '../lib/async';
 import { tileBounds3857 } from '../lib/mercator';
-import { WEATHER_COLORS, weatherClass, WET_MM } from './significant';
+import { CLASS, LOW_CLOUD, WEATHER_COLORS, weatherClass, WET_MM } from './significant';
 
 export const PHASE_PROTOCOL = 'ae3dphase';
 /** Entro questa distanza dalla quota neve: mista. */
@@ -83,6 +83,29 @@ export function registerPhaseProtocol(dem: HdDem): void {
   });
 }
 
+const LOW_DOT: readonly [number, number, number] = [62, 52, 40];
+
+/**
+ * Il colore del puntino in un pixel, o null. Reticoli sfalsati con passi che dividono il lato della tessera, così
+ * continuano da una tessera all'altra: fitti e gialli per la nebbia (scuri se gelata), radi e bruni per le nubi basse.
+ * Puntini e non righe (sul 3D sembravano curve di livello) né asterischi (sembrano neve).
+ */
+export function dotAt(i: number, j: number, code: number, low: number): readonly [number, number, number] | null {
+  // Distanza al quadrato dal centro più vicino di un reticolo di passo `step` con un punto in più al centro.
+  const near = (step: number): number => {
+    const half = step / 2;
+    const d = (o: number): number => {
+      const dx = ((((i - o) % step) + step) % step) - half / 2;
+      const dy = ((((j - o) % step) + step) % step) - half / 2;
+      return dx * dx + dy * dy;
+    };
+    return Math.min(d(0), d(half));
+  };
+  if (code === 45) return near(8) <= 2 ? WEATHER_COLORS[CLASS.fog] : null;
+  if (code === 48) return near(8) <= 2 ? WEATHER_COLORS[CLASS.freezingFog] : null;
+  return low >= LOW_CLOUD && near(16) <= 4 ? LOW_DOT : null;
+}
+
 /** Colora i pixel di una tessera n×n. */
 export function paint(f: PhaseField, heights: Float32Array, b: { minX: number; minY: number; maxX: number; maxY: number }, n: number, out: Uint8ClampedArray): void {
   const lngOf = (i: number): number => ((b.minX + ((i + 0.5) / n) * (b.maxX - b.minX)) / R) * (180 / Math.PI);
@@ -102,9 +125,15 @@ export function paint(f: PhaseField, heights: Float32Array, b: { minX: number; m
       const lng = lngOf(i);
       const rain = wetRain(f.rain(lat, lng));
       const share = shareAt(heights[j * n + i], line);
-      const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: f.code(lat, lng), low: f.low(lat, lng), cape: f.cape(lat, lng) });
+      const code = f.code(lat, lng);
+      const fog = code === 45 || code === 48;
+      // Sotto, fenomeni e nuvolosità; nebbia e nubi basse sono puntini sopra, così si vedono entrambi.
+      const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: fog ? 0 : code, cape: f.cape(lat, lng) });
       if (Number.isNaN(c)) continue;
-      const [r, g, blue] = WEATHER_COLORS[c];
+      const dot = dotAt(i, j, code, f.low(lat, lng));
+      const base = WEATHER_COLORS[c];
+      // La nebbia è piena; le nubi basse scuriscono il colore di sotto, per non coprirlo.
+      const [r, g, blue] = !dot ? base : fog ? dot : base.map((v, k) => Math.round(v * 0.35 + dot[k] * 0.65));
       out.set([r, g, blue, 219], (j * n + i) * 4);
     }
   }

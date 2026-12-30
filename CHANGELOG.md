@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- «Significativo»: nebbia e nubi basse sono puntini sopra il colore, così si vede anche se sotto piove o nevica, e l'ombreggiatura del terreno passa sopra i colori (richiesta dell'utente, 2026-12-31).
 - Meteo, «Significativo» con ICON 2I, ICON-CH e AROME (richiesta dell'utente, 2026-12-30): pioggia, mista o neve decise sulla quota del terreno vero rispetto alla quota neve del modello (mista entro 100 m, soglia nostra); quantità, nuvole e nebbia restano a celle di 1–2 km, sfumate. ECMWF e MET Nordic restano com'erano.
 
 ## 0.17.0 — 2026-12-30

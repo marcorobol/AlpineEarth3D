@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLASS, WEATHER_COLORS } from '../src/weather/significant';
-import { paint, shareAt, smoothCode, wetRain, type PhaseField } from '../src/weather/phaseTiles';
+import { dotAt, paint, shareAt, smoothCode, wetRain, type PhaseField } from '../src/weather/phaseTiles';
 
 const field = (over: Partial<PhaseField> = {}): PhaseField => ({ rain: () => 0.5, snow: () => 0, snowline: () => 1300, cloud: () => 100, low: () => NaN, code: () => NaN, cape: () => NaN, ...over });
 const BOX = { minX: 1_250_000, minY: 5_800_000, maxX: 1_251_000, maxY: 5_801_000 };
@@ -31,5 +31,21 @@ describe('pioggia o neve sul terreno', () => {
   it('la nebbia si sfuma come presenza, gli altri codici restano della cella', () => {
     const at = (cell: number, fog: number) => smoothCode(() => cell, () => fog, () => 0)(46, 11);
     expect([at(3, 0.8), at(45, 0.2), at(61, 0.2)]).toEqual([45, 0, 61]);
+  });
+  it('nebbia e nubi basse sono puntini, e sotto resta la precipitazione', () => {
+    const count = (code: number, low: number) => {
+      let n = 0;
+      for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) if (dotAt(i, j, code, low)) n++;
+      return n / 256;
+    };
+    expect(count(NaN, 90)).toBeGreaterThan(0.05);
+    expect(count(NaN, 90)).toBeLessThan(0.15);
+    expect(count(45, 0)).toBeGreaterThan(count(NaN, 90));
+    expect(count(3, 50)).toBe(0);
+    const out = new Uint8ClampedArray(16 * 16 * 4);
+    paint(field({ low: () => 100 }), new Float32Array(256).fill(2000), BOX, 16, out);
+    const colors = new Set(Array.from({ length: 256 }, (_, k) => String(out.slice(k * 4, k * 4 + 3))));
+    expect(colors.size).toBe(2);
+    expect(colors.has(String(WEATHER_COLORS[CLASS.snow]))).toBe(true);
   });
 });

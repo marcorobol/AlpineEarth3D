@@ -5,7 +5,7 @@ import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './ope
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, type MeteoLayers, type MeteoMode } from './meteoLayers';
 import { isView, VIEWS } from './views';
 import { DEPTH_CM, FRESH_CM, FRESH_HOURS, freshReach, SNOW_SCALE } from './snow';
-import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
+import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model, drawsOnTerrain } from './maps';
 import type { MapFocus } from './focus';
 import { MIX_M } from './phaseTiles';
 import { HEAVY_MM, LOW_CLOUD, MODERATE_MM, STORM_CAPE, WEATHER_KEY } from './significant';
@@ -53,6 +53,10 @@ const dayName = (date: string): string => new Date(`${date}T12:00`).toLocaleDate
 const swatch = (color: readonly number[]): HTMLElement => h('i', { style: `background:rgb(${color[0]} ${color[1]} ${color[2]})` });
 /** Voce di legenda: uno o più quadretti e il nome. */
 const entry = (colors: readonly (readonly number[])[], label: string): HTMLElement => h('span', {}, [...colors.map(swatch), label]);
+/** Nebbia e nubi basse, dove si disegnano a puntini sopra il resto. */
+const DOTTED = new Set(['nebbia, gelata', 'nubi basse']);
+const dotted = (colors: readonly (readonly number[])[], label: string): HTMLElement =>
+  h('span', {}, [...colors.map((c) => h('i', { class: 'dotted', style: `color:rgb(${c[0]} ${c[1]} ${c[2]})` })), label]);
 const relative = (time: Date): string => {
   const day = (offset: number): string => localDate(new Date(Date.now() + offset * 86_400_000));
   const d = localDate(time);
@@ -222,7 +226,7 @@ export class MeteoPanel {
     const [items, note]: [HTMLElement[], string] = isView(this.mode)
       ? [scale(VIEWS[this.mode].colors, VIEWS[this.mode].breaks), VIEWS[this.mode].note]
       : this.mode === 'significant'
-        ? [WEATHER_KEY.map((k) => entry(k.colors, k.label)), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.heights ? ` Neve sopra la quota neve sul terreno (mista entro ${MIX_M} m): nostra elaborazione.` : this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
+        ? [WEATHER_KEY.map((k) => (drawsOnTerrain(this.model) && DOTTED.has(k.label) ? dotted(k.colors, k.label) : entry(k.colors, k.label))), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.heights ? ` Neve sopra la quota neve sul terreno (mista entro ${MIX_M} m): nostra elaborazione.` : this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
         : this.mode === 'depth'
           ? [scale(SNOW_SCALE, DEPTH_CM), 'Spessore al suolo in cm, secondo il modello: in montagna può essere molto diverso dalla neve vera.']
           : this.mode === 'fresh'

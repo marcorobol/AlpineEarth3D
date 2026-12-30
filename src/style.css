@@ -2362,6 +2362,7 @@ body.meteo-mode .meteo-cross { display: block; }
 .meteo-sig-key span { display: inline-flex; align-items: center; gap: 1px; white-space: nowrap; }
 .meteo-sig-key i { width: 10px; height: 10px; box-shadow: 0 0 0 1px rgba(29, 42, 54, 0.3); }
 .meteo-sig-key i:last-of-type { margin-right: 3px; }
+.meteo-sig-key i.dotted { background: radial-gradient(currentColor 38%, transparent 44%) 0 0 / 5px 5px; }
 .meteo-sig-key small { flex-basis: 100%; font-size: 9.5px; line-height: 12px; }
 
 /* Timeline continua (src/weather/timeline.ts): scorre lei, il cursore sta al centro. */
