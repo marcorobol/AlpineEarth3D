@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.12.0',
+    items: [
+      'Le mie attività: elenco delle tracce, con un tocco le inquadri e col cestino le elimini.',
+      'Uso offline: la mappa di un percorso si salva con un tocco solo, anche chiudendo la scheda.',
+      'Aree salvate: l’anteprima mostra la mappa con la traccia.',
+    ],
+  },
+  {
     version: '0.11.0',
     items: [
       'Aree salvate: ora tengono anche la traccia e l’anteprima, con «Mostra».',
