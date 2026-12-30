@@ -360,6 +360,10 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - DECISIONE DELL'UTENTE: elenco unico, con la scelta delle fonti da mostrare. Nell'app le attività Strava restano in una copia e in strati separati (cache al più 7 giorni, non salvate con le aree offline); si uniscono solo le righe e i conteggi a schermo.
 - NON CONFERMATO: se mostrarle insieme ad altre, anche nella heatmap, rientri nel divieto di combinare i dati (API Policy §5.4). Da chiedere a developers@strava.com se il sito fosse usato da altri.
 
+## Carte meteo di avalanche.report / valanghe.report (guardate il 2026-12-30)
+- FATTO (https://valanghe.report/weather/map/ in Chromium): neve fresca prevista SNOWGRID (GeoSphere Austria) a 6–72 h sull'Euregio; configurazione in `/zamg_meteo/overlays/<parametro>/config.json` (rispondono new-snow, snow-height, snow-line, wind, temp, gust); immagini GIF 1398×858 per istante (~21 KB), senza `Access-Control-Allow-Origin`. La mappa cita «© avalanche.report, CC BY 4.0».
+- NON CONFERMATO: che la licenza copra le immagini delle carte e che siti terzi possano mostrarle; contatto lawine@tirol.gv.at. FATTO: l'archivio delle stazioni è dichiarato CC BY 4.0 (testi dell'interfaccia, repository albina-website); il codice è AGPL-3.0; GeoSphere chiede «Datenquelle: GeoSphere Austria - https://data.hub.geosphere.at».
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
