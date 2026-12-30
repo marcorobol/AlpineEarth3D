@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Avviso «Edifici e alberi in Svizzera: avvicinati…»: compariva a ogni spostamento e sembrava un errore. Ora una volta per apertura dell'app, o riaccendendo il pulsante (segnalato dall'utente, 2026-12-30).
+
 ## 0.10.1 — 2026-12-30
 
 - Meteo: la vista di partenza è «Significativo», prima nella riga delle viste (richiesta dell'utente, 2026-12-30). Chi aveva già scelto una vista la ritrova.
