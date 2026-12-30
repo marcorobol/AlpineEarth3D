@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.14.0 — 2026-12-30
 
 - «Le mie attività»: la legenda dei tipi fa da filtro su elenco, tracce e heatmap; un tocco sceglie una categoria, altri ne aggiungono, di nuovo la toglie (richiesta dell'utente, 2026-12-30).
 - Computer: la barra di scorrimento è sottile e senza binario bianco in tutti i pannelli, compresi Livelli e Menu (segnalato dall'utente, 2026-12-30).

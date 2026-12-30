@@ -9,6 +9,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.14.0',
+    items: [
+      'Le mie attività: la legenda filtra per tipo elenco, tracce e heatmap.',
+      'Accendendo «Le mie attività» da Livelli si apre il pannello; importa e inquadra sono in alto.',
+      'Barre di scorrimento sottili in tutti i pannelli.',
+      'Le attività di Strava non vengono più salvate nelle aree offline.',
+    ],
+  },
+  {
     version: '0.13.0',
     items: [
       'In Livelli: «Le mie attività» e «Heatmap», con le etichette in basso per spegnerle.',
