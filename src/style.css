@@ -1839,6 +1839,11 @@ output,
   background: #8a4fd8;
 }
 
+/* I pannelli si escludono: con Livelli o Menu aperti la scheda sulla mappa aspetta nascosta. */
+body:has(.sheet:not([hidden])) .route-card {
+  display: none;
+}
+
 /* Scheda dell'itinerario scelto: riquadro fisso, non un fumetto sul punto (la mappa si sposta per mostrarlo). */
 .route-card {
   position: absolute;

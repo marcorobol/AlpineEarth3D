@@ -1,3 +1,4 @@
+import { CARD_OPEN_EVENT } from './ui/bottomCard';
 import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
 import { LAST_VIEW_KEY, parseLastView } from './lib/lastView';
 import * as maplibregl from 'maplibre-gl';
@@ -559,7 +560,10 @@ const sheet = new LayersSheet(
         applySun();
       },
     },
-    onOpen: () => menu.setOpen(false),
+    onOpen: () => {
+      menu.setOpen(false);
+      meteo.close();
+    },
     covers,
     preview: { key: previewKey, draw: drawSetPreview },
   },
@@ -582,6 +586,7 @@ const menu = new MenuSheet(
     },
     onOpen: () => {
       sheet.setOpen(false);
+      meteo.close();
       void offline.refresh();
     },
   },
@@ -776,9 +781,27 @@ const stravaPanel = new StravaPanel(
   },
 );
 menu.addSection(stravaPanel.root);
+// I pannelli si escludono: una scheda sulla mappa che si apre chiude Livelli, Menu e meteo (e viceversa: con Livelli o
+// Menu aperti la scheda è nascosta, e torna alla chiusura senza perdere traccia o itinerario scelto).
+function closeSheets(): void {
+  sheet.setOpen(false);
+  menu.setOpen(false);
+}
+document.addEventListener(CARD_OPEN_EVENT, () => {
+  closeSheets();
+  meteo.close();
+});
 // Il numero arriva dal controllore: le etichette si disegnano prima che esista.
 let myCount = 0;
-const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), { count: () => myCount, toggleList: () => myActivities.togglePanel() });
+const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), {
+  count: () => myCount,
+  // Con Livelli o Menu aperti la scheda è nascosta: si chiudono loro e la si mostra.
+  toggleList: () => {
+    if (!sheet.isOpen && !menu.isOpen) return myActivities.togglePanel();
+    closeSheets();
+    myActivities.openPanel();
+  },
+});
 // Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
 const myPanel = new MyActivitiesPanel(
   {
@@ -1631,6 +1654,7 @@ const meteo: MeteoPanel = new MeteoPanel({
   elevationAt: (lng, lat) => elevationAt(activeHd(), lng, lat),
   placeName: () => title.placeName,
   onOpen: () => {
+    closeSheets();
     borrowed = { imagerySet: state.imagerySet, hillshade: state.hillshade };
     // Riga dei crediti su una sola riga: restano i titolari che la devono avere sempre in vista.
     credits.setCompact(['OpenStreetMap', 'OpenMapTiles', 'Open-Meteo.com', 'Mapterhorn']);
