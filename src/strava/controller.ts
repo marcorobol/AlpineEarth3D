@@ -32,7 +32,7 @@ export class StravaController {
   private syncing = false;
 
   constructor(private readonly o: StravaControllerOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer, onShare: o.onShare });
+    this.overlay = new TrackOverlay({ map: o.map, temporary: true, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer, onShare: o.onShare });
   }
 
   async init(): Promise<void> {

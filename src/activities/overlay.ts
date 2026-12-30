@@ -13,6 +13,8 @@ export interface TrackOverlayOptions {
   ids: TrackLayerIds;
   show: { tracks: boolean; heat: boolean };
   attribution?: string;
+  /** Dati che non si possono conservare (API Strava, al più 7 giorni): non si salvano con le aree offline. */
+  temporary?: boolean;
   /** Strato prima del quale inserire le tracce (i nomi restano sopra). */
   beforeLayer(): string | undefined;
   /** Se c'è, la scheda dell'attività ha il pulsante «Condividi questa traccia». */
@@ -132,7 +134,7 @@ export class TrackOverlay {
     const figures = [fmtActivity.km(Number(p.distanceM)), fmtActivity.gain(Number(p.gainM)), Number(p.movingS) > 0 ? fmtActivity.duration(Number(p.movingS)) : ''].filter(Boolean);
     const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
     const meta = document.createTextNode(date ? `${cat.label} · ${date}` : cat.label);
-    const content = h('div', { class: 'strava-pop' }, [
+    const content = h('div', { class: 'strava-pop', ...(this.o.temporary ? { 'data-temporary': 'true' } : {}) }, [
       h('strong', {}, [String(p.name)]),
       h('div', { class: 'strava-pop-meta' }, [swatch, meta]),
       this.sportSelect(String(p.id), String(p.sport), (sport) => {

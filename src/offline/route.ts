@@ -159,7 +159,9 @@ export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HT
     const name = o.name();
     // Si legge ora: durante il download la scheda può essere chiusa o cambiata.
     const source = document.querySelector<HTMLAnchorElement>('.route-card a.route-card-title')?.href;
-    const track = savedTrack(lines, name, source);
+    // Attività dall'API Strava: l'area si salva senza la traccia (cache al più 7 giorni).
+    const temporary = document.querySelector('.route-card [data-temporary]') !== null;
+    const track = temporary ? undefined : savedTrack(lines, name, source);
     const view: View = {
       el: box,
       paint: () => {

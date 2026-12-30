@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Corretto: salvando per l'uso offline un'attività presa dall'API Strava, la traccia restava nell'area senza scadenza (dalla 0.11.0), contro il limite di 7 giorni dell'API Policy §6.2. Ora l'area si salva senza traccia; quelle già salvate vanno eliminate a mano.
+
 ## 0.13.0 — 2026-12-30
 
 - «Le mie attività» (richiesta dell'utente, 2026-12-30): nuova sezione in Livelli con «Le mie attività» e «Heatmap»; etichette in basso per spegnerle, quella delle attività apre e chiude l'elenco. Importazione, interruttori, elenco ed eliminazione sono ora in una scheda sulla mappa; nel menu resta il tasto che la apre.

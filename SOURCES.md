@@ -320,6 +320,16 @@ FATTO (risposte reali delle tessere): Mapterhorn 7 giorni, EOX 7 giorni, basemap
 | Heatmap globale di Strava | FATTO: non è un prodotto dell'API (nessuna documentazione su developers.strava.com; le tessere usano firme di sessione di utenti registrati, secondo la wiki OSM). Non usata. |
 | Privacy Strava | https://www.strava.com/legal/privacy |
 
+## Strava API — termini ricontrollati (2026-12-30)
+Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01, invariate), /docs/getting-started/, /docs/rate-limits/, /docs/changelog/.
+- FATTO: per creare un'app serve un abbonamento Strava ("A Strava subscription is required"); Policy §3.3(a): livello Standard soggetto a requisiti di abbonamento per lo sviluppatore "or specified end users".
+- FATTO: un'app nuova ammette solo il proprio account; 10 atleti con l'aggiornamento dal pannello, oltre serve una revisione non garantita. Limiti predefiniti: 200 richieste/15 min e 2.000/giorno (letture 100 e 1.000), doppie con 10 atleti.
+- FATTO: cache al più 7 giorni (§6.2), cancellazioni riflesse entro 48 ore (§6.3), dati cancellati entro 30 giorni su richiesta o revoca (§7.4); vietato l'uso con IA (§5.3).
+- FATTO (changelog): dal 2027-01-04 è disponibile la nuova base `https://api-v3.strava.com`; l'app usa `https://www.strava.com/api/v3`. Nessuna data di dismissione trovata: da ricontrollare.
+- NON CONFERMATO: se la heatmap delle proprie attività sia ammessa (§5.4 parla di analisi e combinazione di dati).
+- NOTA: la guida chiede i webhook per le revoche; l'app non li ha (nessun dato sul server).
+- LIMITE: l'anteprima di un'area scaricata è un'immagine della mappa e può contenere tracce Strava visibili in quel momento.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
