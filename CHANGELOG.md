@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.10.0 — 2026-12-30
 
 - Meteo, nuove viste (richiesta dell'utente, 2026-12-30): raffiche, zero termico, quota neve (ICON), nubi basse, temporali (CAPE). Si vedono solo quelle che il modello ha.
 - Tempo significativo: celle asciutte con nubi basse (da 75%) distinte; con ICON-CH ed ECMWF, che non danno il codice del tempo, temporale stimato con CAPE da 500 J/kg e pioggia almeno moderata (soglie nostre).

@@ -9,6 +9,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.10.0',
+    items: [
+      'Meteo: nuove viste per raffiche, zero termico, quota neve, nubi basse e temporali.',
+      'Tempo significativo: ora mostra anche le nubi basse e, con più modelli, i temporali.',
+    ],
+  },
+  {
     version: '0.9.0',
     items: [
       'Meteo: timeline continua tra i giorni, che scorre sotto il cursore; la mappa la segue.',
