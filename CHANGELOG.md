@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Corretto: «Dati scaricati» nel pannello delle misure contava l'intera dimensione dei file meteo anche quando ne veniva chiesta solo la dimensione (richieste HEAD): 1004 MB contro 28 MB veri, soprattutto cambiando modello (segnalato dall'utente, 2026-12-30).
 - Corretto: con «Edifici e alberi» accesi in Svizzera le tessere del terreno fallivano («Terreno: N tessere non caricate», terreno piatto): allo strato swissSURFACE3D mancava l'attribuzione. Il difetto c'era dalla 0.6.0 (segnalato dall'utente, 2026-12-30).
 - Edifici e alberi in Svizzera: modello a 2 m a ogni zoom, anche da vicino (prima 1 m a z17 e 0,5 m da z18): meno dati e cache condivisa tra gli zoom; da vicino tetti e alberi più smussati (scelta dell'utente, 2026-12-30).
 - Edifici e alberi in Svizzera da zoom 14 invece che 16 (richiesta dell'utente, 2026-12-30). Misurato a Interlaken su schermo da telefono: zoom 14 dall'alto 23 MB, zoom 15 8 MB dall'alto e 17 MB inclinato. Più dati sul telefono.

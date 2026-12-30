@@ -25,7 +25,7 @@ const CHANNEL = 'ae3d-net-bytes';
  * Avvolge `fetch` di `scope` e somma i byte delle risposte. Autonoma (niente riferimenti esterni): il suo testo
  * viene eseguito anche nei worker di MapLibre, che poi mandano i totali sul BroadcastChannel.
  */
-function installFetchCounter(scope: typeof globalThis, channel: string | null): Counter {
+export function installFetchCounter(scope: typeof globalThis, channel: string | null): Counter {
   const total = { bytes: 0, requests: 0, offline: 0 };
   const original = scope.fetch.bind(scope);
   scope.fetch = async (...args: Parameters<typeof fetch>) => {
@@ -37,6 +37,11 @@ function installFetchCounter(scope: typeof globalThis, channel: string | null): 
         total.offline++;
         return response;
       }
+      // HEAD: `Content-Length` è la dimensione del file, ma il corpo non viene trasferito (il lettore dei file meteo la
+      // chiede per ognuno: contata, dava 1004 MB contro 28 veri, segnalato il 2026-12-30).
+      const [input, init] = args;
+      const method = init?.method ?? (typeof input === 'object' && 'method' in input ? input.method : 'GET');
+      if (method.toUpperCase() === 'HEAD') return response;
       const length = Number(response.headers.get('content-length'));
       if (length > 0) total.bytes += length;
       else if (response.type !== 'opaque' && response.body)
