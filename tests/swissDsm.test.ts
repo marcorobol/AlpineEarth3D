@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { lv95Cells, newestByCell, overviewFor } from '../src/dem/swissDsm';
+import { lv95Cells, newestByCell } from '../src/dem/swissDsm';
 import { lngLatTo3857 } from '../src/lib/mercator';
 import { m3857ToLv95 } from '../src/lib/proj';
 
@@ -31,9 +31,5 @@ describe('swissDsm', () => {
     expect(cells).toBeLessThanOrEqual(9);
     expect(c.e0).toBeGreaterThan(2620);
     expect(c.e0).toBeLessThan(2630);
-  });
-
-  it('livello del COG per zoom: 2 m a z16, 1 m a z17, 0,5 m da z18', () => {
-    expect([16, 17, 18, 19].map(overviewFor)).toEqual([2, 1, 0, 0]);
   });
 });

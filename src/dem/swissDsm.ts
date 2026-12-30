@@ -10,7 +10,7 @@ const STAC_ITEMS = 'https://data.geo.admin.ch/api/stac/v0.9/collections/ch.swiss
 /** Svizzera (bbox del catalogo STAC): [W, S, E, N]. */
 export const SWISS_BOUNDS: [number, number, number, number] = [5.95, 45.72, 10.5, 47.82];
 export const SWISS_DSM_ATTRIBUTION =
-  '<a href="https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster" target="_blank" rel="noopener">© swisstopo – swissSURFACE3D Raster 0,5 m</a> (OGD)';
+  '<a href="https://www.swisstopo.admin.ch/en/height-model-swisssurface3d-raster" target="_blank" rel="noopener">© swisstopo – swissSURFACE3D Raster, a 2 m</a> (OGD)';
 /**
  * Sotto z14 si resta sul terreno nudo: i COG di swisstopo pesano ~16 MB a km² (float32, LZW quasi inutile) e anche la
  * panoramica a 2 m costa ~1 MB a km². Con la soglia a 14 una vista a zoom 15 ha edifici e alberi ovunque, anche in
@@ -53,10 +53,10 @@ export function lv95Cells(b: Bbox, n: number): { e0: number; e1: number; n0: num
 }
 
 /**
- * Livello del COG (0 = 0,5 m, 1 = 1 m, 2 = 2 m) per zoom: il passo più grossolano che non perde dettaglio visibile
- * (pixel di tessera a 46°: z16 1,7 m, z17 0,8 m, z18 0,4 m).
+ * Del COG si legge solo la panoramica a 2 m (0 = 0,5 m, 1 = 1 m, 2 = 2 m), a ogni zoom: meno dati da vicino, e i blocchi
+ * in cache valgono per tutti gli zoom (scelta dell'utente, 2026-12-30).
  */
-export const overviewFor = (z: number): 0 | 1 | 2 => (z >= 18 ? 0 : z >= 17 ? 1 : 2);
+const OVERVIEW_2M = 2;
 
 /** Blocchi del COG (512 × 512) letti a richiesta con richieste Range: si scarica solo ciò che la tessera tocca. */
 const BLOCK = 512;
@@ -75,9 +75,9 @@ interface Level {
 }
 
 /**
- * DSM della Svizzera (edifici, alberi): swissSURFACE3D Raster a 0,5 m, COG da 1 km² in EPSG:2056 con panoramiche a 1 e
- * 2 m. L'indice (anno e indirizzo di ogni km²) viene dal catalogo STAC di swisstopo, una richiesta per riquadro. Di ogni
- * file si leggono (Range) solo i blocchi da 512 px che la tessera tocca, nel livello adatto allo zoom: ~1 MB per blocco
+ * DSM della Svizzera (edifici, alberi): swissSURFACE3D Raster, COG da 1 km² in EPSG:2056; dei file (0,5 m) si legge la
+ * panoramica a 2 m. L'indice (anno e indirizzo di ogni km²) viene dal catalogo STAC di swisstopo, una richiesta per
+ * riquadro. Di ogni file si leggono (Range) solo i blocchi da 512 px che la tessera tocca: circa 1 MB per km²
  * (float32), niente download dell'intero file (16 MB), nessuna cache su disco.
  */
 export function swissDsmLayer(onError?: (id: string, err: unknown) => void): DemLayer {
@@ -178,8 +178,8 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
 
   return {
     id,
-    label: 'DSM Svizzera swissSURFACE3D 0,5 m',
-    resolutionM: 0.5,
+    label: 'DSM Svizzera swissSURFACE3D 2 m',
+    resolutionM: 2,
     minZoom: MIN_ZOOM,
     bounds: SWISS_BOUNDS,
     async sampleBox(b, n, z) {
@@ -197,8 +197,7 @@ export function swissDsmLayer(onError?: (id: string, err: unknown) => void): Dem
         if (!files.size) return null;
         const proj = utmLattice(b, n, 16, m3857ToLv95);
         // Livello di ogni file e blocchi toccati dai centri pixel della tessera.
-        const want = overviewFor(z);
-        const levelOf = (f: { levels: Level[] }): Level => f.levels[Math.min(want, f.levels.length - 1)];
+        const levelOf = (f: { levels: Level[] }): Level => f.levels[Math.min(OVERVIEW_2M, f.levels.length - 1)];
         const needed = new Map<string, { k: string; f: { tiff: GeoTIFF; levels: Level[] }; lv: Level; bx: number; by: number }>();
         const cellOf = (e: number, nn: number): string => `${Math.floor(e / 1000)}-${Math.floor(nn / 1000)}`;
         const blockOf = (lv: Level, e: number, nn: number): [number, number] => [Math.floor((e - lv.ox) / lv.rx / BLOCK), Math.floor((lv.oy - nn) / lv.ry / BLOCK)];

@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Edifici e alberi in Svizzera: modello a 2 m a ogni zoom, anche da vicino (prima 1 m a z17 e 0,5 m da z18): meno dati e cache condivisa tra gli zoom; da vicino tetti e alberi più smussati (scelta dell'utente, 2026-12-30).
 - Edifici e alberi in Svizzera da zoom 14 invece che 16 (richiesta dell'utente, 2026-12-30). Misurato a Interlaken su schermo da telefono: zoom 14 dall'alto 23 MB, zoom 15 8 MB dall'alto e 17 MB inclinato. Più dati sul telefono.
 - Avviso «Edifici e alberi in Svizzera: avvicinati…»: compariva a ogni spostamento e sembrava un errore. Ora solo quando si accende il pulsante (segnalato dall'utente, 2026-12-30).
 
