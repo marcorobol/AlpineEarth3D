@@ -11,7 +11,7 @@ import { BASE_LOWRES_ID, BASE_LOWRES_SOURCE_ID, BASE_WORLD_ID, HD_DEM, LYNGEN_BO
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, setSimulatedSun, type LightMode } from './map/topo';
+import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, setSimulatedSun, type ContourMode, type LightMode } from './map/topo';
 import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
@@ -155,7 +155,7 @@ interface AppState {
   ski: boolean;
   /** Alpinismo: itinerari Camptocamp (punti e, dove esistono, tracce), sopra qualunque mappa. */
   alpine: boolean;
-  contours: boolean;
+  contours: ContourMode;
   stats: boolean;
   /** Pendenze colorate sopra le foto (interruttore nella colonna a destra). */
   slope: boolean;
@@ -187,7 +187,7 @@ const defaults: AppState = {
   roads: true,
   ski: false,
   alpine: false,
-  contours: false,
+  contours: 'auto',
   stats: false,
   slope: false,
   slopePalette: DEFAULT_SLOPE_PALETTE,
@@ -220,6 +220,8 @@ const state: AppState = (() => {
     delete (s as Record<string, unknown>).routes;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
+    // Fino al 2026-12-30 le curve erano un interruttore: acceso diventa «sempre», spento «automatiche».
+    if (!['auto', 'on', 'off'].includes(s.contours)) s.contours = (s.contours as unknown) === true ? 'on' : 'auto';
     // Terreno automatico (2026-12-07): la vecchia scelta "solo Mapterhorn" diventa l'automatico.
     if (s.terrain !== 'dsm') s.terrain = 'hd';
     if (!LIGHT_MODES.includes(s.light)) s.light = defaults.light;
@@ -242,8 +244,8 @@ if (shared.extra) {
     if (x.set !== RELIEF_SET_ID) state.photoSet = x.set!;
   }
   if (x.flags) {
-    const { terrainDsm, ...on } = x.flags;
-    Object.assign(state, on, { terrain: terrainDsm ? 'dsm' : 'hd' });
+    const { terrainDsm, contours, ...on } = x.flags;
+    Object.assign(state, on, { terrain: terrainDsm ? 'dsm' : 'hd', contours: contours ? 'on' : 'auto' });
     if (state.ski && state.alpine) state.alpine = false;
     if (state.slope) state.aspect = false;
   }
@@ -489,10 +491,10 @@ const sheet = new LayersSheet(
       },
       contours: state.contours,
       slope: state.slope,
-      onContours: (on) => {
-        state.contours = on;
+      onContours: (mode) => {
+        state.contours = mode;
         save();
-        applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, on);
+        applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, mode);
       },
       onSlope: (on) => {
         state.slope = on;
@@ -939,7 +941,7 @@ function styleNow(): maplibregl.StyleSpecification {
     ridgesUrl,
     alpineUrl,
     alpine: state.alpine,
-    contours: { url: contoursUrl, visible: state.contours },
+    contours: { url: contoursUrl, visible: state.contours === 'on' },
     extraDemAttribution: demExtra,
     highQuality,
     slope: { visible: slopeShown(), palette: shownPalette() },
@@ -996,7 +998,7 @@ function shareView(): void {
   const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack());
   const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
-    flags: { ...state, terrainDsm: state.terrain === 'dsm' },
+    flags: { ...state, terrainDsm: state.terrain === 'dsm', contours: state.contours === 'on' },
     sport: state.sport,
     light: state.light,
     palette: state.slopePalette,

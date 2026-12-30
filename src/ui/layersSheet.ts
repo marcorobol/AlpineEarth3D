@@ -1,3 +1,4 @@
+import type { ContourMode } from '../map/topo';
 import { dragToClose } from './dragToClose';
 import { IMAGERY_SETS, S2_RECENT_ID, S2_SEASONS_ID, imageryById, ownSources, setAvailableIn, type Bounds, type ImagerySet, type ImagerySource, type SetGroup } from '../config/sources';
 import { fmtDate, fmtMonth, type MonthBest, type S2Date } from '../lib/s2';
@@ -24,7 +25,7 @@ export interface SheetCallbacks {
     onAlpine?(on: boolean): void;
     onSki?(on: boolean): void;
     /** Senza `onContours` la scheda delle curve di livello non c'è (vista CesiumJS). */
-    contours?: boolean;
+    contours?: ContourMode;
     slope: boolean;
     /** Simulatore del sole: ombre portate in una data e a un'ora, con la timeline in basso. */
     sun: boolean;
@@ -37,7 +38,7 @@ export interface SheetCallbacks {
     onAspect?(on: boolean): void;
     avalanche?: boolean;
     onAvalanche?(on: boolean): void;
-    onContours?(on: boolean): void;
+    onContours?(mode: ContourMode): void;
     onSlope(on: boolean): void;
     onSun(on: boolean): void;
   };
@@ -56,6 +57,28 @@ interface Thumb {
   el: HTMLElement;
   canvas: HTMLCanvasElement;
   key?: string;
+}
+
+/** Curve di livello: un tocco passa da automatiche a sempre, a spente, e di nuovo automatiche. */
+const CONTOUR_STATES: Record<ContourMode, { hint: string; next: ContourMode }> = {
+  auto: { hint: 'Auto: cartina, da vicino', next: 'on' },
+  on: { hint: 'Sempre, anche sulle foto', next: 'off' },
+  off: { hint: 'Spente', next: 'auto' },
+};
+
+function contourCard(card: (label: string, hint: string, image: string, checked: boolean, on: (v: boolean) => void) => HTMLElement, initial: ContourMode, onChange: (mode: ContourMode) => void): HTMLElement {
+  let mode = initial;
+  const paint = (): void => {
+    el.setAttribute('aria-checked', String(mode !== 'off'));
+    el.querySelector('.set-date')!.textContent = CONTOUR_STATES[mode].hint;
+  };
+  const el = card('Curve di livello', '', 'contours', mode !== 'off', () => {
+    mode = CONTOUR_STATES[mode].next;
+    paint();
+    onChange(mode);
+  });
+  paint();
+  return el;
 }
 
 /** In cima, senza intestazione: "Migliore per zona" e "Satellite live". */
@@ -140,7 +163,7 @@ export class LayersSheet {
       ...(routes.length ? [h('h3', { class: 'set-group' }, ['Itinerari']), h('div', { class: 'set-list with-thumbs terrain-list' }, routes)] : []),
       h('h3', { class: 'set-group' }, ['Sul terreno']),
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
-        ...(t.onContours ? [card('Curve di livello', 'Isoipse con la quota', 'contours', t.contours ?? false, t.onContours)] : []),
+        ...(t.onContours ? [contourCard(card, t.contours ?? 'auto', t.onContours)] : []),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
         ...(t.onAspect ? [card('Esposizione', 'Versanti a nord, sud…', 'aspect', t.aspect ?? false, t.onAspect)] : []),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),
