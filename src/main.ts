@@ -534,7 +534,13 @@ const sheet = new LayersSheet(
       },
       myTracks: state.myTracks,
       myHeat: state.myHeat,
-      onMyTracks: (on) => setMyShow('tracks', on),
+      // Toccare la scheda accende le tracce e apre il pannello; si spengono dall'etichetta in basso.
+      onMyTracks: () => {
+        setMyShow('tracks', true);
+        sheet.setCardChecked('tracks', true);
+        sheet.setOpen(false);
+        myActivities.openPanel();
+      },
       onMyHeat: (on) => setMyShow('heat', on),
       avalanche: state.avalanche,
       onAvalanche: (on) => {
@@ -768,24 +774,20 @@ const stravaPanel = new StravaPanel(
 menu.addSection(stravaPanel.root);
 // Il numero arriva dal controllore: le etichette si disegnano prima che esista.
 let myCount = 0;
-const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), { count: () => myCount, toggleList: () => myActivities.togglePanel() });
+const switchOffLayer = (card: string): void => {
+  if (card !== 'tracks') return sheet.switchOff(card);
+  setMyShow('tracks', false);
+  sheet.setCardChecked('tracks', false);
+};
+const chips = routeChips(sheet.root, switchOffLayer, { count: () => myCount, toggleList: () => myActivities.togglePanel() });
 // Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
 const myPanel = new MyActivitiesPanel(
-  { tracks: state.myTracks, heat: state.myHeat },
   {
     import: (files) => void myActivities.import(files),
     fit: () => myActivities.fit(),
     clear: () => void myActivities.clear(),
     show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
-    setShow: (s) => {
-      state.myTracks = s.tracks;
-      state.myHeat = s.heat;
-      save();
-      myActivities.setShow(s);
-      sheet.setCardChecked('tracks', s.tracks);
-      sheet.setCardChecked('heat', s.heat);
-    },
   },
 );
 /** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
@@ -801,9 +803,8 @@ function setMyShow(key: 'tracks' | 'heat', on: boolean): void {
   save();
   const show = { tracks: state.myTracks, heat: state.myHeat };
   myActivities.setShow(show);
-  myPanel.setShow(show);
-  // Senza attività non c'è nulla da vedere: si apre il pannello per importarle.
-  if (on && !myActivities.count) {
+  // Heatmap senza attività: non c'è nulla da vedere, si apre il pannello per importarle.
+  if (key === 'heat' && on && !myActivities.count) {
     sheet.setOpen(false);
     myActivities.openPanel();
   }

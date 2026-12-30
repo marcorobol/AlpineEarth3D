@@ -6,7 +6,6 @@ export interface MyActivitiesCallbacks {
   import(files: File[]): void;
   fit(): void;
   clear(): void;
-  setShow(show: { tracks: boolean; heat: boolean }): void;
   show(id: string): void;
   remove(id: string): void;
 }
@@ -30,20 +29,15 @@ export const ACCEPT = '.zip,.gpx,.fit,.tcx,.gz,.csv,application/zip,application/
 const num = (n: number) => n.toLocaleString('it-IT');
 const size = (chars: number) => (chars < 1e6 ? `${num(Math.max(1, Math.round(chars / 1e3)))} kB` : `${(chars / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`);
 
-/** "Le mie attività", nella scheda sulla mappa: importazione da file, tracce per sport, heatmap, elenco. */
+/** "Le mie attività", nella scheda sulla mappa: importazione da file, legenda per sport, elenco. Tracce e heatmap si accendono da Livelli. */
 export class MyActivitiesPanel {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
   private readonly input: HTMLInputElement;
-  private show: { tracks: boolean; heat: boolean };
   private shown = PAGE;
   private view: MyActivitiesView = { count: 0, sizeChars: 0, legend: [], activities: [] };
 
-  constructor(
-    show: { tracks: boolean; heat: boolean },
-    private readonly cb: MyActivitiesCallbacks,
-  ) {
-    this.show = { ...show };
+  constructor(private readonly cb: MyActivitiesCallbacks) {
     this.input = h('input', { type: 'file', multiple: true, accept: ACCEPT, hidden: true, 'aria-label': 'File delle attività' });
     this.input.addEventListener('change', () => {
       const files = [...(this.input.files ?? [])];
@@ -52,12 +46,6 @@ export class MyActivitiesPanel {
     });
     this.body = h('div', { class: 'strava-body' });
     this.root = h('div', { class: 'my-activities' }, [this.input, this.body]);
-    this.render(this.view);
-  }
-
-  /** Interruttori cambiati da Livelli. */
-  setShow(show: { tracks: boolean; heat: boolean }): void {
-    this.show = { ...show };
     this.render(this.view);
   }
 
@@ -75,14 +63,6 @@ export class MyActivitiesPanel {
     const btn = (label: string, on: () => void, primary = false, disabled = false) =>
       h('button', { type: 'button', class: primary ? 'sheet-btn primary' : 'sheet-btn', onclick: on, disabled }, [label]);
     const pick = btn(v.busy ? 'Importazione in corso…' : 'Importa attività', () => this.input.click(), v.count === 0, Boolean(v.busy));
-    const sw = (label: string, key: 'tracks' | 'heat') => {
-      const input = h('input', { type: 'checkbox', role: 'switch', checked: this.show[key] });
-      input.addEventListener('change', () => {
-        this.show = { ...this.show, [key]: input.checked };
-        this.cb.setShow(this.show);
-      });
-      return h('label', { class: 'switch' }, [h('span', {}, [label]), input]);
-    };
     const status = [...(v.busy ? [text(v.busy, 'strava-msg')] : []), ...(v.message ? [text(v.message, 'strava-msg')] : [])];
     if (!v.count) {
       this.body.replaceChildren(
@@ -98,8 +78,6 @@ export class MyActivitiesPanel {
     this.body.replaceChildren(
       text(`${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`),
       ...status,
-      sw('Tracce per sport', 'tracks'),
-      sw('Heatmap', 'heat'),
       h(
         'ul',
         { class: 'strava-legend' },
