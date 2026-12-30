@@ -8,6 +8,15 @@ export const SNOW_SCALE: Rgb[] = [[198, 232, 255], [134, 196, 250], [78, 148, 23
 /** Ore sommate per la neve fresca. */
 export const FRESH_HOURS = 48;
 
+/** Ore davvero sommate: il modello può finire prima delle 48 dopo l'ora scelta (ICON-CH1 ne ha 33 in tutto). */
+export const coveredHours = (from: Date, last: Date): number => Math.max(0, Math.min(FRESH_HOURS, Math.round((last.getTime() - from.getTime()) / 3_600_000)));
+
+/** La riga sotto la mappa: la neve al centro, con le ore a cui si riferisce. */
+export function freshText(hours: number, value: string): string {
+  if (!hours) return 'Il modello non arriva oltre quest’ora: nessuna neve da sommare';
+  return hours < FRESH_HOURS ? `Neve fresca al centro in ${hours} h, non ${FRESH_HOURS} (il modello finisce lì): ${value}` : `Neve fresca al centro nelle ${FRESH_HOURS} h seguenti: ${value}`;
+}
+
 /** Indice del colore per `cm`, o -1 sotto la prima soglia (o senza dato). */
 export function band(cm: number, breaks: number[]): number {
   let i = -1;

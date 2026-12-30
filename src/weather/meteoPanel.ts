@@ -4,7 +4,7 @@ import { ICON } from '../ui/icons';
 import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, type MeteoLayers, type MeteoMode } from './meteoLayers';
 import { isView, VIEWS } from './views';
-import { DEPTH_CM, FRESH_CM, FRESH_HOURS, SNOW_SCALE } from './snow';
+import { coveredHours, DEPTH_CM, FRESH_CM, FRESH_HOURS, freshText, SNOW_SCALE } from './snow';
 import { DATA_URL, localDate, MODELS, modelsAt, runsOfDay, stepsByDay, type DaySteps, type Latest, type Model } from './maps';
 import type { MapFocus } from './focus';
 import { HEAVY_MM, LOW_CLOUD, MODERATE_MM, STORM_CAPE, WEATHER_KEY } from './significant';
@@ -532,7 +532,9 @@ export class MeteoPanel {
     if (this.mode === 'depth' || this.mode === 'fresh') {
       const cm = await this.o.layers.snowAt(c.lng, c.lat);
       const value = cm === null ? 'non disponibile' : `${this.mode === 'fresh' ? 'circa ' : ''}${Math.round(cm).toLocaleString('it-IT')} cm`;
-      text = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : `Neve fresca al centro nelle ${FRESH_HOURS} h seguenti: ${value}`;
+      const from = this.days[this.day]?.steps[this.hour]?.time;
+      const last = this.flat.at(-1)?.time;
+      text = this.mode === 'depth' ? `Neve al suolo al centro: ${value}` : freshText(from && last ? coveredHours(from, last) : 0, value);
     }
     if (mine !== this.shown || !this.open_) return;
     this.status.classList.remove('busy');
