@@ -91,7 +91,7 @@ export class MyActivitiesPanel {
       ...status,
       h('div', { class: 'offline-actions' }, [pick]),
     ]);
-    const sources = [files, ...(this.strava ? [this.strava] : []), text('Garmin, Suunto, Bryton: esporta i file e importali.', 'strava-note')];
+    const sources = [files, ...(this.strava ? [this.strava] : [])];
     if (!v.total) return this.body.replaceChildren(...sources);
     this.body.replaceChildren(
       ...sources,
