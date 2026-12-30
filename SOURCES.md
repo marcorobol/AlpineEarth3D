@@ -330,6 +330,11 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - NOTA: la guida chiede i webhook per le revoche; l'app non li ha (nessun dato sul server).
 - LIMITE: l'anteprima di un'area scaricata è un'immagine della mappa e può contenere tracce Strava visibili in quel momento.
 
+## Heatmap di Suunto (verificato 2026-12-30): non usabili
+- FATTO (https://apizone.suunto.com/, /faq, /apis): l'API dà allenamenti, attività giornaliere e invio di percorsi; nessun servizio di heatmap o tessere. Accesso solo ad aziende e organizzazioni, non per uso personale; contatto partners@suunto.com.
+- FATTO (https://www.suunto.com/Terms-of-use/, in vigore dal 2025-09-01): uso privato non commerciale; vietato riprodurre, distribuire o conservare contenuti senza permesso scritto (§3) e ottenerli con metodi non espressamente ammessi (§4a); le heatmap mostrano le tracce più usate dagli utenti (§5).
+- NON LETTO: la pagina delle heatmap (https://www.suunto.com/sports/heatmaps/ → 404).
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 
