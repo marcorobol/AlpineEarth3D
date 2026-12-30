@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Tempo significativo con ICON-CH1, ICON-CH2 e MET Nordic, che non distinguono la neve: ora è stimata da temperatura e umidità a 2 m (bulbo umido fino a 0,5 °C neve, da 1,5 °C pioggia, in mezzo mista; soglie nostre). Richiesta dell'utente, 2026-12-30.
+
 ## 0.8.0 — 2026-12-30
 
 - Meteo: «Tempo significativo», a richiesta (richiesta dell'utente, 2026-12-30, su esempio di Meteologix): un solo campo a categorie calcolato dal modello, bianco il sereno e grigi le nuvole, giallo la nebbia, verde la pioggia, arancio la mista, azzurro e blu la neve, rosso il gelicidio, magenta i temporali; tre intensità per pioggia e neve (da 1 e 4 mm/h, soglie nostre); frecce del vento scure. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve non è distinta. Al posto del prototipo a simboli.

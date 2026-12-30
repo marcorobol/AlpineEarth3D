@@ -195,7 +195,7 @@ export class MeteoPanel {
     const swatch = ([r, g, b]: [number, number, number]): HTMLElement => h('i', { style: `background:rgb(${r} ${g} ${b})` });
     this.sigKey = h('div', { class: 'meteo-sig-key', hidden: !this.significant }, [
       ...WEATHER_KEY.map((k) => h('span', {}, [...k.colors.map(swatch), k.label])),
-      h('small', {}, [`Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I.`]),
+      h('small', {}, [`Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Nebbia, gelicidio e temporali solo con ICON 2I; con ICON-CH e MET Nordic la neve è stimata da temperatura e umidità.`]),
     ]);
     return this.sigKey;
   }

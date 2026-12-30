@@ -3,7 +3,7 @@ import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
 import { arrowGrid, arrowLines, contains, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
-import { WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
+import { snowShare, WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
@@ -27,18 +27,25 @@ export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27
 
 /** Dalle variabili del file (tutte sulla stessa griglia) alla categoria di ogni cella. */
 function weatherRule(): import('@openmeteo/weather-map-layer').VariableDerivationRule {
-  const extra = ['snowfall_water_equivalent', 'weather_code'];
+  /** Se il file non distingue la neve, la si stima dall'aria a 2 m. */
+  const AIR = ['temperature_2m', 'relative_humidity_2m'];
+  const extras = (stored: ReadonlySet<string>): string[] => [
+    ...['snowfall_water_equivalent', 'weather_code'].filter((v) => stored.has(v)),
+    ...(!stored.has('snowfall_water_equivalent') && AIR.every((v) => stored.has(v)) ? AIR : []),
+  ];
   return {
     pattern: new RegExp(`^${WEATHER_VARIABLE}$`),
     provides: { directions: false, barbs: false },
     // La precipitazione nei file è la somma sul passo (1, 3 o 6 ore).
     usesDeltaTime: true,
     scaleFactor: 1,
-    getSourceVars: ({ stored }) => ['precipitation', 'cloud_cover', ...extra.filter((v) => stored.has(v))],
+    getSourceVars: ({ stored }) => ['precipitation', 'cloud_cover', ...extras(stored)],
     process: ([rain, cloud, ...rest], { stored, deltaTimeHours }) => {
-      const [snow, code] = extra.map((v) => (stored.has(v) ? rest.shift() : undefined));
+      const of = new Map(extras(stored).map((name, i) => [name, rest[i]]));
+      const [snow, code, t, rh] = ['snowfall_water_equivalent', 'weather_code', ...AIR].map((name) => of.get(name));
       const hours = deltaTimeHours ?? 1;
-      return { values: rain.map((mm, i) => weatherClass({ rain: mm / hours, cloud: cloud[i], snow: snow ? snow[i] / hours : NaN, code: code ? code[i] : NaN })), directions: undefined };
+      const snowAt = (i: number): number => (snow ? snow[i] / hours : t && rh ? (rain[i] / hours) * snowShare(t[i], rh[i]) : NaN);
+      return { values: rain.map((mm, i) => weatherClass({ rain: mm / hours, cloud: cloud[i], snow: snowAt(i), code: code ? code[i] : NaN })), directions: undefined };
     },
   };
 }

@@ -43,6 +43,19 @@ export function weatherClass({ rain, cloud, snow, code }: WeatherInput): number 
   return Number.isNaN(cloud) ? NaN : Math.min(9, Math.max(0, Math.floor(cloud / 10)));
 }
 
+/** Temperatura di bulbo umido (°C) da temperatura e umidità relativa (Stull 2011, a pressione del livello del mare). */
+export function wetBulb(t: number, rh: number): number {
+  return t * Math.atan(0.151977 * Math.sqrt(rh + 8.313659)) + Math.atan(t + rh) - Math.atan(rh - 1.676331) + 0.00391838 * rh ** 1.5 * Math.atan(0.023101 * rh) - 4.686035;
+}
+
+/**
+ * Parte nevosa stimata, per i modelli che non la distinguono: tutta neve fino a 0,5 °C di bulbo umido, tutta pioggia da
+ * 1,5 °C, in mezzo mista. NaN senza dati.
+ */
+export function snowShare(t: number, rh: number): number {
+  return Math.min(1, Math.max(0, 1.5 - wetBulb(t, rh)));
+}
+
 type Rgb = [number, number, number];
 /** Sereno bianco, coperto grigio scuro. */
 const CLOUDS: Rgb[] = Array.from({ length: 10 }, (_, i): Rgb => [Math.round(255 - i * 17), Math.round(254 - i * 16.6), Math.round(248 - i * 15.6)]);

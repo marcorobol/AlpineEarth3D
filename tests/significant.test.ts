@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASS, WEATHER_COLORS, weatherClass } from '../src/weather/significant';
+import { CLASS, snowShare, WEATHER_COLORS, weatherClass, wetBulb } from '../src/weather/significant';
 
 const dry = { rain: 0, cloud: 0, snow: NaN, code: NaN };
 
@@ -21,5 +21,15 @@ describe('tempo significativo', () => {
     expect(weatherClass({ ...dry, rain: 2, code: 66 })).toBe(CLASS.ice);
     expect(weatherClass({ ...dry, rain: 9, code: 99 })).toBe(CLASS.storm + 1);
     expect(WEATHER_COLORS).toHaveLength(CLASS.storm + 2);
+  });
+});
+
+describe('neve stimata', () => {
+  it('bulbo umido: con aria secca nevica anche sopra lo zero', () => {
+    expect(wetBulb(20, 50)).toBeCloseTo(13.7, 1);
+    expect([snowShare(-3, 90), snowShare(5, 95)]).toEqual([1, 0]);
+    expect(snowShare(2, 40)).toBe(1);
+    expect(snowShare(1.6, 95)).toBeGreaterThan(0.2);
+    expect(snowShare(1.6, 95)).toBeLessThan(0.8);
   });
 });
