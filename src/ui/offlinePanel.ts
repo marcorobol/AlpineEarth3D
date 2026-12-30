@@ -38,7 +38,11 @@ export class OfflinePanel {
   private abort?: AbortController;
   private clearing = false;
 
-  constructor(private readonly downloader?: ZoneDownloader) {
+  constructor(
+    private readonly downloader?: ZoneDownloader,
+    /** Porta la mappa su un'area salvata (e ne ridisegna il percorso). */
+    private readonly onShow?: (zone: SavedZone) => void,
+  ) {
     const support = offlineSupport();
     this.status = h('p', { class: 'offline-text' }, [
       support === 'attivo'
@@ -246,7 +250,10 @@ export class OfflinePanel {
                   h('span', {}, [`${new Date(z.savedAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' })} · ${fmtBytes(z.bytes)} · ${num(z.tiles)} tessere`]),
                   h('span', {}, [z.detail]),
                 ]),
-                del,
+                h('div', { class: 'saved-actions' }, [
+                  this.onShow ? h('button', { type: 'button', class: 'sheet-btn', 'aria-label': `Mostra l’area ${z.name}`, onclick: () => this.onShow?.(z) }, ['Mostra']) : null,
+                  del,
+                ]),
               ]);
               del.addEventListener('click', () => void this.removeZone(z, row));
               return row;

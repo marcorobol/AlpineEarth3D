@@ -364,3 +364,11 @@ describe('sci fuori pista', () => {
   });
   it('a generic "Sci" is skiing, not "Altro"', () => expect(sportCategory(normalizeSport('Sci'))).toBe('inverno'));
 });
+
+describe('sport chosen by hand', () => {
+  it('a new import of the same activity keeps it', () => {
+    const old = { id: 't1', name: 'a', sport: 'BackcountrySki', sportByUser: true, start: '', distanceM: 1, gainM: 0, movingS: 0, polyline: 'x', file: 'a.gpx', points: 2 };
+    const { merged } = mergeActivities(new Map([['t1', old]]), [{ ...old, sport: 'AlpineSki', sportByUser: undefined, name: 'b' }]);
+    expect(merged[0]).toMatchObject({ sport: 'BackcountrySki', sportByUser: true, name: 'b' });
+  });
+});

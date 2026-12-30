@@ -9,7 +9,7 @@ import { dimTracks } from './dimTracks';
 const SOURCE = 'shared-track';
 const LAYERS = ['shared-track-casing', 'shared-track-line'] as const;
 
-/** Traccia arrivata con un link: evidenziata finché la sua scheda resta aperta. Non si salva in questo browser. */
+/** Traccia arrivata con un link o da un'area salvata: evidenziata finché la sua scheda resta aperta. */
 export class SharedTrack {
   private card: OpenCard | null = null;
   track: [number, number][] | null = null;
@@ -24,16 +24,17 @@ export class SharedTrack {
     map.on('style.load', () => this.draw());
   }
 
-  show(track: [number, number][], name = 'Traccia condivisa'): void {
+  show(track: [number, number][], name = 'Traccia condivisa', { kind = 'Traccia condivisa', source }: { kind?: string; source?: string } = {}): void {
     this.track = track;
     this.name = name;
     const km = track.slice(1).reduce((s, p, i) => s + distanceKm(track[i][0], track[i][1], p[0], p[1]), 0);
     const content = h('div', { class: 'strava-pop' }, [
       h('strong', {}, [name]),
-      h('div', {}, [`Traccia condivisa · circa ${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`]),
+      h('div', {}, [`${kind} · circa ${km.toLocaleString('it-IT', { maximumFractionDigits: 1 })} km`]),
+      source ? h('a', { href: source, target: '_blank', rel: 'noopener' }, [`Fonte: ${new URL(source).hostname.replace(/^www\./, '')} ↗`]) : null,
       h('button', { type: 'button', class: 'card-share', onclick: this.onShare }, ['Condividi questa traccia']),
     ]);
-    this.card = openBottomCard(this.map, content, 'Traccia condivisa', this, () => {
+    this.card = openBottomCard(this.map, content, kind, this, () => {
       this.card = null;
       this.clear();
     });

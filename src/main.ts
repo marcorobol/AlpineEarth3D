@@ -737,7 +737,12 @@ const zoneDownloader: ZoneDownloader = {
       map.triggerRepaint();
     }),
 };
-const offline = new OfflinePanel(zoneDownloader);
+const offline = new OfflinePanel(zoneDownloader, (zone) => {
+  menu.setOpen(false);
+  const [w, s, e, n] = zone.box;
+  map.fitBounds([[w, s], [e, n]], { pitch: Math.min(map.getPitch(), 50), duration: 1500 });
+  if (zone.track) sharedTrack.show(zone.track.coords, zone.track.name, { kind: 'Area salvata', source: zone.track.source });
+});
 // Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
 const stravaPanel = new StravaPanel(
   { tracks: state.stravaTracks, heat: state.stravaHeat },

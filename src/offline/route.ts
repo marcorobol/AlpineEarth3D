@@ -10,7 +10,7 @@ import { h } from '../ui/dom';
 import { planDownload, runDownload, type DownloadEnv, type DownloadPlan } from './download';
 import { fmtBytes, offlineSupport, requestPersist } from './offline';
 import { lngLatToTile, MAX_DOWNLOAD_TILES, type LngLatBox } from './tiles';
-import { recordCacheKeys, saveZone } from './zones';
+import { recordCacheKeys, saveZone, type SavedTrack } from './zones';
 
 /** Dettaglio proposto: circa 3 m per pixel a 46°. */
 const ROUTE_ZOOM = 15;
@@ -25,6 +25,26 @@ export function routeBox(lines: Line[], margin = MARGIN_M): LngLatBox {
   const dLat = margin / 111_320;
   const dLng = margin / (111_320 * Math.cos((((Math.min(...lats) + Math.max(...lats)) / 2) * Math.PI) / 180));
   return [Math.min(...lngs) - dLng, Math.min(...lats) - dLat, Math.max(...lngs) + dLng, Math.max(...lats) + dLat];
+}
+
+/** Anteprima di un'area salvata da un percorso: il suo disegno (SVG in data URL), nord in alto. */
+export function trackThumb(coords: [number, number][]): string {
+  const k = Math.cos((coords[0][1] * Math.PI) / 180);
+  const pts = coords.map(([lng, lat]) => [lng * k, -lat]);
+  const xs = pts.map((p) => p[0]);
+  const ys = pts.map((p) => p[1]);
+  const side = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) || 1;
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2;
+  const cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const d = pts.map(([x, y]) => `${(50 + ((x - cx) / side) * 84).toFixed(1)},${(50 + ((y - cy) / side) * 84).toFixed(1)}`).join(' ');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#e9e4d8"/><polyline points="${d}" fill="none" stroke="#1b1b1b" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"/><polyline points="${d}" fill="none" stroke="#ffd23f" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+/** Il percorso da salvare con l'area: il primo (il più lungo), con coordinate a circa 1 m. */
+export function savedTrack(lines: Line[], name: string, source?: string): SavedTrack | undefined {
+  const coords = lines[0]?.map(([lng, lat]) => [Math.round(lng * 1e5) / 1e5, Math.round(lat * 1e5) / 1e5] as [number, number]);
+  return coords && coords.length > 1 ? { name, coords, ...(source ? { source } : {}) } : undefined;
 }
 
 /** Chiede le tessere vettoriali degli archivi PMTiles visibili: il service worker le salva come le altre. */
@@ -71,6 +91,9 @@ export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HT
     let plan: DownloadPlan | undefined;
     let abort: AbortController | undefined;
     const name = o.name();
+    // Si legge ora: durante il download la scheda può essere chiusa o cambiata.
+    const source = document.querySelector<HTMLAnchorElement>('.route-card a.route-card-title')?.href;
+    const track = savedTrack(lines, name, source);
     const run = async (p: DownloadPlan): Promise<void> => {
       busy = true;
       abort = new AbortController();
@@ -82,7 +105,7 @@ export function routeOfflineBlock(o: RouteOfflineOptions): (lines: Line[]) => HT
         await fetchArchives(o.map, p.box, abort.signal).catch(() => undefined);
         const saved = res.done - res.failed;
         if (saved > 0) {
-          await saveZone({ id: `z${Date.now()}`, name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb: null, partial: abort.signal.aborted }, recorder.stop());
+          await saveZone({ id: `z${Date.now()}`, name, savedAt: Date.now(), box: p.box, detail: `Itinerario, fino a zoom ${ROUTE_ZOOM}`, tiles: saved, bytes: res.bytes, thumb: track ? trackThumb(track.coords) : null, partial: abort.signal.aborted, ...(track ? { track } : {}) }, recorder.stop());
           o.onSaved();
         }
         text.textContent = `${abort.signal.aborted ? 'Interrotto' : 'Salvata'}: ${fmtBytes(res.bytes)}. La trovi in Menu, «Uso offline», dove puoi anche eliminarla. Meteo e bollettino richiedono la rete.`;

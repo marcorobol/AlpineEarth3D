@@ -23,6 +23,8 @@ export interface ImportedActivity extends ActivitySummary {
   file: string;
   /** Punti salvati dopo la semplificazione. */
   points: number;
+  /** Sport scelto a mano nella scheda: una nuova importazione non lo cambia. */
+  sportByUser?: boolean;
 }
 
 export interface ImportResult {

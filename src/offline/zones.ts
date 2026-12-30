@@ -19,6 +19,16 @@ export interface SavedZone {
   thumb: string | null;
   /** Il download è stato interrotto: l'area è parziale. */
   partial: boolean;
+  /** Percorso per cui l'area è stata salvata (scheda di un itinerario o di una traccia), per rivederlo senza rete. */
+  track?: SavedTrack;
+}
+
+export interface SavedTrack {
+  name: string;
+  /** [lng, lat] del ramo più lungo. */
+  coords: [number, number][];
+  /** Pagina di origine (Camptocamp, skitour.fr…), da citare quando si rivede. */
+  source?: string;
 }
 
 const DB_NAME = 'ae3d-offline-zones';

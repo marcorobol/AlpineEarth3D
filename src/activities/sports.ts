@@ -87,3 +87,24 @@ export function normalizeSport(raw: string | undefined): string {
   const k = key(raw);
   return KNOWN.get(k) ?? ALIASES[k] ?? raw.trim();
 }
+
+/** Sport proposti nella scheda di un'attività importata: nome Strava e come si chiama qui. */
+export const SPORT_CHOICES: [string, string][] = [
+  ['Hike', 'Escursionismo'],
+  ['Walk', 'Camminata'],
+  ['Run', 'Corsa'],
+  ['TrailRun', 'Trail'],
+  ['MountainBikeRide', 'Mountain bike'],
+  ['GravelRide', 'Gravel'],
+  ['Ride', 'Bici da strada'],
+  ['EBikeRide', 'E-bike'],
+  ['BackcountrySki', 'Scialpinismo e fuoripista'],
+  ['AlpineSki', 'Sci da discesa'],
+  ['NordicSki', 'Sci di fondo'],
+  ['Snowshoe', 'Ciaspole'],
+  ['Snowboard', 'Snowboard'],
+  ['RockClimbing', 'Arrampicata'],
+  ['Swim', 'Nuoto'],
+  ['Kayaking', 'Kayak'],
+  ['Workout', 'Altro'],
+];

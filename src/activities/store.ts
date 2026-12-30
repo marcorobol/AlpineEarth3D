@@ -35,7 +35,8 @@ export function mergeActivities(existing: Map<string, ImportedActivity>, incomin
     }
     updated++;
     const keepOld = old.stravaId !== undefined && a.stravaId === undefined;
-    merged.push(keepOld ? { ...a, stravaId: old.stravaId, name: old.name, sport: old.sport, distanceM: old.distanceM, gainM: old.gainM, movingS: old.movingS } : a);
+    const next = keepOld ? { ...a, stravaId: old.stravaId, name: old.name, sport: old.sport, distanceM: old.distanceM, gainM: old.gainM, movingS: old.movingS } : a;
+    merged.push(old.sportByUser ? { ...next, sport: old.sport, sportByUser: true } : next);
   }
   return { merged, added, updated };
 }

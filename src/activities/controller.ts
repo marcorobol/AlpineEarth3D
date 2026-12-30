@@ -1,4 +1,4 @@
-import { normalizeSport } from './sports';
+import { normalizeSport, SPORT_CHOICES } from './sports';
 import type * as maplibregl from 'maplibre-gl';
 import { categoryCounts } from '../strava/activities';
 import type { MyActivitiesPanel } from '../ui/myActivitiesPanel';
@@ -55,7 +55,7 @@ export class MyActivitiesController {
   private sized?: { list: ImportedActivity[]; chars: number };
 
   constructor(private readonly o: MyActivitiesOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare });
+    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) } });
   }
 
   async init(): Promise<void> {
@@ -110,6 +110,21 @@ export class MyActivitiesController {
       this.message = `Importazione non riuscita: ${e instanceof Error ? e.message : e}.`;
     } finally {
       this.busy = undefined;
+    }
+    this.render();
+  }
+
+  /** Sport scelto a mano per un'attività: si ridisegna col colore nuovo e si salva. */
+  async setSport(id: string, sport: string): Promise<void> {
+    const old = this.list.find((a) => a.id === id);
+    if (!old) return;
+    const next = { ...old, sport, sportByUser: true };
+    this.list = this.list.map((a) => (a === old ? next : a));
+    this.overlay.setActivities(this.list);
+    try {
+      await this.o.store.putMany([next]);
+    } catch (e) {
+      this.message = `Sport non salvato nel browser (${e instanceof Error ? e.message : e}): resta fino alla chiusura della pagina.`;
     }
     this.render();
   }

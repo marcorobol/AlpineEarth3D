@@ -17,6 +17,8 @@ export interface TrackOverlayOptions {
   beforeLayer(): string | undefined;
   /** Se c'è, la scheda dell'attività ha il pulsante «Condividi questa traccia». */
   onShare?(): void;
+  /** Se c'è, nella scheda si può cambiare lo sport. */
+  sports?: { choices: [string, string][]; set(id: string, sport: string): void };
 }
 
 /**
@@ -104,9 +106,16 @@ export class TrackOverlay {
     const others = new Set((e.features ?? []).map((x) => (x.properties as { id: number | string }).id)).size - 1;
     const date = fmtActivity.date(String(p.start));
     const figures = [fmtActivity.km(Number(p.distanceM)), fmtActivity.gain(Number(p.gainM)), Number(p.movingS) > 0 ? fmtActivity.duration(Number(p.movingS)) : ''].filter(Boolean);
+    const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
+    const meta = document.createTextNode(date ? `${cat.label} · ${date}` : cat.label);
     const content = h('div', { class: 'strava-pop' }, [
       h('strong', {}, [String(p.name)]),
-      h('div', { class: 'strava-pop-meta' }, [h('span', { class: 'strava-swatch', style: `background:${cat.color}` }), date ? `${cat.label} · ${date}` : cat.label]),
+      h('div', { class: 'strava-pop-meta' }, [swatch, meta]),
+      this.sportSelect(String(p.id), String(p.sport), (sport) => {
+        const c = CATEGORIES.find((x) => x.id === sportCategory(sport)) ?? CATEGORIES[CATEGORIES.length - 1];
+        swatch.style.background = c.color;
+        meta.textContent = date ? `${c.label} · ${date}` : c.label;
+      }),
       h('div', {}, [figures.join(' · ')]),
       others > 0 ? h('div', { class: 'strava-pop-more' }, [`Qui passano altre ${others} attività: avvicinati per sceglierle.`]) : null,
       // Brand guidelines Strava: collegamenti ai dati originali con il testo "View on Strava", grassetto o arancio #FC5200.
@@ -124,6 +133,20 @@ export class TrackOverlay {
     this.select(String((f.properties as { id: number | string }).id));
     const track = this.selectedTrack();
     if (track) addRouteProfile(content, async () => [track.coords], content.querySelector('.card-share'));
+  }
+
+  private sportSelect(id: string, sport: string, changed: (sport: string) => void): HTMLElement | null {
+    const o = this.o.sports;
+    if (!o) return null;
+    // Uno sport fuori elenco (nome scritto nel file) resta selezionabile com'è.
+    const choices: [string, string][] = o.choices.some(([v]) => v === sport) ? o.choices : [[sport, sport], ...o.choices];
+    const select = h('select', { 'aria-label': 'Sport dell’attività' }, choices.map(([value, label]) => h('option', { value }, [label])));
+    select.value = sport;
+    select.addEventListener('change', () => {
+      o.set(id, select.value);
+      changed(select.value);
+    });
+    return h('label', { class: 'strava-pop-sport' }, ['Sport ', select]);
   }
 
   /** Traccia scelta più grossa, in giallo su bordo scuro come per gli itinerari (src/ui/skitourCard.ts, SELECTED_COLOR). */

@@ -1808,6 +1808,30 @@ output,
 }
 
 /*
+ * Computer: larga come il menu; scorre il contenuto e non il riquadro, così la barra di scorrimento non squadra gli
+ * angoli a destra (richiesta dell'utente, 2026-12-30).
+ */
+@media (min-width: 761px) {
+  .route-card {
+    left: 20px;
+    width: min(380px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 10px 0;
+  }
+
+  .route-card > :last-child {
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0 30px 0 12px;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(29, 42, 54, 0.35) transparent;
+  }
+}
+
+/*
  * Telefono: foglio in basso a tutta larghezza come il menu Livelli, sopra barra informazioni e attribuzioni, fino a
  * metà schermo; la maniglia in alto si trascina giù per chiudere. La mappa si sposta per lasciare l'itinerario sopra.
  */
@@ -1946,6 +1970,23 @@ output,
 .saved-info strong {
   font-size: 13.5px;
   color: var(--notte);
+}
+
+.saved-actions {
+  display: grid;
+  gap: 4px;
+}
+
+.strava-pop-sport {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.strava-pop-sport select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
 }
 
 .sheet-version {
