@@ -1,3 +1,4 @@
+import { HD_DEM } from '../config/sources';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
@@ -142,6 +143,8 @@ export class MeteoLayers {
       // La neve fresca si ridisegna solo se si esce dalla zona, come il resto.
       if (this.frame()) this.drawing = this.draw();
       else void this.drawWind();
+      // I puntini hanno una misura fissa a schermo: cambiando zoom si ridisegnano.
+      if (this.on && this.isPhase() && Math.abs(this.map.getZoom() - this.paintedZoom) > 0.3) (this.map.getSource(SIG) as maplibregl.RasterTileSource).setTiles(this.phaseUrls());
     });
     map.on('style.load', () => void this.draw());
   }
@@ -156,6 +159,8 @@ export class MeteoLayers {
   /** Ore coperte dal passo mostrato (1, 3 o 6): la precipitazione nei file è la loro somma. */
   private hours = 1;
   private phaseCount = 0;
+  /** Zoom della mappa per cui sono disegnati i puntini. */
+  private paintedZoom = 0;
 
   async show(model: Model, base: string, ahead: string[] = [], file = this.file, hours = this.hours): Promise<void> {
     this.file = file;
@@ -424,6 +429,12 @@ export class MeteoLayers {
     await Promise.all(this.variables().map((v) => reader.prefetchVariable(file, v, ranges, signal)));
   }
 
+  /** Indirizzi nuovi per le tessere calcolate, con lo zoom a cui dimensionare i puntini. */
+  private phaseUrls(): string[] {
+    this.paintedZoom = this.map.getZoom();
+    return [`${PHASE_PROTOCOL}://{z}/{x}/{y}?k=${++this.phaseCount}&zoom=${this.paintedZoom.toFixed(2)}`];
+  }
+
   private isPhase(): boolean {
     const src = this.map.getSource(SIG) as maplibregl.RasterTileSource | undefined;
     return src?.tiles?.[0]?.startsWith(PHASE_PROTOCOL) ?? false;
@@ -463,11 +474,11 @@ export class MeteoLayers {
     });
     // La rotella di caricamento aspetterebbe una tessera dei file del modello, che qui non si chiede.
     masks?.loaded();
-    const tiles = [`${PHASE_PROTOCOL}://{z}/{x}/{y}?k=${++this.phaseCount}`];
+    const tiles = this.phaseUrls();
     if (this.isPhase()) return void (this.map.getSource(SIG) as maplibregl.RasterTileSource).setTiles(tiles);
     this.removeRaster(SIG);
     // Passo doppio e arrotondamento del terreno, come le pendenze: le stesse tessere del DEM, nessuna richiesta in più.
-    this.map.addSource(SIG, { type: 'raster', tiles, tileSize: 512, maxzoom: 14, attribution: OPEN_METEO_ATTRIBUTION });
+    this.map.addSource(SIG, { type: 'raster', tiles, tileSize: 512, maxzoom: HD_DEM.maxzoom, attribution: OPEN_METEO_ATTRIBUTION });
     (this.map.getSource(SIG) as maplibregl.RasterTileSource).roundZoom = false;
     // Sotto l'ombreggiatura, che così resta sopra i colori: si leggono i versanti.
     this.map.addLayer({ id: SIG, type: 'raster', source: SIG, paint: { 'raster-fade-duration': 0 } }, this.map.getLayer('hillshade') ? 'hillshade' : this.beforeLayer());

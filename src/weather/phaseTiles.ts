@@ -7,7 +7,7 @@ import { addProtocol } from 'maplibre-gl';
 import { HD_TILE_SIZE, type HdDem } from '../dem/hdDem';
 import { LruCache } from '../lib/async';
 import { tileBounds3857 } from '../lib/mercator';
-import { CLASS, LOW_CLOUD, WEATHER_COLORS, weatherClass, WET_MM } from './significant';
+import { LOW_CLOUD, WEATHER_COLORS, weatherClass, WET_MM } from './significant';
 
 export const PHASE_PROTOCOL = 'ae3dphase';
 /** Entro questa distanza dalla quota neve: mista. */
@@ -69,41 +69,84 @@ export function registerPhaseProtocol(dem: HdDem): void {
   };
   addProtocol(PHASE_PROTOCOL, async (params) => {
     const [, z, x, y] = /(\d+)\/(\d+)\/(\d+)/.exec(params.url)!.map(Number);
+    const zoom = Number(/[?&]zoom=([\d.]+)/.exec(params.url)?.[1] ?? z);
     const n = HD_TILE_SIZE;
     const heights = await heightsOf(z, x, y);
-    const canvas = new OffscreenCanvas(n, n);
+    const canvas = new OffscreenCanvas(OUT, OUT);
     const ctx = canvas.getContext('2d')!;
     const f = field;
     if (f) {
-      const img = ctx.createImageData(n, n);
+      const colors = new OffscreenCanvas(n, n);
+      const small = colors.getContext('2d')!;
+      const img = small.createImageData(n, n);
       paint(f, heights, tileBounds3857(z, x, y), n, img.data);
-      ctx.putImageData(img, 0, 0);
+      small.putImageData(img, 0, 0);
+      ctx.drawImage(colors, 0, 0, OUT, OUT);
+      // Quanto la tessera è ingrandita a schermo (da 1 a 2): le più lontane nelle viste inclinate restano in scala col terreno.
+      paintDots(ctx, f, z, x, y, 2 ** Math.min(1, Math.max(0, zoom - z)));
     }
     return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() };
   });
 }
 
-const LOW_DOT: readonly [number, number, number] = [62, 52, 40];
+export type DotKind = 'low' | 'fog' | 'freezing';
 
 /**
- * Il colore del puntino in un pixel, o null. Reticoli sfalsati con passi che dividono il lato della tessera, così
- * continuano da una tessera all'altra: fitti e gialli per la nebbia (scuri se gelata), radi e bruni per le nubi basse.
- * Puntini e non righe (sul 3D sembravano curve di livello) né asterischi (sembrano neve).
+ * Puntini sopra il colore di fondo: scuri per le nubi basse, gialli per la nebbia, bianchi per quella gelata (colori
+ * che non si confondono tra loro). Misure in pixel dello schermo, uguali a ogni zoom: `step` è il lato del reticolo
+ * (con un punto in più al centro), `radius` il raggio. Puntini e non righe (sul 3D sembravano curve di livello) né
+ * asterischi (sembrano neve).
  */
-export function dotAt(i: number, j: number, code: number, low: number): readonly [number, number, number] | null {
-  // Distanza al quadrato dal centro più vicino di un reticolo di passo `step` con un punto in più al centro.
-  const near = (step: number): number => {
-    const half = step / 2;
-    const d = (o: number): number => {
-      const dx = ((((i - o) % step) + step) % step) - half / 2;
-      const dy = ((((j - o) % step) + step) % step) - half / 2;
-      return dx * dx + dy * dy;
-    };
-    return Math.min(d(0), d(half));
-  };
-  if (code === 45) return near(8) <= 2 ? WEATHER_COLORS[CLASS.fog] : null;
-  if (code === 48) return near(8) <= 2 ? WEATHER_COLORS[CLASS.freezingFog] : null;
-  return low >= LOW_CLOUD && near(16) <= 4 ? LOW_DOT : null;
+export const DOTS: Record<DotKind, { fill: string; rim: string; step: number; radius: number }> = {
+  low: { fill: '#2b3346', rim: 'rgba(255, 255, 255, 0.85)', step: 26, radius: 2.6 },
+  fog: { fill: '#ffd400', rim: '#6b5200', step: 18, radius: 2.6 },
+  freezing: { fill: '#ffffff', rim: '#2b3346', step: 18, radius: 2.6 },
+};
+
+export function dotKind(code: number, low: number): DotKind | null {
+  if (code === 45) return 'fog';
+  if (code === 48) return 'freezing';
+  return low >= LOW_CLOUD ? 'low' : null;
+}
+
+/**
+ * Punti del reticolo di passo `period` che toccano una tessera di lato `size` la cui origine (in pixel dall'origine del
+ * mondo) è `originX, originY`: in coordinate della tessera, gli stessi delle vicine sui bordi.
+ */
+export function lattice(originX: number, originY: number, size: number, period: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const offset of [period / 4, (period * 3) / 4]) {
+    const first = (origin: number): number => ((((offset - origin) % period) + period) % period) - period;
+    for (let y = first(originY); y < size + period; y += period) for (let x = first(originX); x < size + period; x += period) out.push([x, y]);
+  }
+  return out;
+}
+
+/** Lato della tela della tessera: il doppio delle quote, così i puntini restano nitidi. */
+const OUT = 512;
+
+/** Disegna i puntini di nebbia e nubi basse; `scale`: pixel dello schermo per pixel della tela. */
+function paintDots(ctx: OffscreenCanvasRenderingContext2D, f: PhaseField, z: number, x: number, y: number, scale: number): void {
+  const b = tileBounds3857(z, x, y);
+  const lngOf = (px: number): number => ((b.minX + (px / OUT) * (b.maxX - b.minX)) / R) * (180 / Math.PI);
+  const latOf = (py: number): number => (2 * Math.atan(Math.exp((b.maxY - (py / OUT) * (b.maxY - b.minY)) / R)) - Math.PI / 2) * (180 / Math.PI);
+  for (const kind of ['low', 'fog', 'freezing'] as const) {
+    const { fill, rim, step, radius } = DOTS[kind];
+    ctx.beginPath();
+    for (const [px, py] of lattice(x * OUT, y * OUT, OUT, step / scale)) {
+      const lat = latOf(py);
+      const lng = lngOf(px);
+      if (dotKind(f.code(lat, lng), f.low(lat, lng)) !== kind) continue;
+      ctx.moveTo(px + radius / scale, py);
+      ctx.arc(px, py, radius / scale, 0, 2 * Math.PI);
+    }
+    ctx.fillStyle = fill;
+    ctx.strokeStyle = rim;
+    // Si vede la metà esterna del bordo (l’altra la copre il riempimento): circa un pixel.
+    ctx.lineWidth = 2.4 / scale;
+    ctx.stroke();
+    ctx.fill();
+  }
 }
 
 /** Colora i pixel di una tessera n×n. */
@@ -126,14 +169,10 @@ export function paint(f: PhaseField, heights: Float32Array, b: { minX: number; m
       const rain = wetRain(f.rain(lat, lng));
       const share = shareAt(heights[j * n + i], line);
       const code = f.code(lat, lng);
-      const fog = code === 45 || code === 48;
-      // Sotto, fenomeni e nuvolosità; nebbia e nubi basse sono puntini sopra, così si vedono entrambi.
-      const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: fog ? 0 : code, cape: f.cape(lat, lng) });
+      // Sotto, fenomeni e nuvolosità; nebbia e nubi basse sono puntini sopra (paintDots), così si vedono entrambi.
+      const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: code === 45 || code === 48 ? 0 : code, cape: f.cape(lat, lng) });
       if (Number.isNaN(c)) continue;
-      const dot = dotAt(i, j, code, f.low(lat, lng));
-      const base = WEATHER_COLORS[c];
-      // La nebbia è piena; le nubi basse scuriscono il colore di sotto, per non coprirlo.
-      const [r, g, blue] = !dot ? base : fog ? dot : base.map((v, k) => Math.round(v * 0.35 + dot[k] * 0.65));
+      const [r, g, blue] = WEATHER_COLORS[c];
       out.set([r, g, blue, 219], (j * n + i) * 4);
     }
   }
