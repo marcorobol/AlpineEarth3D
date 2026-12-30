@@ -8,6 +8,14 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: '0.8.0',
+    items: [
+      'Meteo: «Tempo significativo», una mappa a colori di nuvole, nebbia, pioggia, neve e temporali.',
+      'Meteo: modello ICON-CH1 (1 km, 33 ore) sulle Alpi.',
+      'Meteo: cambiando modello resti sullo stesso giorno e ora; le frecce del vento stanno sopra le mappe.',
+    ],
+  },
   { version: '0.7.2', items: ['Meteo: coste e confini sopra pioggia e nuvole, più marcati.'] },
   {
     version: '0.7.1',
