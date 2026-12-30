@@ -98,9 +98,9 @@ export type DotKind = 'low' | 'fog' | 'freezing';
  * asterischi (sembrano neve).
  */
 export const DOTS: Record<DotKind, { fill: string; rim: string; step: number; radius: number }> = {
-  low: { fill: '#2b3346', rim: 'rgba(255, 255, 255, 0.85)', step: 26, radius: 2.6 },
-  fog: { fill: '#ffd400', rim: '#6b5200', step: 18, radius: 2.6 },
-  freezing: { fill: '#ffffff', rim: '#2b3346', step: 18, radius: 2.6 },
+  low: { fill: '#2b3346', rim: 'rgba(255, 255, 255, 0.8)', step: 11, radius: 1.2 },
+  fog: { fill: '#ffd400', rim: '#6b5200', step: 8, radius: 1.2 },
+  freezing: { fill: '#ffffff', rim: '#2b3346', step: 8, radius: 1.2 },
 };
 
 export function dotKind(code: number, low: number): DotKind | null {
@@ -143,7 +143,7 @@ function paintDots(ctx: OffscreenCanvasRenderingContext2D, f: PhaseField, z: num
     ctx.fillStyle = fill;
     ctx.strokeStyle = rim;
     // Si vede la metà esterna del bordo (l’altra la copre il riempimento): circa un pixel.
-    ctx.lineWidth = 2.4 / scale;
+    ctx.lineWidth = 1.3 / scale;
     ctx.stroke();
     ctx.fill();
   }
