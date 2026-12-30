@@ -9,6 +9,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.17.0',
+    items: [
+      'Livelli: strato «Stazioni» con neve, temperatura e vento misurati in quota.',
+      'Meteo: nuovo modello AROME Austria a 1 km.',
+      'Meteo: la neve fresca è su 24 ore, con tutti i modelli.',
+      '«Le mie attività»: caselle File e Strava anche nel pannello.',
+      'Il codice è ora GPL-2.0-or-later.',
+    ],
+  },
+  {
     version: '0.16.0',
     items: [
       'Le attività di Strava compaiono in «Le mie attività», insieme ai file importati.',
