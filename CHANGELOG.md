@@ -3,6 +3,7 @@
 ## Non rilasciato
 
 - Meteo: la vista di partenza è «Significativo», prima nella riga delle viste (richiesta dell'utente, 2026-12-30). Chi aveva già scelto una vista la ritrova.
+- Meteo, vento: frecce più fitte, da 32 a 24 pixel di passo (richiesta dell'utente, 2026-12-30). Stessi dati scaricati; 2.209 punti letti invece di 1.225 (circa 160 ms nel browser di prova, su telefono non misurato).
 
 ## 0.10.0 — 2026-12-30
 

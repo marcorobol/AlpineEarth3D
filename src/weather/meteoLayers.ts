@@ -20,7 +20,7 @@ const FRESH = 'meteo-fresh';
 /** Cosa mostra la mappa, una vista alla volta. */
 export type MeteoMode = 'forecast' | 'significant' | ViewMode | 'depth' | 'fresh';
 /** Passo (pixel) tra le frecce del vento. */
-const ARROW_PX = 32;
+const ARROW_PX = 24;
 
 type Lib = typeof import('@openmeteo/weather-map-layer');
 type Rgba = [number, number, number, number];
@@ -364,7 +364,7 @@ export class MeteoLayers {
 
   /** Punti delle frecce attorno al centro della vista; largo per le viste inclinate. */
   private grid(): ReturnType<typeof arrowGrid> {
-    return arrowGrid(this.map.getCenter(), this.map.getZoom(), ARROW_PX, 17);
+    return arrowGrid(this.map.getCenter(), this.map.getZoom(), ARROW_PX, 23);
   }
 
   /** Cambia quando i dati scaricati in anticipo non valgono più: modello, zona o vista. */
