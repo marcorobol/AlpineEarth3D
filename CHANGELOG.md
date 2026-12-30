@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Strava è una fonte dentro «Le mie attività», accanto ai file importati, ognuna con il suo interruttore; elenco, legenda, tracce e heatmap uniscono solo le fonti accese. Sparisce la sezione Strava del Menu. Dati e strati restano separati per fonte (richiesta dell'utente, 2026-12-30).
+
 ## 0.15.0 — 2026-12-30
 
 - Licenze (richiesta dell'utente, 2026-12-30; repository reso pubblico): fuori dalla build le dipendenze Apache-2.0 di `geotiff`, nuovo `licenses.txt` con GPL e avvisi delle librerie (Menu, «Licenze delle librerie»), `NOTICE.md` corretto.

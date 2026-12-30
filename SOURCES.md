@@ -356,6 +356,10 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - NON INDICATO in nessuna pagina letta: la licenza delle tracce GPX dei topo. Resta un'ipotesi che facciano parte della topoguida. Contatto: modulo https://skitour.fr/mailto.php?id=admin (non letto). RICHIESTA INVIATA dall'utente il 2026-12-30: conferma della licenza dei GPX dei topo e della copia semplificata (testo proposto: se la risposta è no, le tracce si tolgono). In attesa.
 - Tracce dei club (CC BY-ND 4.0): valutazione dell'utente (2026-12-30) che la semplificazione per disegnarle non sia una modifica; non verificata con i titolari.
 
+## Strava insieme ai file importati (2026-12-30)
+- DECISIONE DELL'UTENTE: elenco unico con un interruttore per fonte. Nell'app le attività Strava restano in una copia e in strati separati (cache al più 7 giorni, non salvate con le aree offline); si uniscono solo le righe e i conteggi a schermo.
+- NON CONFERMATO: se mostrarle insieme ad altre, anche nella heatmap, rientri nel divieto di combinare i dati (API Policy §5.4). Da chiedere a developers@strava.com se il sito fosse usato da altri.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 

@@ -1,7 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import type { StravaPanel, StravaView } from '../ui/stravaPanel';
 import { TrackOverlay } from '../activities/overlay';
-import { categoryCounts, type StravaActivity } from './activities';
+import { filterByCategory, type SportCategory, type StravaActivity } from './activities';
 import { cleanReturnUrl, parseOAuthReturn, StravaClient, StravaError, type StravaConfig } from './api';
 import { STRAVA_ATTRIBUTION, STRAVA_IDS } from './layers';
 import { cacheIsStale, canReadActivities, clearAll, loadCache, saveCache, type ActivityCache, type KeyValueStore } from './store';
@@ -17,6 +17,12 @@ export interface StravaControllerOptions {
   beforeLayer(): string | undefined;
   /** Pulsante «Condividi questa traccia» nella scheda (solo su azione dell'utente; termini in SOURCES.md). */
   onShare?(): void;
+  /** La freccia della scheda: torna all'elenco di «Le mie attività». */
+  onList?(current: string): void;
+  /** Attività o collegamento cambiati. */
+  onChange?(): void;
+  /** Appena collegato (ritorno da Strava). */
+  onLogin?(): void;
 }
 
 /**
@@ -30,9 +36,10 @@ export class StravaController {
   private busy?: string;
   private message?: string;
   private syncing = false;
+  private only: ReadonlySet<SportCategory> = new Set();
 
   constructor(private readonly o: StravaControllerOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, temporary: true, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer, onShare: o.onShare });
+    this.overlay = new TrackOverlay({ map: o.map, temporary: true, ids: STRAVA_IDS, show: o.show, attribution: STRAVA_ATTRIBUTION, beforeLayer: o.beforeLayer, onShare: o.onShare, onList: o.onList });
   }
 
   async init(): Promise<void> {
@@ -51,6 +58,7 @@ export class StravaController {
     const ret = parseOAuthReturn(location.search, saved?.state ?? null);
     const hash = saved?.hash ?? '';
     history.replaceState(history.state, '', cleanReturnUrl(location.href, ''));
+    this.o.onLogin?.();
     // La vista di partenza: con hashchange MapLibre la applica.
     if (hash) location.hash = hash;
     if (!ret || 'error' in ret) return this.render({ kind: 'disconnected', message: `Collegamento non riuscito: ${ret && 'error' in ret ? ret.error : 'risposta non valida'}.` });
@@ -125,12 +133,34 @@ export class StravaController {
     });
   }
 
-  selectedTrack(): { name: string; coords: [number, number][] } | null {
-    return this.overlay.selectedTrack();
+  /** Le attività nella copia locale (tutte, senza filtro). */
+  get activities(): StravaActivity[] {
+    return this.cache?.activities ?? [];
   }
 
-  fit(): void {
-    this.overlay.fit();
+  /** Filtro per sport scelto nella legenda. */
+  setFilter(only: ReadonlySet<SportCategory>): void {
+    this.only = new Set(only);
+    const open = this.overlay.selectedId;
+    if (open !== null && !filterByCategory(this.activities, this.only).some((a) => String(a.id) === open)) this.overlay.forget(open);
+    this.overlay.setActivities(filterByCategory(this.activities, this.only));
+  }
+
+  /** Chiude la scheda di un'attività di Strava (fonte spenta). */
+  closeCard(): void {
+    if (this.overlay.selectedId !== null) this.overlay.forget(this.overlay.selectedId);
+  }
+
+  show(id: string): void {
+    this.overlay.show(id);
+  }
+
+  bounds(): [number, number, number, number] | null {
+    return this.overlay.bounds();
+  }
+
+  selectedTrack(): { name: string; coords: [number, number][] } | null {
+    return this.overlay.selectedTrack();
   }
 
   setShow(show: { tracks: boolean; heat: boolean }): void {
@@ -143,7 +173,8 @@ export class StravaController {
   }
 
   private setData(list: StravaActivity[]): void {
-    this.overlay.setActivities(list);
+    this.overlay.setActivities(filterByCategory(list, this.only));
+    this.o.onChange?.();
   }
 
   private dropCache(): void {
@@ -164,7 +195,6 @@ export class StravaController {
       name: auth.firstname,
       count: list.length,
       savedAt: this.cache?.savedAt,
-      legend: categoryCounts(list),
       busy: this.busy,
       message: this.message,
     });

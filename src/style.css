@@ -1652,6 +1652,14 @@ output,
   opacity: 0.45;
 }
 
+.activity-source {
+  margin: 0 0 10px;
+}
+
+.activity-source[hidden] {
+  display: none;
+}
+
 .activity-list {
   list-style: none;
   margin: 8px 0;

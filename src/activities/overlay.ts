@@ -65,6 +65,11 @@ export class TrackOverlay {
     this.applyToStyle();
   }
 
+  /** Riquadro [O, S, E, N] di tutte le tracce, o null. */
+  bounds(): [number, number, number, number] | null {
+    return tracksBounds(this.data);
+  }
+
   fit(): void {
     const b = tracksBounds(this.data);
     if (b) this.map.fitBounds(b, { padding: 60, pitch: Math.min(this.map.getPitch(), 50), duration: 1500, maxZoom: 15 });

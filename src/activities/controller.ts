@@ -2,12 +2,13 @@ import { normalizeSport, SPORT_CHOICES } from './sports';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import type * as maplibregl from 'maplibre-gl';
-import { categoryCounts, filterByCategory, sportCategory, type SportCategory } from '../strava/activities';
+import { categoryCounts, filterByCategory, sportCategory, type SportCategory, type StravaActivity } from '../strava/activities';
 import type { MyActivitiesPanel } from '../ui/myActivitiesPanel';
 import { trackLayerIds } from './layers';
 import { importFiles, type ImportProgress, type ImportResult, type ImportedActivity } from './importer';
 import { TrackOverlay } from './overlay';
 import { approxSize, mergeActivities, sortActivities, type ActivityStore } from './store';
+import { mergeRows, rowId, splitRowId, type SourceId } from './sources';
 
 export const MY_TRACKS_IDS = trackLayerIds('mytracks');
 
@@ -36,11 +37,24 @@ export function runImport(files: File[], onProgress: ImportProgress): Promise<Im
   });
 }
 
+/** Una fonte collegata (oggi Strava) con i propri dati e strati. */
+export interface LinkedSource {
+  readonly activities: StravaActivity[];
+  show(id: string): void;
+  setShow(show: { tracks: boolean; heat: boolean }): void;
+  setFilter(only: ReadonlySet<SportCategory>): void;
+  closeCard(): void;
+  bounds(): [number, number, number, number] | null;
+}
+
 export interface MyActivitiesOptions {
   map: maplibregl.Map;
   panel: MyActivitiesPanel;
   store: ActivityStore;
   show: { tracks: boolean; heat: boolean };
+  /** Fonti accese. */
+  sources: Record<SourceId, boolean>;
+  strava: LinkedSource;
   beforeLayer(): string | undefined;
   confirm(o: { title: string; body: string[]; confirm: string }): Promise<boolean>;
   onShare?(): void;
@@ -60,9 +74,13 @@ export class MyActivitiesController {
   private card: OpenCard | null = null;
   /** Categorie scelte nella legenda (vuoto = tutte); dura quanto la visita. */
   private only = new Set<SportCategory>();
+  private shown: { tracks: boolean; heat: boolean };
+  private sources: Record<SourceId, boolean>;
 
   constructor(private readonly o: MyActivitiesOptions) {
-    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: o.show, beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) }, onList: (current) => this.openPanel(current) });
+    this.shown = o.show;
+    this.sources = { ...o.sources };
+    this.overlay = new TrackOverlay({ map: o.map, ids: MY_TRACKS_IDS, show: this.showFor('file'), beforeLayer: o.beforeLayer, onShare: o.onShare, sports: { choices: SPORT_CHOICES, set: (id, sport) => void this.setSport(id, sport) }, onList: (current) => this.openPanel(rowId('file', current)) });
     closeOnOtherCard(this, () => this.card?.close());
   }
 
@@ -114,7 +132,7 @@ export class MyActivitiesController {
         r.skipped.length ? `${num(r.skipped.length)} file senza percorso GPS o non leggibili saltati${r.skipped.length <= 3 ? `: ${r.skipped.map((x) => `${x.file} (${x.reason})`).join(', ')}` : ''}.` : '',
       ].filter(Boolean);
       this.message = (this.message ?? '') + parts.join(' ');
-      if (added && this.list.length === added) this.overlay.fit();
+      if (added && this.list.length === added) this.fit();
     } catch (e) {
       this.message = `Importazione non riuscita: ${e instanceof Error ? e.message : e}.`;
     } finally {
@@ -146,9 +164,22 @@ export class MyActivitiesController {
   }
 
   private draw(): void {
-    // Una categoria scelta che non ha più attività non deve nascondere tutto.
-    for (const c of this.only) if (!this.list.some((a) => sportCategory(a.sport) === c)) this.only.delete(c);
     this.overlay.setActivities(this.visible);
+  }
+
+  private showFor(source: SourceId): { tracks: boolean; heat: boolean } {
+    return { tracks: this.shown.tracks && this.sources[source], heat: this.shown.heat && this.sources[source] };
+  }
+
+  /** Accende o spegne una fonte: le sue tracce, le sue righe e la sua parte di legenda. */
+  setSource(source: SourceId, on: boolean): void {
+    this.sources[source] = on;
+    if (!on) {
+      if (source === 'strava') this.o.strava.closeCard();
+      else if (this.overlay.selectedId !== null) this.overlay.forget(this.overlay.selectedId);
+    }
+    this.setShow(this.shown);
+    this.render();
   }
 
   /** Un tocco sulla legenda aggiunge o toglie una categoria dal filtro. */
@@ -157,6 +188,7 @@ export class MyActivitiesController {
     const open = this.overlay.selectedId;
     if (open !== null && !this.visible.some((a) => a.id === open)) this.overlay.forget(open);
     this.draw();
+    this.o.strava.setFilter(this.only);
     this.render();
   }
 
@@ -171,17 +203,22 @@ export class MyActivitiesController {
     else this.openPanel();
   }
 
+  /** Attività di tutte le fonti. */
   get count(): number {
-    return this.list.length;
+    return this.list.length + this.o.strava.activities.length;
   }
 
-  /** Inquadra una traccia dell'elenco e ne apre la scheda. */
-  show(id: string): void {
-    this.overlay.show(id);
+  /** Inquadra una traccia dell'elenco (id di riga, con la fonte) e ne apre la scheda. */
+  show(row: string): void {
+    const { source, id } = splitRowId(row);
+    if (source === 'strava') this.o.strava.show(id);
+    else this.overlay.show(id);
   }
 
-  /** Elimina una sola attività, dopo conferma. */
-  async remove(id: string): Promise<void> {
+  /** Elimina una sola attività importata, dopo conferma. */
+  async remove(row: string): Promise<void> {
+    const { source, id } = splitRowId(row);
+    if (source !== 'file') return;
     const a = this.list.find((x) => x.id === id);
     if (!a) return;
     const ok = await this.o.confirm({
@@ -225,21 +262,51 @@ export class MyActivitiesController {
     return this.overlay.selectedTrack();
   }
 
+  /** Inquadra le tracce delle fonti accese. */
   fit(): void {
-    this.overlay.fit();
+    const boxes = [this.sources.file ? this.overlay.bounds() : null, this.sources.strava ? this.o.strava.bounds() : null].filter((b) => b !== null);
+    if (!boxes.length) return;
+    const min = (i: number) => Math.min(...boxes.map((b) => b[i]));
+    const max = (i: number) => Math.max(...boxes.map((b) => b[i]));
+    this.o.map.fitBounds([min(0), min(1), max(2), max(3)], { padding: 60, pitch: Math.min(this.o.map.getPitch(), 50), duration: 1500, maxZoom: 15 });
   }
 
   setShow(show: { tracks: boolean; heat: boolean }): void {
-    this.overlay.setShow(show);
+    this.shown = show;
+    this.overlay.setShow(this.showFor('file'));
+    this.o.strava.setShow(this.showFor('strava'));
   }
 
   applyToStyle(): void {
     this.overlay.applyToStyle();
   }
 
-  private render(): void {
+  /** Ridisegna il pannello (anche quando cambia la fonte collegata). */
+  render(): void {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
-    this.o.panel.render({ count: this.list.length, sizeChars: this.sized.chars, legend: categoryCounts(this.list), activities: this.visible, only: [...this.only], busy: this.busy, message: this.message });
+    const linked = this.o.strava.activities;
+    const on: [SourceId, ImportedActivity[] | StravaActivity[]][] = [];
+    if (this.sources.file) on.push(['file', this.list]);
+    if (this.sources.strava) on.push(['strava', linked]);
+    const all = on.flatMap(([, l]) => l as { sport: string }[]);
+    // Una categoria scelta che non ha più attività non deve nascondere tutto.
+    const gone = [...this.only].filter((c) => !all.some((a) => sportCategory(a.sport) === c));
+    if (gone.length) {
+      for (const c of gone) this.only.delete(c);
+      this.draw();
+      this.o.strava.setFilter(this.only);
+    }
+    this.o.panel.render({
+      count: this.list.length,
+      total: this.count,
+      filesOn: this.sources.file,
+      sizeChars: this.sized.chars,
+      legend: categoryCounts(all),
+      activities: mergeRows(on.map(([s, l]) => [s, filterByCategory(l as StravaActivity[], this.only)])),
+      only: [...this.only],
+      busy: this.busy,
+      message: this.message,
+    });
     this.o.onChange?.();
   }
 }

@@ -1,3 +1,4 @@
+import { legacyStravaOn, rowId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
 import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
 import { LAST_VIEW_KEY, parseLastView } from './lib/lastView';
@@ -170,8 +171,9 @@ interface AppState {
   /** Zone del bollettino valanghe Euregio colorate sul terreno. */
   avalanche: boolean;
   /** Le mie attività Strava e importate. */
-  stravaTracks: boolean;
-  stravaHeat: boolean;
+  /** Fonti accese di «Le mie attività». */
+  sourceFile: boolean;
+  sourceStrava: boolean;
   myTracks: boolean;
   myHeat: boolean;
 }
@@ -197,8 +199,8 @@ const defaults: AppState = {
   snow: false,
   wetSnow: false,
   avalanche: false,
-  stravaTracks: true,
-  stravaHeat: false,
+  sourceFile: true,
+  sourceStrava: true,
   myTracks: true,
   myHeat: false,
 };
@@ -220,6 +222,11 @@ const state: AppState = (() => {
     // Anche la bici è alternativa (2026-12-25).
     if (s.ski || s.alpine) s.sport = 'hiking';
     delete (s as Record<string, unknown>).routes;
+    // Fino al 2026-12-30 Strava aveva interruttori propri.
+    const old = s as AppState & { stravaTracks?: boolean; stravaHeat?: boolean };
+    if (old.stravaTracks !== undefined) s.sourceStrava = legacyStravaOn(old);
+    delete old.stravaTracks;
+    delete old.stravaHeat;
     if (!SPORTS.some((x) => x.id === s.sport)) s.sport = defaults.sport;
     if (!SLOPE_PALETTES.some((p) => p.id === s.slopePalette)) s.slopePalette = defaults.slopePalette;
     // Fino al 2026-12-30 le curve erano un interruttore: acceso diventa «sempre», spento «automatiche».
@@ -771,23 +778,6 @@ const offline = new OfflinePanel(zoneDownloader, (zone) => {
   map.fitBounds([[w, s], [e, n]], { pitch: Math.min(map.getPitch(), 50), duration: 1500 });
   if (zone.track) sharedTrack.show(zone.track.coords, zone.track.name, { kind: 'Area salvata', source: zone.track.source });
 });
-// Le mie attività Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
-const stravaPanel = new StravaPanel(
-  { tracks: state.stravaTracks, heat: state.stravaHeat },
-  {
-    connect: () => strava.connect(),
-    refresh: () => void strava.sync(),
-    disconnect: () => void strava.disconnect(),
-    fit: () => strava.fit(),
-    setShow: (s) => {
-      state.stravaTracks = s.tracks;
-      state.stravaHeat = s.heat;
-      save();
-      strava.setShow(s);
-    },
-  },
-);
-menu.addSection(stravaPanel.root);
 // I pannelli si escludono: una scheda sulla mappa che si apre chiude Livelli, Menu e meteo (e viceversa: con Livelli o
 // Menu aperti la scheda è nascosta, e torna alla chiusura senza perdere traccia o itinerario scelto).
 function closeSheets(): void {
@@ -809,11 +799,40 @@ const chips = routeChips(sheet.root, (card) => sheet.switchOff(card), {
     myActivities.openPanel();
   },
 });
-// Le mie attività da file: lette nel browser (Web Worker), salvate in IndexedDB, mai inviate.
+// Strava: token e copia solo nel browser; scambio del codice tramite il Worker (secret).
+const stravaPanel = new StravaPanel(state.sourceStrava, {
+  connect: () => strava.connect(),
+  refresh: () => void strava.sync(),
+  disconnect: () => void strava.disconnect(),
+  toggle: (on) => setSource('strava', on),
+});
+const strava: StravaController = new StravaController({
+  map,
+  panel: stravaPanel,
+  client: new StravaClient({ workerUrl: WORKER_URL, store: localStorage }),
+  store: localStorage,
+  session: sessionStorage,
+  show: { tracks: state.myTracks && state.sourceStrava, heat: state.myHeat && state.sourceStrava },
+  // Sopra foto e sentieri, sotto i nomi.
+  beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
+  onShare: () => shareView(),
+  onList: (current) => myActivities.openPanel(rowId('strava', current)),
+  onChange: () => myActivities.render(),
+  onLogin: () => myActivities.openPanel(),
+});
+map.on('style.load', () => strava.applyToStyle());
+function setSource(source: SourceId, on: boolean): void {
+  if (source === 'file') state.sourceFile = on;
+  else state.sourceStrava = on;
+  save();
+  myActivities.setSource(source, on);
+}
+// Le mie attività: le fonti in un solo pannello. I file sono letti nel browser (Web Worker), salvati in IndexedDB, mai inviati.
 const myPanel = new MyActivitiesPanel(
   {
     import: (files) => {
       // Chi importa vuole vedere le tracce, anche se le aveva spente.
+      setSource('file', true);
       setMyShow('tracks', true);
       sheet.setCardChecked('tracks', true);
       void myActivities.import(files);
@@ -823,7 +842,9 @@ const myPanel = new MyActivitiesPanel(
     show: (id) => myActivities.show(id),
     remove: (id) => void myActivities.remove(id),
     filter: (category) => myActivities.filter(category),
+    toggleFiles: (on) => setSource('file', on),
   },
+  stravaPanel.root,
 );
 /** Dal menu: un tasto apre «Le mie attività» sulla mappa. */
 menu.addSection(
@@ -855,6 +876,8 @@ const myActivities = new MyActivitiesController({
   panel: myPanel,
   store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
   show: { tracks: state.myTracks, heat: state.myHeat },
+  sources: { file: state.sourceFile, strava: state.sourceStrava },
+  strava,
   onShare: () => shareView(),
   onChange: () => {
     if (myCount !== myActivities.count) {
@@ -882,22 +905,11 @@ mapEl.addEventListener('drop', (e) => {
   if (!files.length) return;
   // Pannello aperto, per vedere avanzamento ed esito.
   myActivities.openPanel();
+  setSource('file', true);
   setMyShow('tracks', true);
   sheet.setCardChecked('tracks', true);
   void myActivities.import(files);
 });
-const strava = new StravaController({
-  map,
-  panel: stravaPanel,
-  client: new StravaClient({ workerUrl: WORKER_URL, store: localStorage }),
-  store: localStorage,
-  session: sessionStorage,
-  show: { tracks: state.stravaTracks, heat: state.stravaHeat },
-  // Sopra foto e sentieri, sotto i nomi.
-  beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
-  onShare: () => shareView(),
-});
-map.on('style.load', () => strava.applyToStyle());
 void strava.init();
 menu.addSection(offline.root);
 // Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e

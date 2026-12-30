@@ -1,5 +1,6 @@
 import type { SportCategory } from '../strava/activities';
-import { activityList, PAGE, type ActivityRow } from './activityList';
+import type { ActivityRow } from '../activities/sources';
+import { activityList, PAGE } from './activityList';
 import { h } from './dom';
 
 export interface MyActivitiesCallbacks {
@@ -9,10 +10,17 @@ export interface MyActivitiesCallbacks {
   show(id: string): void;
   remove(id: string): void;
   filter(category: SportCategory): void;
+  /** Interruttore dei file importati. */
+  toggleFiles(on: boolean): void;
 }
 
 export interface MyActivitiesView {
+  /** Attività importate da file. */
   count: number;
+  /** Attività di tutte le fonti (anche quelle spente). */
+  total: number;
+  /** I file importati sono accesi. */
+  filesOn: boolean;
   /** Spazio stimato nel browser (caratteri JSON). */
   sizeChars: number;
   legend: { id: SportCategory; label: string; color: string; count: number }[];
@@ -32,15 +40,19 @@ export const ACCEPT = '.zip,.gpx,.fit,.tcx,.gz,.csv,application/zip,application/
 const num = (n: number) => n.toLocaleString('it-IT');
 const size = (chars: number) => (chars < 1e6 ? `${num(Math.max(1, Math.round(chars / 1e3)))} kB` : `${(chars / 1e6).toLocaleString('it-IT', { maximumFractionDigits: 1 })} MB`);
 
-/** "Le mie attività", nella scheda sulla mappa: importazione da file, legenda per sport, elenco. Tracce e heatmap si accendono da Livelli. */
+/** "Le mie attività", nella scheda sulla mappa: le fonti, la legenda per sport e l'elenco. Tracce e heatmap si accendono da Livelli. */
 export class MyActivitiesPanel {
   readonly root: HTMLElement;
   private readonly body: HTMLElement;
   private readonly input: HTMLInputElement;
   private shown = PAGE;
-  private view: MyActivitiesView = { count: 0, sizeChars: 0, legend: [], activities: [] };
+  private view: MyActivitiesView = { count: 0, total: 0, filesOn: true, sizeChars: 0, legend: [], activities: [] };
 
-  constructor(private readonly cb: MyActivitiesCallbacks) {
+  constructor(
+    private readonly cb: MyActivitiesCallbacks,
+    /** Blocco della fonte Strava (src/ui/stravaPanel.ts). */
+    private readonly strava?: HTMLElement,
+  ) {
     this.input = h('input', { type: 'file', multiple: true, accept: ACCEPT, hidden: true, 'aria-label': 'File delle attività' });
     this.input.addEventListener('change', () => {
       const files = [...(this.input.files ?? [])];
@@ -65,23 +77,25 @@ export class MyActivitiesPanel {
     const text = (t: string, cls = '') => h('p', { class: `offline-text ${cls}`.trim() }, [t]);
     const btn = (label: string, on: () => void, primary = false, disabled = false) =>
       h('button', { type: 'button', class: primary ? 'sheet-btn primary' : 'sheet-btn', onclick: on, disabled }, [label]);
-    const pick = btn(v.busy ? 'Importazione in corso…' : 'Importa attività', () => this.input.click(), v.count === 0, Boolean(v.busy));
+    const pick = btn(v.busy ? 'Importazione in corso…' : 'Importa attività', () => this.input.click(), v.total === 0, Boolean(v.busy));
     const status = [...(v.busy ? [text(v.busy, 'strava-msg')] : []), ...(v.message ? [text(v.message, 'strava-msg')] : [])];
-    if (!v.count) {
-      this.body.replaceChildren(
-        text(
-          'Importa l’archivio di Strava (.zip) o file GPX, FIT, TCX (anche .gz) da Garmin, Komoot, Suunto…: vedrai le tue tracce sul 3D e una mappa di calore dei tuoi percorsi. Puoi anche trascinare i file sulla mappa.',
-        ),
-        text('I file sono letti solo in questo browser e restano qui: non vengono inviati a nessuno.', 'strava-note'),
-        ...status,
-        h('div', { class: 'offline-actions' }, [pick]),
-      );
-      return;
-    }
-    this.body.replaceChildren(
-      text(`${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`),
+    const input = h('input', { type: 'checkbox', role: 'switch', checked: v.filesOn });
+    input.addEventListener('change', () => this.cb.toggleFiles(input.checked));
+    const files = h('div', { class: 'activity-source' }, [
+      v.count ? h('label', { class: 'switch' }, [h('span', {}, ['File importati']), input]) : h('strong', {}, ['File importati']),
+      text(
+        v.count
+          ? `${num(v.count)} attività con percorso, circa ${size(v.sizeChars)} in questo browser.`
+          : 'Archivio di Strava (.zip) o file GPX, FIT, TCX (anche .gz) da Garmin, Suunto, Bryton, Komoot…: puoi anche trascinarli sulla mappa. Sono letti solo in questo browser e restano qui.',
+      ),
       ...status,
-      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit), pick]),
+      h('div', { class: 'offline-actions' }, [pick]),
+    ]);
+    const sources = [files, ...(this.strava ? [this.strava] : []), text('Garmin, Suunto, Bryton: esporta i file e importali.', 'strava-note')];
+    if (!v.total) return this.body.replaceChildren(...sources);
+    this.body.replaceChildren(
+      ...sources,
+      h('div', { class: 'offline-actions' }, [btn('Inquadra le tracce', this.cb.fit)]),
       h(
         'ul',
         { class: 'strava-legend' },
@@ -106,7 +120,7 @@ export class MyActivitiesPanel {
           this.render(this.view);
         },
       }),
-      h('div', { class: 'offline-actions' }, [btn('Elimina le attività importate', this.cb.clear, false, Boolean(v.busy))]),
+      ...(v.count ? [h('div', { class: 'offline-actions' }, [btn('Elimina le attività importate', this.cb.clear, false, Boolean(v.busy))])] : []),
     );
   }
 }
