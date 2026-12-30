@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Curve di livello in automatico: la scheda in Livelli si accende solo quando le curve sono a schermo (richiesta dell'utente, 2026-12-30).
 - Livelli, Menu, schede sulla mappa e meteo si escludono a vicenda (segnalato dall'utente, 2026-12-30).
 - Pannello delle misure di prestazione più piccolo (richiesta dell'utente, 2026-12-30).
 - All'apertura l'app propone di installarsi, se non è già installata (su iPhone e iPad spiega come); chiusa, torna alla prossima apertura (richiesta dell'utente, 2026-12-30).

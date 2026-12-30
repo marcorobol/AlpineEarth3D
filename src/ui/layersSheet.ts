@@ -71,21 +71,6 @@ const CONTOUR_STATES: Record<ContourMode, { hint: string; next: ContourMode }> =
   off: { hint: 'Spente', next: 'auto' },
 };
 
-function contourCard(card: (label: string, hint: string, image: string, checked: boolean, on: (v: boolean) => void) => HTMLElement, initial: ContourMode, onChange: (mode: ContourMode) => void): HTMLElement {
-  let mode = initial;
-  const paint = (): void => {
-    el.setAttribute('aria-checked', String(mode !== 'off'));
-    el.querySelector('.set-date')!.textContent = CONTOUR_STATES[mode].hint;
-  };
-  const el = card('Curve di livello', '', 'contours', mode !== 'off', () => {
-    mode = CONTOUR_STATES[mode].next;
-    paint();
-    onChange(mode);
-  });
-  paint();
-  return el;
-}
-
 /** In cima, senza intestazione: "Migliore per zona" e "Satellite live". */
 const GROUP_TITLE: Record<SetGroup, string | null> = { migliore: null, archivio: 'Archivio di questa zona', satellite: 'Tutto il mondo', rilievo: 'Rilievo' };
 
@@ -97,6 +82,8 @@ export class LayersSheet {
   private readonly setList: HTMLElement;
   private readonly s2Row: HTMLElement;
   private readonly seasonsRow: HTMLElement;
+  private contoursShown = false;
+  private paintContours: () => void = () => undefined;
   private seasons: MonthBest[] | 'loading' | 'error' | 'outside' = 'loading';
   private seasonSelected?: string;
   private s2Dates: S2Date[] | 'loading' | 'error' | 'outside' = 'loading';
@@ -137,6 +124,28 @@ export class LayersSheet {
     this.renderSets();
   }
 
+  /** Le curve sono a schermo adesso (in automatico la spunta lo segue). */
+  setContoursShown(shown: boolean): void {
+    if (this.contoursShown === shown) return;
+    this.contoursShown = shown;
+    this.paintContours();
+  }
+
+  private contours(card: (label: string, hint: string, image: string, checked: boolean, on: (v: boolean) => void) => HTMLElement, initial: ContourMode, onChange: (mode: ContourMode) => void): HTMLElement {
+    let mode = initial;
+    const el = card('Curve di livello', '', 'contours', false, () => {
+      mode = CONTOUR_STATES[mode].next;
+      this.paintContours();
+      onChange(mode);
+    });
+    this.paintContours = () => {
+      el.setAttribute('aria-checked', String(mode === 'on' || (mode === 'auto' && this.contoursShown)));
+      el.querySelector('.set-date')!.textContent = CONTOUR_STATES[mode].hint;
+    };
+    this.paintContours();
+    return el;
+  }
+
   /** «Sul terreno»: curve di livello e pendenze come schede con anteprima fissa (public/previews), in cima al pannello. Si accendono e spengono da sole. */
   private terrainSection(): HTMLElement[] {
     const t = this.cb.terrain;
@@ -168,7 +177,7 @@ export class LayersSheet {
       ...(routes.length ? [h('h3', { class: 'set-group' }, ['Itinerari']), h('div', { class: 'set-list with-thumbs terrain-list' }, routes)] : []),
       h('h3', { class: 'set-group' }, ['Sul terreno']),
       h('div', { class: 'set-list with-thumbs terrain-list' }, [
-        ...(t.onContours ? [contourCard(card, t.contours ?? 'auto', t.onContours)] : []),
+        ...(t.onContours ? [this.contours(card, t.contours ?? 'auto', t.onContours)] : []),
         card('Pendenze', 'Colori per inclinazione', 'slope', t.slope, t.onSlope),
         ...(t.onAspect ? [card('Esposizione', 'Versanti a nord, sud…', 'aspect', t.aspect ?? false, t.onAspect)] : []),
         card('Sole e ombre', 'Il sole in una data, ora per ora', 'shadows', t.sun, t.onSun),

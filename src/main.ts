@@ -12,7 +12,7 @@ import { BASE_LOWRES_ID, BASE_LOWRES_SOURCE_ID, BASE_WORLD_ID, HD_DEM, LYNGEN_BO
 import { bestPerMonth, lastFullMonths, pickDefaultDate, searchS2Dates, searchS2Range, type MonthBest, type S2Date } from './lib/s2';
 import { S2_REGION } from '../worker/s2Region';
 import { LABEL_LAYER_IDS, LABELS_SOURCE_ID } from './map/labels';
-import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, setSimulatedSun, type ContourMode, type LightMode } from './map/topo';
+import { applyLight, applyTopoLook, forgetTopoPaint, LIGHT_MODES, registerTopoImages, setSimulatedSun, TOPO_CONTOUR_ZOOM, type ContourMode, type LightMode } from './map/topo';
 import { prefetchWorld } from './map/worldPrefetch';
 import { OSM_TRAILS_SOURCE_ID, SPORTS, type Sport } from './map/osmTrails';
 import { OSM_TRAILS_ARCHIVE } from './config/osmTrails';
@@ -568,6 +568,13 @@ const sheet = new LayersSheet(
     preview: { key: previewKey, draw: drawSetPreview },
   },
 );
+// In automatico la scheda delle curve è accesa solo quando le curve ci sono davvero (cartina, da vicino).
+function syncContourCard(): void {
+  sheet.setContoursShown(state.imagerySet === RELIEF_SET_ID && map.getZoom() >= TOPO_CONTOUR_ZOOM);
+}
+map.on('zoom', syncContourCard);
+map.on('styledata', syncContourCard);
+syncContourCard();
 // Menu in alto a sinistra, prima della ricerca: attività personali, uso offline, qualità e misure, strumenti di sviluppo, collegamenti.
 const menu = new MenuSheet(
   { stats: state.stats, quality: highQuality },
