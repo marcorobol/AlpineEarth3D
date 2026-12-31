@@ -1,3 +1,4 @@
+import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type SourceId } from './activities/sources';
@@ -635,7 +636,7 @@ rail.addToggles([
   {
     // Sentieri a piedi, forestali, impianti a fune e strade; i percorsi per la bici stanno in Livelli («Itinerari»):
     // con la bici accesa il pulsante agisce solo sulle strade, senza toglierla.
-    label: 'Sentieri e strade (con forestali e impianti a fune)',
+    label: 'Sentieri, strade e piste da sci (con forestali e impianti a fune)',
     icon: ICON.signpost,
     on: state.roads,
     onChange: (on) => {
@@ -1055,6 +1056,9 @@ function styleNow(): maplibregl.StyleSpecification {
 /** Tutti gli id possibili degli strati di strade e sentieri (entrambe le attività, con e senza archivio). */
 const ALL_TRAIL_IDS = new Set(SPORTS.flatMap((sp) => [true, false].flatMap((osm) => trailStack(true, sp.id, osm, true, true, true, true, true).map((l) => l.id))));
 
+/** Le piste da sci: sempre sulla cartina, sulle foto insieme a strade e sentieri. */
+const pistesShown = (): boolean => state.roads || state.imagerySet === RELIEF_SET_ID;
+
 /** Sostituisce strade e sentieri (attività o interruttore cambiati) senza ricostruire lo stile. */
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
@@ -1066,7 +1070,7 @@ function applyTrails(): void {
   if (state.ski && clubSkiUrl && !map.getSource(CLUB_SKI_SOURCE_ID)) map.addSource(CLUB_SKI_SOURCE_ID, clubSkiSource(clubSkiUrl));
   const skitours = Boolean(skitoursUrl && map.getSource(SKITOURS_SOURCE_ID));
   const skitourFr = Boolean(skitourFrUrl && map.getSource(SKITOUR_FR_SOURCE_ID));
-  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads, Boolean(clubSkiUrl && map.getSource(CLUB_SKI_SOURCE_ID)))) map.addLayer(l, before);
+  for (const l of trailStack(state.trails, state.sport, Boolean(osmTrailsUrl && map.getSource(OSM_TRAILS_SOURCE_ID)), skitours, skitourFr, state.ski, state.roads, Boolean(clubSkiUrl && map.getSource(CLUB_SKI_SOURCE_ID)), pistesShown())) map.addLayer(l, before);
   // Gli strati nuovi hanno lo stile da foto: si salvano di nuovo e si rimette quello della mappa topografica se serve.
   forgetTopoPaint(ALL_TRAIL_IDS);
   applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
@@ -1304,6 +1308,7 @@ function applySlopePalette(): void {
 }
 
 function applyImageryVisibility(): void {
+  for (const id of PISTE_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', pistesShown() ? 'visible' : 'none');
   applyHillshade();
   applyTopoLook(map, state.imagerySet === RELIEF_SET_ID, slopeShown(), state.light, state.contours);
   const set = currentSet();

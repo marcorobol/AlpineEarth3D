@@ -172,7 +172,7 @@ export class LayersSheet {
     };
     const routes = [
       ...(t.onBike ? [card('Bici', 'Percorsi mountain bike', 'bike', t.bike ?? false, t.onBike)] : []),
-      ...(t.onSki ? [card('Scialpinismo', 'Itinerari e piste', 'ski', t.ski ?? false, t.onSki)] : []),
+      ...(t.onSki ? [card('Scialpinismo', 'Itinerari di salita', 'ski', t.ski ?? false, t.onSki)] : []),
       ...(t.onAlpine ? [card('Alpinismo', 'Itinerari Camptocamp', 'alpine', t.alpine ?? false, t.onAlpine)] : []),
     ];
     return [

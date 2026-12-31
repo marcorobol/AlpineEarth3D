@@ -244,10 +244,16 @@ describe('roads and trails', () => {
       // Scialpinismo sopra la mappa dei sentieri scelta (qui escursionismo), piste e itinerari solo con l'archivio.
       expect(ids.includes('osm-trail-ref')).toBe(Boolean(osmTrailsUrl));
       expect(ids.includes('osm-skitour')).toBe(Boolean(osmTrailsUrl));
-      expect(ids.includes('osm-piste-downhill')).toBe(Boolean(osmTrailsUrl));
       const off = buildStyle({ terrain: 'hd', imagerySet: IMAGERY_SETS[0], hillshade: false, labels: true, trails: true, osmTrailsUrl });
-      expect(off.layers.some((l) => l.id.startsWith('osm-skitour') || l.id.startsWith('osm-piste'))).toBe(false);
+      expect(off.layers.some((l) => l.id.startsWith('osm-skitour'))).toBe(false);
     }
+    // Le piste non dipendono dallo scialpinismo: sulle foto seguono le strade, sulla cartina ci sono sempre.
+    const relief = IMAGERY_SETS.find((s) => s.id === 'rilievo')!;
+    const piste = (imagerySet: (typeof IMAGERY_SETS)[number], roads: boolean) => {
+      const layer = buildStyle({ terrain: 'hd', imagerySet, hillshade: false, labels: true, roads, osmTrailsUrl: 'https://w.example/dem/osm-trails.pmtiles' }).layers.find((l) => l.id === 'osm-piste-downhill');
+      return layer && 'layout' in layer ? layer.layout?.visibility : undefined;
+    };
+    expect([piste(IMAGERY_SETS[0], false), piste(IMAGERY_SETS[0], true), piste(relief, false)]).toEqual(['none', 'visible', 'visible']);
     const tour = osmSkiRouteLayers(true).find((l) => l.id === 'osm-skitour');
     const downhill = osmPisteLayers(true).find((l) => l.id === 'osm-piste-downhill');
     expect(tour && 'source-layer' in tour && tour['source-layer']).toBe('piste');

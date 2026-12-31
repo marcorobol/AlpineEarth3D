@@ -52,7 +52,7 @@ export interface StyleOptions {
   /** Itinerari di alpinismo Camptocamp (alpine.ts): archivio PMTiles; visibili con `alpine`. */
   alpineUrl?: string;
   alpine?: boolean;
-  /** Scialpinismo (interruttore a parte): piste OSM e itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa. */
+  /** Scialpinismo (interruttore a parte): itinerari OSM, skitour.fr e Camptocamp, sopra qualunque mappa. */
   ski?: boolean;
   /** Strade asfaltate (interruttore a parte dai sentieri); senza valore come `trails`. */
   roads?: boolean;
@@ -160,14 +160,16 @@ export function drawRank(s: ImagerySource): number {
  */
 /**
  * Strade e sentieri OpenFreeMap più, se c'è l'archivio, i sentieri OSM delle Alpi e di Lyngen, nello stile dell'attività
- * (visibili se `visible`); sopra, con l'interruttore dello scialpinismo (`ski`), piste e itinerari OSM, topo
+ * (visibili se `visible`) e le piste da sci (visibili se `pistes`: sulla cartina sempre, sulle foto con il pulsante delle
+ * strade); sopra, con l'interruttore dello scialpinismo (`ski`), itinerari OSM, topo
  * skitour.fr e in cima Camptocamp, ognuno se la sua sorgente c'è. Tutti sotto i nomi. Usato anche per cambiare
  * mappa senza ricostruire lo stile.
  */
-export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible, clubSki = false): LayerSpecification[] {
-  const base = underRoads(osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads));
+export function trailStack(visible: boolean, sport: Sport, osmTrails: boolean, skitours = false, skitourFr = false, ski = false, roads = visible, clubSki = false, pistes = roads): LayerSpecification[] {
+  const trails = underRoads(osmTrails ? [...trailLayers(visible, OSM_TRAILS_POLYGON, sport, roads), ...osmTrailLayers(visible, sport)] : trailLayers(visible, undefined, sport, roads));
+  const base = osmTrails ? [...trails, ...osmPisteLayers(pistes)] : trails;
   if (!ski) return base;
-  return [...base, ...(osmTrails ? [...osmPisteLayers(true), ...osmSkiRouteLayers(true)] : []), ...(clubSki ? clubSkiLayers(true) : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
+  return [...base, ...(osmTrails ? osmSkiRouteLayers(true) : []), ...(clubSki ? clubSkiLayers(true) : []), ...(skitourFr ? skitourFrLayers(true) : []), ...(skitours ? skitourLayers(true) : [])];
 }
 
 /**
@@ -301,7 +303,7 @@ export function buildStyle(o: StyleOptions): StyleSpecification {
   const clubSki = Boolean(o.ski && o.clubSkiUrl);
   if (clubSki && o.clubSkiUrl) sources[CLUB_SKI_SOURCE_ID] = clubSkiSource(o.clubSkiUrl);
   if (o.alpine && o.alpineUrl) sources[ALPINE_SOURCE_ID] = alpineSource(o.alpineUrl);
-  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false, o.roads ?? o.trails ?? false, clubSki), ...(o.alpine && o.alpineUrl ? alpineLayers(true) : []), ...labelLayers(o.labels ?? false));
+  layers.push(...trailStack(o.trails ?? false, o.sport ?? 'hiking', Boolean(o.osmTrailsUrl), skitours, skitourFr, o.ski ?? false, o.roads ?? o.trails ?? false, clubSki, (o.roads ?? o.trails ?? false) || o.imagerySet.id === 'rilievo'), ...(o.alpine && o.alpineUrl ? alpineLayers(true) : []), ...labelLayers(o.labels ?? false));
   return {
     version: 8,
     glyphs: LABELS.glyphs,

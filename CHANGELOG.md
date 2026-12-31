@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Piste da sci (richiesta dell'utente, 2026-12-31): sempre sulla cartina; sulle foto si accendono con il pulsante di strade e sentieri. Non dipendono più da «Scialpinismo», che mostra i soli itinerari.
+
 ## 0.18.0 — 2026-12-31
 
 - Puntini di nebbia e nubi basse di misura fissa a ogni zoom; colori distinti: nubi basse scuri con bordo chiaro, nebbia gialli, gelata bianchi (richiesta dell'utente, 2026-12-31).

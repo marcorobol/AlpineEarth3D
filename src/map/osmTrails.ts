@@ -165,11 +165,13 @@ const PISTE_COLOR: ExpressionSpecification = [
 ];
 
 /**
- * Piste dallo strato `piste` dell'archivio (piste:type di OSM), con l'interruttore dello scialpinismo e sopra
- * qualunque mappa dei sentieri: da discesa (per colore di difficoltà) e da fondo attenuate, per orientarsi e per
- * evitarle in salita. Gli itinerari `skitour` sono in osmSkiRouteLayers. Le relazioni route=ski non si usano: nel
+ * Piste dallo strato `piste` dell'archivio (piste:type di OSM), sempre sulla cartina e sulle foto insieme a strade e
+ * sentieri, a parte dallo scialpinismo (richiesta dell'utente, 2026-12-31): da discesa (per colore di difficoltà) e da
+ * fondo attenuate, per orientarsi e per evitarle in salita. Gli itinerari `skitour` sono in osmSkiRouteLayers. Le relazioni route=ski non si usano: nel
  * Trentino-Alto Adige sono quasi tutte anelli da fondo (misurato 2026-12-09, vedi SOURCES.md).
  */
+export const PISTE_LAYER_IDS = ['osm-piste-nordic', 'osm-piste-downhill'] as const;
+
 export function osmPisteLayers(visible: boolean): LayerSpecification[] {
   const visibility = visible ? 'visible' : 'none';
   const piste = { source: OSM_TRAILS_SOURCE_ID, 'source-layer': 'piste', layout: { visibility } } as const;
