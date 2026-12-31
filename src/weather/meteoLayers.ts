@@ -1,4 +1,5 @@
 import { HD_DEM } from '../config/sources';
+import { cellsFor, decodeField, fieldPath, GRID, mergePatches, type Patch } from './field';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
@@ -8,6 +9,9 @@ import { MeteoMasks } from './masks';
 import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { isView, VIEWS, type View, type ViewMode } from './views';
 import { snowShare, WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
+
+/** Prototipo: indirizzo del Worker che prepara i riquadri (worker/field.ts); vuoto, si leggono i file. */
+const FIELD_URL: string | undefined = import.meta.env.VITE_FIELD_URL || undefined;
 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
@@ -359,8 +363,10 @@ export class MeteoLayers {
   }
 
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
-  async warm(base: string): Promise<void> {
+  async warm(base: string, file: string): Promise<void> {
     if (!this.on || !this.model || this.mode === 'fresh') return;
+    const patch = this.mode === 'significant' && this.patch(file);
+    if (patch) return void (await patch.catch(() => undefined));
     // Se non riesce si caricherà al momento di mostrarlo.
     await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
   }
@@ -423,10 +429,26 @@ export class MeteoLayers {
     const { lib: l, settings } = await load();
     const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
     if (!this.on || !domain) return;
+    const patch = this.mode === 'significant' && this.patch(file, signal);
+    if (patch) return void (await patch);
     const reader = l.getProtocolInstance(settings).omFileReader;
     // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
     const ranges = l.getRanges(domain.grid, l.currentBounds);
     await Promise.all(this.variables().map((v) => reader.prefetchVariable(file, v, ranges, signal)));
+  }
+
+  /** I riquadri della zona preparati dal Worker, uniti; undefined se non ci sono per questo modello. */
+  private patch(file: string, signal?: AbortSignal): Promise<Patch> | undefined {
+    if (!FIELD_URL || !this.area) return;
+    const paths = cellsFor(this.area).map((cell) => fieldPath(file, cell));
+    if (!paths.every((p) => p !== null)) return;
+    return Promise.all(
+      paths.map(async (path) => {
+        const res = await fetch(`${FIELD_URL}${path}`, { signal });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return decodeField(await new Response(res.body!.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+      }),
+    ).then(mergePatches);
   }
 
   /** Indirizzi nuovi per le tessere calcolate, con lo zoom a cui dimensionare i puntini. */
@@ -448,12 +470,22 @@ export class MeteoLayers {
     if (!model || !domain || !this.area) return;
     const file = this.file;
     const hours = this.hours;
-    const reader = l.getProtocolInstance(settings).omFileReader;
-    const ranges = l.getRanges(domain.grid, l.currentBounds);
-    const grid = l.GridFactory.create(domain.grid, ranges);
-    const values = new Map(
-      await Promise.all(this.variables().map(async (v) => [v, (await reader.readVariable(file, v, ranges, undefined, { deltaTimeHours: 1, domain })).values!] as const)),
-    );
+    const read = async (): Promise<{ grid: ReturnType<Lib['GridFactory']['create']>; values: Map<string, Float32Array> }> => {
+      const reader = l.getProtocolInstance(settings).omFileReader;
+      const ranges = l.getRanges(domain.grid, l.currentBounds);
+      const values = new Map(
+        await Promise.all(this.variables().map(async (v) => [v, (await reader.readVariable(file, v, ranges, undefined, { deltaTimeHours: 1, domain })).values!] as const)),
+      );
+      return { grid: l.GridFactory.create(domain.grid, ranges), values };
+    };
+    // Dal Worker se c'è; se non risponde, dai file come per gli altri modelli.
+    const patch = await this.patch(file)?.catch((e: unknown) => void console.warn('riquadri del Worker non disponibili', e));
+    const { grid, values } = patch
+      ? {
+          grid: l.GridFactory.create({ type: 'regular', nx: patch.nx, ny: patch.ny, lonMin: GRID.lonMin + patch.x0 * GRID.dx, latMin: GRID.latMin + patch.y0 * GRID.dy, dx: GRID.dx * patch.step, dy: GRID.dy * patch.step }, [{ start: 0, end: patch.ny }, { start: 0, end: patch.nx }]),
+          values: patch.values,
+        }
+      : await read();
     // Nel frattempo si è passati a un'altra ora, vista o modello.
     if (file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
     for (const v of ['precipitation', 'snowfall_water_equivalent']) {

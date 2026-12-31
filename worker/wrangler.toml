@@ -4,6 +4,10 @@ name = "alpine-earth-pat-proxy"
 main = "index.ts"
 compatibility_date = "2026-12-01"
 
+# Il lettore dei file meteo con il WebAssembly nel bundle (worker/omWasm.ts).
+[alias]
+"@openmeteo/file-format-wasm" = "./omWasm.ts"
+
 [vars]
 # localhost:8787: origine dichiarata dal proxy di Vite verso `wrangler dev --remote` (vite.config.ts, workerTarget).
 ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:4173,http://localhost:8787"

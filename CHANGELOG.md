@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Prototipo (solo sul ramo `meteo-worker`, 2026-12-31): per ICON 2I il tempo significativo può leggere riquadri preparati dal Worker (`/field/…`, attivo solo con `VITE_FIELD_URL`).
 - Previsione oraria: una riga dice che il modello è scelto da Open-Meteo e non è quello della mappa; in Trentino-Alto Adige, ICON di DWD (richiesta dell'utente, 2026-12-31).
 
 ## 0.18.1 — 2026-12-31

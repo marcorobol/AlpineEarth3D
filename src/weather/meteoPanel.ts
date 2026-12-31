@@ -575,7 +575,7 @@ export class MeteoPanel {
     if (shownStep) this.markBuffered(shownStep.file);
     void this.fillBuffer();
     const next = this.days[this.day]?.steps[this.hour + 1];
-    if (next) await this.o.layers.warm(next.base);
+    if (next) await this.o.layers.warm(next.base, next.file);
   }
 
   /** Previsione del centro della vista (API, una chiamata): solo con il pannello alzato. */
