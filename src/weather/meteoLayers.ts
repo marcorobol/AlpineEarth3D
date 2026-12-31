@@ -1,4 +1,4 @@
-import { HD_DEM } from '../config/sources';
+import { HD_DEM, WORKER_URL } from '../config/sources';
 import { cellsFor, decodeField, fieldPath, GRID, groupsOf, joinGroups, mergePatches, type Patch } from './field';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
@@ -9,9 +9,6 @@ import { MeteoMasks } from './masks';
 import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { isView, VIEWS, type View, type ViewMode } from './views';
 import { snowShare, WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
-
-/** Prototipo: indirizzo del Worker che prepara i riquadri (worker/field.ts); vuoto, si leggono i file. */
-const FIELD_URL: string | undefined = import.meta.env.VITE_FIELD_URL || undefined;
 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
@@ -25,6 +22,8 @@ const FRESH = 'meteo-fresh';
 
 /** Cosa mostra la mappa, una vista alla volta. */
 export type MeteoMode = 'forecast' | 'significant' | ViewMode | 'depth' | 'fresh';
+/** Attesa massima di un riquadro preparato dal Worker (di norma 2–3 s la prima volta). */
+const FIELD_TIMEOUT_MS = 8_000;
 /** Passo (pixel) tra le frecce del vento. */
 const ARROW_PX = 24;
 
@@ -439,11 +438,13 @@ export class MeteoLayers {
 
   /** I riquadri della zona preparati dal Worker, uniti; undefined se non ci sono per questo modello. */
   private patch(file: string, signal?: AbortSignal): Promise<Patch> | undefined {
-    if (!FIELD_URL || !this.area) return;
+    if (!WORKER_URL || !this.area) return;
     const cells = cellsFor(this.area).map((cell) => groupsOf(cell).map((_, group) => fieldPath(file, cell, group)));
     if (!cells.length || !cells.every((paths) => paths.every((p) => p !== null))) return;
     const get = async (path: string): Promise<Patch> => {
-      const res = await fetch(`${FIELD_URL}${path}`, { signal });
+      // Se il Worker non risponde si passa ai file.
+      const limit = AbortSignal.timeout(FIELD_TIMEOUT_MS);
+      const res = await fetch(`${WORKER_URL}${path}`, { signal: signal ? AbortSignal.any([signal, limit]) : limit });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       return decodeField(await res.arrayBuffer());
     };

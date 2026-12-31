@@ -617,6 +617,8 @@ Scelte nell'app (vista Cesium, solo sviluppo locale con token): la mesh è un in
 | Modelli | FATTO (letti il 2026-12-25): ICON 2I (72 h, pioggia, neve in acqua equivalente, vento) e ICON-CH2 (120 h, senza neve distinta) coprono tutte le Alpi; DWD ICON-D2/EU non risponde sull'archivio. |
 | Unità e peso | MISURATO: vento in m/s con direzione di provenienza (coerente con l'API); circa 1 MB per vista e ora. |
 
+Riquadri dal Worker (2026-12-31): FATTO, per il tempo significativo di ICON 2I il Worker del sito legge i file `.om` del bucket, ritaglia e tiene la risposta in cache per un giorno (`/field/…`, solo quel modello); l'attribuzione resta quella di Open-Meteo. INTERPRETAZIONE: ritaglio e cache rientrano nella CC BY 4.0. Se il Worker non risponde, il browser legge i file come prima. Misure in PROJECT.md.
+
 ## Modelli per le Lyngen Alps (2026-12-25)
 | Voce | Esito |
 |---|---|
