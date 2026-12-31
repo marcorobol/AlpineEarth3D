@@ -11,7 +11,14 @@ export const CELL = { nx: 80, ny: 75 };
 export const OVERVIEW = { step: 4, box: [4, 43, 17.5, 49] as const };
 /** Oltre tanti riquadri conviene il livello rado. */
 export const MAX_CELLS = 9;
-export const FIELD_VARIABLES = ['precipitation', 'snowfall_water_equivalent', 'snowfall_height', 'cloud_cover', 'cloud_cover_low', 'weather_code'];
+/**
+ * Le variabili di un riquadro arrivano in due richieste: con tutte e sei il Worker superava i 10 ms di calcolo del piano
+ * gratuito (mediana 12–16 ms, con tre 7; misurati il 2026-12-31).
+ */
+export const FIELD_GROUPS = [
+  ['precipitation', 'snowfall_water_equivalent', 'snowfall_height'],
+  ['cloud_cover', 'cloud_cover_low', 'weather_code'],
+];
 /** Valori interi a 16 bit: nei file la pioggia va a passi di 0,1 mm. */
 const SCALES: Record<string, number> = { precipitation: 10, snowfall_water_equivalent: 10 };
 const MISSING = -32768;
@@ -106,6 +113,9 @@ export function decodeField(buffer: ArrayBuffer): Patch {
   return { ...w, nx, ny, values };
 }
 
+/** Le variabili dello stesso riquadro, arrivate in richieste diverse. */
+export const joinGroups = (parts: Patch[]): Patch => ({ ...parts[0], values: new Map(parts.flatMap((p) => [...p.values])) });
+
 /** I riquadri vicini (stesso passo) uniti in una sola griglia, così si sfuma anche a cavallo dei bordi. */
 export function mergePatches(patches: Patch[]): Patch {
   const step = patches[0].step;
@@ -125,7 +135,7 @@ export function mergePatches(patches: Patch[]): Patch {
 }
 
 /** Indirizzo del riquadro di un file datato (`…/<modello>/AAAA/MM/GG/HHMMZ/<istante>.om`); null per gli altri modelli. */
-export function fieldPath(file: string, cell: string): string | null {
+export function fieldPath(file: string, cell: string, group: number): string | null {
   const m = new RegExp(`/${FIELD_MODEL}/(\\d{4}/\\d{2}/\\d{2}/\\d{4}Z/\\d{4}-\\d{2}-\\d{2}T\\d{4})\\.om$`).exec(file);
-  return m ? `/field/${FIELD_MODEL}/${m[1]}/${cell}` : null;
+  return m ? `/field/${FIELD_MODEL}/${m[1]}/${cell}/${group}` : null;
 }

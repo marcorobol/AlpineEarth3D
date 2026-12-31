@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, mergePatches, type Window } from '../src/weather/field';
+import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, joinGroups, mergePatches, type Window } from '../src/weather/field';
 
 const values = (w: Window, at: (x: number, y: number) => number): number[] => {
   const out: number[] = [];
@@ -30,6 +30,12 @@ describe('riquadri del Worker', () => {
     expect(patch.values.get('snowfall_height')![4]).toBe(324 + 604);
   });
 
+  it('riunisce le variabili delle due richieste', () => {
+    const w = cellWindow('4-8')!;
+    const parts = ['precipitation', 'cloud_cover'].map((name) => decodeField(encodeField(w, new Map([[name, values(w, () => 1)]])).buffer));
+    expect([...joinGroups(parts).values.keys()]).toEqual(['precipitation', 'cloud_cover']);
+  });
+
   it('unisce i riquadri vicini in una griglia', () => {
     const at = (x: number, y: number): number => (y - 600) * 100 + x - 320;
     const parts = [cellWindow('4-8')!, cellWindow('5-8')!].map((w) => decodeField(encodeField(w, new Map([['cloud_cover', values(w, at)]])).buffer));
@@ -40,7 +46,7 @@ describe('riquadri del Worker', () => {
 
   it('solo per i file di ICON 2I', () => {
     const file = 'https://openmeteo.s3.amazonaws.com/data_spatial/italia_meteo_arpae_icon_2i/2026/12/31/1200Z/2027-01-01T0000.om';
-    expect(fieldPath(file, '4-8')).toBe('/field/italia_meteo_arpae_icon_2i/2026/12/31/1200Z/2027-01-01T0000/4-8');
-    expect(fieldPath(file.replace('italia_meteo_arpae_icon_2i', 'ecmwf_ifs'), '4-8')).toBeNull();
+    expect(fieldPath(file, '4-8', 1)).toBe('/field/italia_meteo_arpae_icon_2i/2026/12/31/1200Z/2027-01-01T0000/4-8/1');
+    expect(fieldPath(file.replace('italia_meteo_arpae_icon_2i', 'ecmwf_ifs'), '4-8', 0)).toBeNull();
   });
 });
