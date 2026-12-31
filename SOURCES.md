@@ -375,6 +375,9 @@ Pagine ufficiali lette: /legal/api e /legal/api_policy (in vigore dal 2026-06-01
 - MISURATO: `https://dati.meteotrentino.it/service.asmx/getListOfMeteoStations` e `getLastDataOfMeteoStation?codice=…` rispondono senza chiave con `Access-Control-Allow-Origin: *` (XML). Licenza CC BY 4.0 come dichiarata nel file di valanghe.report; NON VERIFICATA sul sito di Meteotrentino.
 - NON USARE gli indirizzi `GetSmetData` con `token` presenti nel file: è la chiave dell'accordo Euregio, non nostra.
 
+## Open-Meteo, modello della scelta automatica (2026-12-31)
+- MISURATO a Trento (46,07 N 11,12 E, quota 200 m), confrontando temperatura e vento orari di `/v1/forecast` senza `models` con quelli dei singoli modelli: coincide con `icon_seamless` (DWD) per 7 giorni; `icon_d2` nei primi tre, `icon_eu` nei due seguenti, `icon_global` negli ultimi. La risposta non nomina il modello; altrove non misurato.
+
 ## Richieste per server con più fonti sovrapposte (misurato 2026-12-09)
 Chromium senza interfaccia, server di sviluppo senza chiave Esri, 1400×900, 20 s per vista, richieste contate per server. Fatti misurati; i numeri cambiano con la rete e la cache.
 

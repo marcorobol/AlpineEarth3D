@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Previsione oraria: una riga dice che il modello è scelto da Open-Meteo e non è quello della mappa; in Trentino-Alto Adige, ICON di DWD (richiesta dell'utente, 2026-12-31).
+
 ## 0.18.1 — 2026-12-31
 
 - Piste da sci (richiesta dell'utente, 2026-12-31): sempre sulla cartina; sulle foto si accendono con il pulsante di strade e sentieri. Non dipendono più da «Scialpinismo», che mostra i soli itinerari.

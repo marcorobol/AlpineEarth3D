@@ -9,6 +9,15 @@ export const OPEN_METEO_ATTRIBUTION =
 
 export const POINT_VARS = ['temperature_2m', 'precipitation', 'snowfall', 'cloud_cover', 'wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'freezing_level_height', 'weather_code', 'precipitation_probability'] as const;
 
+/**
+ * La riga sul modello della previsione oraria. La risposta non dice quale ha usato: in Trentino-Alto Adige coincideva con
+ * ICON di DWD (confronto a Trento del 2026-12-31: D2 i primi tre giorni, poi EU e globale), altrove non si afferma nulla.
+ */
+export function pointModelNote(lat: number, lng: number): string {
+  const taa = lat >= 45.67 && lat <= 47.1 && lng >= 10.38 && lng <= 12.48;
+  return `Previsione oraria: modello scelto in automatico da Open-Meteo, non quello della mappa.${taa ? ' In questa zona di solito ICON di DWD: ICON-D2 i primi giorni, poi ICON-EU e globale.' : ''} `;
+}
+
 export interface Point {
   lat: number;
   lng: number;

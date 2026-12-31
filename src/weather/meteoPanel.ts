@@ -1,7 +1,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
-import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day } from './openMeteo';
+import { byDay, fetchForecast, POINT_VARS, weatherSymbol, type Day, pointModelNote } from './openMeteo';
 import { RAIN_BREAKS, RAIN_COLORS, SNOW_COLORS, type MeteoLayers, type MeteoMode } from './meteoLayers';
 import { isView, VIEWS } from './views';
 import { DEPTH_CM, FRESH_CM, FRESH_HOURS, freshReach, SNOW_SCALE } from './snow';
@@ -622,6 +622,7 @@ export class MeteoPanel {
         )),
       ]),
       h('div', { class: 'weather-credit' }, [
+        pointModelNote(p.lat, p.lng),
         'Uscita di un modello, non un bollettino. ',
         h('a', { href: 'https://open-meteo.com/', target: '_blank', rel: 'noopener' }, ['Weather data by Open-Meteo.com']),
         ' (',
