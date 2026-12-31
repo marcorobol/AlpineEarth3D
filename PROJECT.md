@@ -156,7 +156,7 @@ Mappe di Open-Meteo su tutte le Alpi con `weather-map-layer` (GPL-2.0-only: deci
 
 ### Riquadri preparati dal Worker (prototipo, 2026-12-31)
 
-`/field/<modello>/<corsa>/<istante>/<riquadro>/<0|1>`: griglia fissa di 2° × 1,5° più un livello rado (10 km) delle Alpi; il Worker legge il `.om`, ritaglia e risponde con metà delle variabili; comprime la rete di Cloudflare; cache di un giorno. Solo ICON 2I, attivo nell'app solo con `VITE_FIELD_URL`.
+`/field/<modello>/<corsa>/<istante>/<riquadro>/<0|1>`: griglia fissa di 2° × 1,5° più un livello rado (5 km, una variabile per richiesta) delle Alpi; il Worker legge il `.om`, ritaglia e risponde con metà delle variabili; comprime la rete di Cloudflare; cache di un giorno. Solo ICON 2I, attivo nell'app solo con `VITE_FIELD_URL`.
 
 Misure su Cloudflare, piano gratuito (10 ms di calcolo):
 - tutte le variabili insieme: CPU mediana 12–16 ms; con tre 7 ms; con due 6; con una 3,5 (14 richieste per variante);
@@ -164,6 +164,14 @@ Misure su Cloudflare, piano gratuito (10 ms di calcolo):
 - lettura senza cache dei blocchi: risposte 502, scartata.
 
 Telefono simulato in Trentino-Alto Adige, stessa ora, mappa identica al pixel: apertura 2,7 s contro 5,0, salto di 30 ore 2,6 s contro 9,9 (riquadri già in parte in cache; a cache fredda 4,2 s), 0,2 MB contro 14,7.
+
+Livello rado, stessa ora, finestra da computer 1400×800 a zoom 7 (ore successive, 2026-12-31):
+| passo | CPU mediana (72 richieste) | oltre 10 ms | pixel diversi da oggi | tempo (oggi 7,2–7,5 s) |
+|---|---|---|---|---|
+| 10 km | 6 ms | 7 | 8,5 % | 6,2 s |
+| 5 km | 10 ms | 28 | 3,1 % | 6,9 s |
+
+A 10 km si perdono le macchie piccole di nebbia e cambia il confine pioggia/neve nelle valli. Dati dopo 3 s di scarico anticipato: 0,2 e 0,7 MB contro 7.
 
 ## Questioni aperte
 Mappa delle zone «solo Svizzera» per non chiedere AGEA, IGN e Bolzano dove swisstopo copre già (richieste 404 e crediti a zoom bassi); riga «foto e terreno al centro» su Cesium; overlay dal DEM (esposizione, zone piatte, fasce di quota) e itinerari con profilo altimetrico (idee da SkiMoMap, 2026-12-15, SOURCES.md non ancora aggiornato con la scheda). Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali ad alta risoluzione (Sentinel-2 datato copre solo i 10 m); resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Scaricata solo l'area di prova LiDAR PAT (2 × 2 km). Ancora aperti: estensione del LiDAR PAT (nuova autorizzazione); datum verticale al confine TN/BZ; ortofoto provinciali TN successive al 2015 (AGEA 2023 le sostituisce in parte); DTM Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.

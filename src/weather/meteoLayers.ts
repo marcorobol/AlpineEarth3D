@@ -1,5 +1,5 @@
 import { HD_DEM } from '../config/sources';
-import { cellsFor, decodeField, FIELD_GROUPS, fieldPath, GRID, joinGroups, mergePatches, type Patch } from './field';
+import { cellsFor, decodeField, fieldPath, GRID, groupsOf, joinGroups, mergePatches, type Patch } from './field';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
@@ -440,8 +440,8 @@ export class MeteoLayers {
   /** I riquadri della zona preparati dal Worker, uniti; undefined se non ci sono per questo modello. */
   private patch(file: string, signal?: AbortSignal): Promise<Patch> | undefined {
     if (!FIELD_URL || !this.area) return;
-    const cells = cellsFor(this.area).map((cell) => FIELD_GROUPS.map((_, group) => fieldPath(file, cell, group)));
-    if (!cells.every((paths) => paths.every((p) => p !== null))) return;
+    const cells = cellsFor(this.area).map((cell) => groupsOf(cell).map((_, group) => fieldPath(file, cell, group)));
+    if (!cells.length || !cells.every((paths) => paths.every((p) => p !== null))) return;
     const get = async (path: string): Promise<Patch> => {
       const res = await fetch(`${FIELD_URL}${path}`, { signal });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);

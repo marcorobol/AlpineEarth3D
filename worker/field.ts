@@ -1,13 +1,13 @@
 /**
- * /field/<modello>/AAAA/MM/GG/HHMMZ/<istante>/<riquadro>/<gruppo>: metà delle variabili del tempo significativo di un riquadro, lette
+ * /field/<modello>/AAAA/MM/GG/HHMMZ/<istante>/<riquadro>/<gruppo>: una parte delle variabili del tempo significativo di un riquadro, lette
  * dal file `.om` di Open-Meteo e ritagliate, così il telefono fa una richiesta invece di molte. Si accettano
  * solo il modello e i percorsi previsti: non è un proxy. Il file di una corsa non cambia, la risposta si tiene in cache.
  */
 import { BlockCacheBackend, LruBlockCache, OmDataType, OmFileReader, OmHttpBackend } from '@openmeteo/file-reader';
-import { cellWindow, encodeField, FIELD_GROUPS, FIELD_MODEL } from '../src/weather/field';
+import { cellWindow, encodeField, FIELD_MODEL, groupsOf } from '../src/weather/field';
 import { corsHeaders } from './patProxy';
 
-const PATH = new RegExp(`^/field/${FIELD_MODEL}/(\\d{4}/\\d{2}/\\d{2}/\\d{4}Z/\\d{4}-\\d{2}-\\d{2}T\\d{4})/([a-z0-9-]{1,8})/([01])$`);
+const PATH = new RegExp(`^/field/${FIELD_MODEL}/(\\d{4}/\\d{2}/\\d{2}/\\d{4}Z/\\d{4}-\\d{2}-\\d{2}T\\d{4})/([a-z0-9-]{1,8})/([0-5])$`);
 const SOURCE = `https://openmeteo.s3.amazonaws.com/data_spatial/${FIELD_MODEL}`;
 
 export async function handleField(req: Request, env: { ALLOWED_ORIGINS?: string }, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {
@@ -17,7 +17,8 @@ export async function handleField(req: Request, env: { ALLOWED_ORIGINS?: string 
   const url = new URL(req.url);
   const m = PATH.exec(url.pathname);
   const window = m && cellWindow(m[2]);
-  if (!m || !window) return new Response('riquadro non ammesso', { status: 400, headers: cors });
+  const names = m && groupsOf(m[2])[Number(m[3])];
+  if (!m || !window || !names) return new Response('riquadro non ammesso', { status: 400, headers: cors });
 
   const cache = (caches as unknown as { default: Cache }).default;
   const key = new Request(`${url.origin}${url.pathname}`);
@@ -30,7 +31,7 @@ export async function handleField(req: Request, env: { ALLOWED_ORIGINS?: string 
       const ranges = [{ start: window.y0, end: window.y1 }, { start: window.x0, end: window.x1 }];
       // Insieme: l'indice e i blocchi comuni si chiedono una volta sola.
       const read = await Promise.all(
-        FIELD_GROUPS[Number(m[3])].map(async (name) => {
+        names.map(async (name) => {
           const variable = await root.getChildByName(name);
           if (!variable) throw new Error(`manca ${name}`);
           return [name, await variable.read({ type: OmDataType.FloatArray, ranges })] as const;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, joinGroups, mergePatches, type Window } from '../src/weather/field';
+import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, groupsOf, joinGroups, mergePatches, type Window } from '../src/weather/field';
 
 const values = (w: Window, at: (x: number, y: number) => number): number[] => {
   const out: number[] = [];
@@ -11,14 +11,18 @@ describe('riquadri del Worker', () => {
   it('accetta solo i riquadri della griglia', () => {
     expect(cellWindow('4-8')).toEqual({ x0: 320, x1: 400, y0: 600, y1: 675, step: 1 });
     expect(cellWindow('9-10')).toEqual({ x0: 720, x1: 761, y0: 750, y1: 761, step: 1 });
-    expect(cellWindow('alpi')?.step).toBe(4);
+    expect(cellWindow('alpi2')?.step).toBe(2);
     for (const id of ['10-0', '0-11', '99-99', 'x', '1-']) expect(cellWindow(id)).toBeNull();
   });
 
   it('copre la vista, o passa al livello rado', () => {
     expect(cellsFor([11.2, 46.4, 11.5, 46.7])).toEqual(['4-8']);
     expect(cellsFor([10.5, 45.5, 11.5, 46])).toEqual(['3-7', '4-7', '3-8', '4-8']);
-    expect(cellsFor([5, 43, 16, 49])).toEqual(['alpi']);
+    expect(cellsFor([5, 43, 16, 49])).toEqual(['alpi2']);
+    // Oltre la zona del livello rado: dai file.
+    expect(cellsFor([5, 41, 16, 49])).toEqual([]);
+    expect(groupsOf('alpi2')).toHaveLength(6);
+    expect(groupsOf('4-8')).toHaveLength(2);
   });
 
   it('andata e ritorno, anche con dati mancanti e con il passo', () => {

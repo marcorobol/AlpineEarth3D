@@ -7,8 +7,8 @@ export const FIELD_MODEL = 'italia_meteo_arpae_icon_2i';
 export const GRID = { nx: 761, ny: 761, lonMin: 3, latMin: 33.7, dx: 0.025, dy: 0.02 };
 /** Punti per riquadro: 2° × 1,5°. */
 export const CELL = { nx: 80, ny: 75 };
-/** Passo del livello rado (10 km) e zona che copre [O, S, E, N]. */
-export const OVERVIEW = { step: 4, box: [4, 43, 17.5, 49] as const };
+/** Passo del livello rado (5 km) e zona che copre [O, S, E, N]. */
+export const OVERVIEW = { step: 2, box: [3, 43, 17.5, 49] as const };
 /** Oltre tanti riquadri conviene il livello rado. */
 export const MAX_CELLS = 9;
 /**
@@ -36,9 +36,9 @@ const clamp = (v: number, max: number): number => Math.max(0, Math.min(max, v));
 const column = (lng: number): number => Math.floor((lng - GRID.lonMin) / GRID.dx);
 const row = (lat: number): number => Math.floor((lat - GRID.latMin) / GRID.dy);
 
-/** Il riquadro `i-j` o il livello rado (`alpi`); null se non esiste. */
+/** Il riquadro `i-j` o il livello rado (`alpi2`); null se non esiste. */
 export function cellWindow(id: string): Window | null {
-  if (id === 'alpi') {
+  if (id === 'alpi2') {
     const [w, s, e, n] = OVERVIEW.box;
     return { x0: column(w), x1: clamp(column(e) + 1, GRID.nx), y0: row(s), y1: clamp(row(n) + 1, GRID.ny), step: OVERVIEW.step };
   }
@@ -50,13 +50,23 @@ export function cellWindow(id: string): Window | null {
   return { x0, x1: Math.min(GRID.nx, x0 + CELL.nx), y0, y1: Math.min(GRID.ny, y0 + CELL.ny), step: 1 };
 }
 
-/** I riquadri che coprono la zona [O, S, E, N]; il livello rado se sono troppi. */
+/** Le variabili di ogni richiesta: il livello rado ha trenta volte i punti di un riquadro, quindi una alla volta. */
+export const groupsOf = (cell: string): string[][] => (cell === 'alpi2' ? FIELD_GROUPS.flat().map((v) => [v]) : FIELD_GROUPS);
+
+/**
+ * I riquadri che coprono la zona [O, S, E, N]; il livello rado se sono troppi, nessuno se neanche quello la copre
+ * (allora si leggono i file).
+ */
 export function cellsFor([w, s, e, n]: [number, number, number, number]): string[] {
   const index = (v: number, max: number, size: number): number => Math.floor(clamp(v, max - 1) / size);
   const out: string[] = [];
   for (let j = index(row(s), GRID.ny, CELL.ny); j <= index(row(n) + 1, GRID.ny, CELL.ny); j++)
     for (let i = index(column(w), GRID.nx, CELL.nx); i <= index(column(e) + 1, GRID.nx, CELL.nx); i++) out.push(`${i}-${j}`);
-  return out.length > MAX_CELLS ? ['alpi'] : out;
+  if (out.length <= MAX_CELLS) return out;
+  // Fuori dal dominio del modello non c'è comunque niente da mostrare.
+  const [west, south, east, north] = OVERVIEW.box;
+  const inside = Math.max(w, GRID.lonMin) >= west && Math.max(s, GRID.latMin) >= south && Math.min(e, GRID.lonMin + (GRID.nx - 1) * GRID.dx) <= east && Math.min(n, GRID.latMin + (GRID.ny - 1) * GRID.dy) <= north;
+  return inside ? ['alpi2'] : [];
 }
 
 export interface Patch extends Window {
