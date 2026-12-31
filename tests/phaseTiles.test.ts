@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLASS, WEATHER_COLORS } from '../src/weather/significant';
-import { dotKind, DOTS, lattice, paint, shareAt, smoothCode, wetRain, type PhaseField } from '../src/weather/phaseTiles';
+import { dotKind, DOTS, lattice, paint, rgba, shareAt, smoothCode, wetRain, type PhaseField } from '../src/weather/phaseTiles';
 
 const field = (over: Partial<PhaseField> = {}): PhaseField => ({ rain: () => 0.5, snow: () => 0, snowline: () => 1300, cloud: () => 100, low: () => NaN, code: () => NaN, cape: () => NaN, ...over });
 const BOX = { minX: 1_250_000, minY: 5_800_000, maxX: 1_251_000, maxY: 5_801_000 };
@@ -43,5 +43,12 @@ describe('pioggia o neve sul terreno', () => {
     const left = inWorld(0).filter((p) => Math.abs(Number(p.split(',')[0]) - 512) < 13);
     expect(left.length).toBeGreaterThan(0);
     for (const p of left) expect(inWorld(512)).toContain(p);
+  });
+});
+
+describe('colori per la scheda grafica', () => {
+  it('legge esadecimali e rgba', () => {
+    expect(rgba('#ffffff')).toEqual([1, 1, 1, 1]);
+    expect(rgba('rgba(255, 0, 0, 0.8)')).toEqual([1, 0, 0, 0.8]);
   });
 });

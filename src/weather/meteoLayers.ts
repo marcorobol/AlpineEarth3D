@@ -1,5 +1,6 @@
 import { HD_DEM, WORKER_URL } from '../config/sources';
 import { cellsFor, decodeField, fieldPath, GRID, groupsOf, joinGroups, mergePatches, type Patch } from './field';
+import type { PhaseRaster } from './phaseGpu';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
@@ -470,18 +471,22 @@ export class MeteoLayers {
     if (!model || !domain || !this.area) return;
     const file = this.file;
     const hours = this.hours;
-    const read = async (): Promise<{ grid: ReturnType<Lib['GridFactory']['create']>; values: Map<string, Float32Array> }> => {
+    const read = async (): Promise<{ grid: ReturnType<Lib['GridFactory']['create']>; values: Map<string, Float32Array>; at?: Omit<PhaseRaster, 'layers'> }> => {
       const reader = l.getProtocolInstance(settings).omFileReader;
       const ranges = l.getRanges(domain.grid, l.currentBounds);
       const values = new Map(
         await Promise.all(this.variables().map(async (v) => [v, (await reader.readVariable(file, v, ranges, undefined, { deltaTimeHours: 1, domain })).values!] as const)),
       );
-      return { grid: l.GridFactory.create(domain.grid, ranges), values };
+      const g = domain.grid;
+      // Solo le griglie regolari in latitudine e longitudine si disegnano con la scheda grafica.
+      const at = g.type === 'regular' && g.dx && g.dy ? { lonMin: g.lonMin! + g.dx * ranges[1].start, latMin: g.latMin! + g.dy * ranges[0].start, dx: g.dx, dy: g.dy, nx: ranges[1].end - ranges[1].start, ny: ranges[0].end - ranges[0].start } : undefined;
+      return { grid: l.GridFactory.create(domain.grid, ranges), values, at };
     };
     // Dal Worker se c'è; se non risponde, dai file come per gli altri modelli.
     const patch = await this.patch(file)?.catch((e: unknown) => void console.warn('riquadri del Worker non disponibili', e));
-    const { grid, values } = patch
+    const { grid, values, at: place } = patch
       ? {
+          at: { lonMin: GRID.lonMin + patch.x0 * GRID.dx, latMin: GRID.latMin + patch.y0 * GRID.dy, dx: GRID.dx * patch.step, dy: GRID.dy * patch.step, nx: patch.nx, ny: patch.ny },
           grid: l.GridFactory.create({ type: 'regular', nx: patch.nx, ny: patch.ny, lonMin: GRID.lonMin + patch.x0 * GRID.dx, latMin: GRID.latMin + patch.y0 * GRID.dy, dx: GRID.dx * patch.step, dy: GRID.dy * patch.step }, [{ start: 0, end: patch.ny }, { start: 0, end: patch.nx }]),
           values: patch.values,
         }
@@ -503,6 +508,10 @@ export class MeteoLayers {
       low: at(values.get('cloud_cover_low')),
       code: code ? smoothCode(at(code, 'nearest'), at(code.map((c) => (c === 45 ? 1 : 0))), at(code.map((c) => (c === 48 ? 1 : 0)))) : none,
       cape: at(values.get('cape')),
+      raster: place && {
+        ...place,
+        layers: { rain: values.get('precipitation'), snow: values.get('snowfall_water_equivalent'), snowline: values.get('snowfall_height'), cloud: values.get('cloud_cover'), low: values.get('cloud_cover_low'), cape: values.get('cape'), code },
+      },
     });
     // La rotella di caricamento aspetterebbe una tessera dei file del modello, che qui non si chiede.
     masks?.loaded();

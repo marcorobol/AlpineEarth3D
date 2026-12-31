@@ -7,6 +7,7 @@
 - Se da Intervals.icu non arrivano tracce, Menu e «Le mie attività» dicono perché (profilo vuoto, attività da Strava, senza percorso GPS), anche dopo un ricaricamento.
 - Limiti: collegamento con un account vero riuscito (confermato dall'utente, 2026-12-31); lettura e caricamento verificati solo con risposte simulate; le attività arrivate a Intervals.icu da Strava non si possono leggere; quelle importate prima di collegarsi vanno riscelte per caricarle (qui si conserva solo la traccia semplificata); lo sport su Intervals.icu è quello scritto nel file, non quello di activities.csv.
 - Meteo «Significativo», cambio d'ora più rapido (2026-12-31): le tessere passano alla mappa come immagini, senza compressione PNG. In Chromium senza GPU, vista inclinata (8 tessere): da 429 a 197 ms; con la CPU rallentata 4 volte da 1125 a 665 ms; mappa identica al pixel. Non misurato su un telefono vero.
+- Meteo «Significativo», tessere disegnate dalla scheda grafica (2026-12-31, `phaseGpu.ts`): per ICON 2I e AROME il cambio d'ora carica solo le griglie del modello; ICON CH, ECMWF e i browser senza WebGL2 come prima. In Chromium con GPU da computer (RTX 5090), vista inclinata con CPU rallentata 4 volte: pagina bloccata da 561 ms a nessun fotogramma oltre 34 ms. Mappa uguale a prima a parte la sfumatura dei bordi dei puntini. Con la GPU simulata dal processore non c'è un guadagno netto (862 contro 623 ms nella vista inclinata). Non misurato su un telefono.
 
 ## 0.19.0 — 2026-12-31
 

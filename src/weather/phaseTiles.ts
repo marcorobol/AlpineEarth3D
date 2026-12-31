@@ -7,6 +7,7 @@ import { addProtocol } from 'maplibre-gl';
 import { HD_TILE_SIZE, type HdDem } from '../dem/hdDem';
 import { LruCache } from '../lib/async';
 import { tileBounds3857 } from '../lib/mercator';
+import { createPhaseGpu, type Dot, type PhaseGpu, type PhaseRaster } from './phaseGpu';
 import { LOW_CLOUD, WEATHER_COLORS, weatherClass, WET_MM } from './significant';
 
 export const PHASE_PROTOCOL = 'ae3dphase';
@@ -15,6 +16,8 @@ export const MIX_M = 100;
 /** La quota neve si legge ogni tanti pixel e si sfuma: è liscia, e così il calcolo è rapido. */
 const STEP = 16;
 const R = 6378137;
+/** Opacità del colore di fondo (su 255). */
+const ALPHA = 219;
 
 export type Field = (lat: number, lng: number) => number;
 
@@ -27,6 +30,8 @@ export interface PhaseField {
   low: Field;
   code: Field;
   cape: Field;
+  /** Le stesse griglie per la scheda grafica, se sono regolari. */
+  raster?: PhaseRaster;
 }
 
 /** Parte di neve al suolo a una quota, data la quota neve; NaN se non si può dire. */
@@ -67,11 +72,20 @@ export function registerPhaseProtocol(dem: HdDem): void {
     }
     return p;
   };
+  let gpu: PhaseGpu | null | undefined;
+  const dot = ({ fill, rim, step, radius }: (typeof DOTS)[DotKind]): Dot => ({ fill: rgba(fill), rim: rgba(rim), step, radius });
   addProtocol(PHASE_PROTOCOL, async (params) => {
     const [, z, x, y] = /(\d+)\/(\d+)\/(\d+)/.exec(params.url)!.map(Number);
     const zoom = Number(/[?&]zoom=([\d.]+)/.exec(params.url)?.[1] ?? z);
     const n = HD_TILE_SIZE;
     const heights = await heightsOf(z, x, y);
+    // Quanto la tessera è ingrandita a schermo (da 1 a 2): le più lontane nelle viste inclinate restano in scala col terreno.
+    const scale = 2 ** Math.min(1, Math.max(0, zoom - z));
+    if (field?.raster) {
+      gpu ??= createPhaseGpu({ size: n, out: OUT, step: STEP, mixM: MIX_M, alpha: ALPHA, dots: [dot(DOTS.low), dot(DOTS.fog), dot(DOTS.freezing)] });
+      const image = gpu?.draw(field.raster, { key: `${z}/${x}/${y}`, heights, bounds: tileBounds3857(z, x, y), originX: x * OUT, originY: y * OUT, scale });
+      if (image) return { data: image };
+    }
     const canvas = new OffscreenCanvas(OUT, OUT);
     const ctx = canvas.getContext('2d')!;
     const f = field;
@@ -82,12 +96,18 @@ export function registerPhaseProtocol(dem: HdDem): void {
       paint(f, heights, tileBounds3857(z, x, y), n, img.data);
       small.putImageData(img, 0, 0);
       ctx.drawImage(colors, 0, 0, OUT, OUT);
-      // Quanto la tessera è ingrandita a schermo (da 1 a 2): le più lontane nelle viste inclinate restano in scala col terreno.
-      paintDots(ctx, f, z, x, y, 2 ** Math.min(1, Math.max(0, zoom - z)));
+      paintDots(ctx, f, z, x, y, scale);
     }
     // L'immagine così com'è: comprimerla in PNG, per poi decomprimerla subito, era la parte più lenta del cambio d'ora.
     return { data: canvas.transferToImageBitmap() };
   });
+}
+
+/** `#rrggbb` o `rgba(r, g, b, a)` come quattro numeri da 0 a 1. */
+export function rgba(color: string): [number, number, number, number] {
+  if (color.startsWith('#')) return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255).concat(1) as [number, number, number, number];
+  const [r, g, b, a = 1] = color.match(/[\d.]+/g)!.map(Number);
+  return [r / 255, g / 255, b / 255, a];
 }
 
 export type DotKind = 'low' | 'fog' | 'freezing';
@@ -174,7 +194,7 @@ export function paint(f: PhaseField, heights: Float32Array, b: { minX: number; m
       const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: code === 45 || code === 48 ? 0 : code, cape: f.cape(lat, lng) });
       if (Number.isNaN(c)) continue;
       const [r, g, blue] = WEATHER_COLORS[c];
-      out.set([r, g, blue, 219], (j * n + i) * 4);
+      out.set([r, g, blue, ALPHA], (j * n + i) * 4);
     }
   }
 }
