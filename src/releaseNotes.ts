@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.19.0',
+    items: [
+      'Meteo «Significativo» di ICON 2I più leggero e veloce: scarica molti meno dati, utile con connessioni deboli.',
+      'Nelle viste molto larghe la mappa è un po’ meno dettagliata.',
+      'Previsione oraria: una nota dice da quale modello arriva.',
+    ],
+  },
+  {
     version: '0.18.1',
     items: ['Piste da sci: sempre sulla cartina, sulle foto insieme a strade e sentieri; non più legate allo scialpinismo.'],
   },

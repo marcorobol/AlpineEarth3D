@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.19.0 — 2026-12-31
 
 - Tempo significativo di ICON 2I più veloce e leggero (2026-12-31): il Worker prepara riquadri di 2° × 1,5°, e per le viste larghe una versione a 10 km delle Alpi (scelta dell'utente: meno traffico con connessioni deboli, qualche dettaglio in meno da lontano); se non risponde si leggono i file.
 - Previsione oraria: una riga dice che il modello è scelto da Open-Meteo e non è quello della mappa; in Trentino-Alto Adige, ICON di DWD (richiesta dell'utente, 2026-12-31).
