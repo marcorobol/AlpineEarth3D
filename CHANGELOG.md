@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.18.1 — 2026-12-31
 
 - Piste da sci (richiesta dell'utente, 2026-12-31): sempre sulla cartina; sulle foto si accendono con il pulsante di strade e sentieri. Non dipendono più da «Scialpinismo», che mostra i soli itinerari.
 

@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.18.1',
+    items: ['Piste da sci: sempre sulla cartina, sulle foto insieme a strade e sentieri; non più legate allo scialpinismo.'],
+  },
+  {
     version: '0.18.0',
     items: [
       'Meteo «Significativo»: pioggia, mista o neve seguono il terreno vero (ICON e AROME).',
