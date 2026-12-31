@@ -27,7 +27,18 @@ export interface ImportedActivity extends ActivitySummary {
   sportByUser?: boolean;
 }
 
+/** File di traccia che si può caricare altrove com'è (Intervals.icu), anche senza percorso GPS. */
+export interface UploadCandidate {
+  /** Posizione fra i file scelti; `entry` è il percorso dentro lo zip. */
+  file: number;
+  entry?: string;
+  startMs: number;
+  name?: string;
+  stravaId?: number;
+}
+
 export interface ImportResult {
+  uploads: UploadCandidate[];
   activities: ImportedActivity[];
   skipped: { file: string; reason: string }[];
   /** Righe di activities.csv lette (0 se non c'era). */
@@ -74,12 +85,16 @@ function pickDistance(candidates: (number | undefined)[], measured: number): num
   return best;
 }
 
+/** Partenza, ms Unix: dai punti, dal riassunto del dispositivo o da activities.csv; NaN se non si sa. */
+function startOf(raw: RawTrack, csv?: CsvActivity): number {
+  return raw.points.find((p) => Number.isFinite(p[3]))?.[3] ?? raw.summary?.startMs ?? parseCsvDate(csv?.date);
+}
+
 /** Da traccia (e riga di activities.csv) ad attività da salvare; null se non ha almeno due punti GPS. */
 export function buildActivity(file: string, raw: RawTrack, csv?: CsvActivity): ImportedActivity | null {
   const pts = raw.points;
   if (pts.length < 2) return null;
-  const firstTime = pts.find((p) => Number.isFinite(p[3]))?.[3];
-  const startMs = firstTime ?? raw.summary?.startMs ?? parseCsvDate(csv?.date);
+  const startMs = startOf(raw, csv);
   const measured = lengthM(pts);
   const gain = csv?.gainM ?? raw.summary?.gainM ?? elevationGainM(pts);
   const moving = csv?.movingS ?? raw.summary?.movingS ?? (movingTimeS(pts) || csv?.elapsedS.at(-1));
@@ -102,6 +117,8 @@ export function buildActivity(file: string, raw: RawTrack, csv?: CsvActivity): I
 
 interface Source {
   name: string;
+  file: number;
+  entry?: string;
   read(): Promise<Uint8Array>;
 }
 
@@ -112,7 +129,7 @@ export async function importFiles(files: NamedBlob[], onProgress?: ImportProgres
   const sources: Source[] = [];
   const csvTexts: string[] = [];
   const skipped: ImportResult['skipped'] = [];
-  for (const f of files) {
+  for (const [file, f] of files.entries()) {
     if (/\.zip$/i.test(f.name)) {
       let entries;
       try {
@@ -124,16 +141,17 @@ export async function importFiles(files: NamedBlob[], onProgress?: ImportProgres
       for (const e of entries) {
         if (e.name.endsWith('/')) continue;
         if (/(^|\/)activities\.csv$/i.test(e.name)) csvTexts.push(new TextDecoder().decode(await readZipEntry(f, e)));
-        else if (isTrackFile(e.name)) sources.push({ name: baseName(e.name), read: () => readZipEntry(f, e) });
+        else if (isTrackFile(e.name)) sources.push({ name: baseName(e.name), file, entry: e.name, read: () => readZipEntry(f, e) });
       }
     } else if (/(^|[\\/])activities\.csv$/i.test(f.name)) csvTexts.push(await f.text());
-    else if (isTrackFile(f.name)) sources.push({ name: baseName(f.name), read: async () => new Uint8Array(await f.arrayBuffer()) });
+    else if (isTrackFile(f.name)) sources.push({ name: baseName(f.name), file, read: async () => new Uint8Array(await f.arrayBuffer()) });
     else skipped.push({ file: f.name, reason: 'formato non supportato' });
   }
   const csv = new Map<string, CsvActivity>();
   for (const t of csvTexts) for (const [k, v] of stravaCsvIndex(t)) csv.set(k, v);
 
   const activities: ImportedActivity[] = [];
+  const uploads: UploadCandidate[] = [];
   let done = 0;
   let next = 0;
   onProgress?.(0, sources.length);
@@ -141,7 +159,12 @@ export async function importFiles(files: NamedBlob[], onProgress?: ImportProgres
     while (next < sources.length) {
       const s = sources[next++];
       try {
-        const a = buildActivity(s.name, await parseTrackFile(s.name, await s.read()), csv.get(s.name));
+        const row = csv.get(s.name);
+        const raw = await parseTrackFile(s.name, await s.read());
+        const startMs = startOf(raw, row);
+        const name = row?.name || raw.name;
+        if (Number.isFinite(startMs)) uploads.push({ file: s.file, startMs, ...(s.entry ? { entry: s.entry } : {}), ...(name ? { name } : {}), ...(row?.stravaId ? { stravaId: row.stravaId } : {}) });
+        const a = buildActivity(s.name, raw, row);
         if (a) activities.push(a);
         else skipped.push({ file: s.name, reason: 'senza percorso GPS' });
       } catch (e) {
@@ -151,5 +174,19 @@ export async function importFiles(files: NamedBlob[], onProgress?: ImportProgres
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, concurrency) }, work));
-  return { activities, skipped, csvRows: csv.size };
+  return { activities, uploads, skipped, csvRows: csv.size };
+}
+
+/** Rilegge i file originali di un'importazione, uno alla volta (l'indice di ogni zip si legge una volta sola). */
+export function originalReader(files: NamedBlob[]): (c: UploadCandidate) => Promise<{ name: string; data: Blob }> {
+  const zips = new Map<number, ReturnType<typeof readZipIndex>>();
+  return async (c) => {
+    const f = files[c.file];
+    if (!c.entry) return { name: f.name, data: f };
+    let index = zips.get(c.file);
+    if (!index) zips.set(c.file, (index = readZipIndex(f)));
+    const e = (await index).find((x) => x.name === c.entry);
+    if (!e) throw new Error('file non trovato nell’archivio');
+    return { name: c.entry.split('/').pop()!, data: new Blob([(await readZipEntry(f, e)) as Uint8Array<ArrayBuffer>]) };
+  };
 }

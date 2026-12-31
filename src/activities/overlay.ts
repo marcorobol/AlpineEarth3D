@@ -19,6 +19,8 @@ export interface TrackOverlayOptions {
   beforeLayer(): string | undefined;
   /** Se c'è, la scheda dell'attività ha il pulsante «Condividi questa traccia». */
   onShare?(): void;
+  /** Se c'è, la scheda ha il collegamento all'attività originale e da dove viene. */
+  origin?(id: string): { href: string; label: string; note?: string };
   /** Se c'è, nella scheda si può cambiare lo sport. */
   sports?: { choices: [string, string][]; set(id: string, sport: string): void };
   /** Se c'è, la scheda ha la freccia per tornare all'elenco delle attività. */
@@ -138,6 +140,7 @@ export class TrackOverlay {
     const cat = CATEGORIES.find((c) => c.id === sportCategory(String(p.sport))) ?? CATEGORIES[CATEGORIES.length - 1];
     const date = fmtActivity.date(String(p.start));
     const figures = [fmtActivity.km(Number(p.distanceM)), fmtActivity.gain(Number(p.gainM)), Number(p.movingS) > 0 ? fmtActivity.duration(Number(p.movingS)) : ''].filter(Boolean);
+    const origin = this.o.origin?.(String(p.id));
     const swatch = h('span', { class: 'strava-swatch', style: `background:${cat.color}` });
     const meta = document.createTextNode(date ? `${cat.label} · ${date}` : cat.label);
     const content = h('div', { class: 'strava-pop', ...(this.o.temporary ? { 'data-temporary': 'true' } : {}) }, [
@@ -154,6 +157,8 @@ export class TrackOverlay {
       Number.isFinite(stravaId) && stravaId > 0
         ? h('a', { class: 'strava-view', href: `https://www.strava.com/activities/${stravaId}`, target: '_blank', rel: 'noopener' }, ['View on Strava'])
         : null,
+      origin?.note ? h('div', { class: 'strava-pop-meta' }, [origin.note]) : null,
+      origin ? h('a', { class: 'strava-view', href: origin.href, target: '_blank', rel: 'noopener' }, [origin.label]) : null,
       this.o.onShare ? h('button', { type: 'button', class: 'card-share', onclick: this.o.onShare }, ['Condividi questa traccia']) : null,
     ]);
     // Scheda fissa a sinistra o in basso, come per gli itinerari: il fumetto sul punto del clic copriva la mappa.

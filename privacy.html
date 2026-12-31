@@ -29,7 +29,7 @@
     <main>
       <p><a href="./">← Torna alla mappa</a></p>
       <h1>Informativa sulla privacy</h1>
-      <p class="meta">Alpine Earth 3D · aggiornata il 30 dicembre 2026 (collegamento facoltativo a Intervals.icu, in preparazione; percorsi salvati con le aree offline; prima: link di condivisione con strati e traccia; attività importate da file, collegamento facoltativo al profilo Strava, posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
+      <p class="meta">Alpine Earth 3D · aggiornata il 31 dicembre 2026 (collegamento facoltativo a Intervals.icu e caricamento dei file, se lo confermi; prima: percorsi salvati con le aree offline; prima: link di condivisione con strati e traccia; attività importate da file, collegamento facoltativo al profilo Strava, posizioni condivise da altre app, cronologia dei luoghi; prima: uso offline, download di una zona, terreno Kartverket per le Lyngen Alps, immagini Esri in tutto il mondo)</p>
 
       <p>
         Alpine Earth 3D è un visualizzatore 3D delle montagne del Trentino-Alto Adige, realizzato per uso personale e
@@ -91,7 +91,7 @@
         </li>
         <li>
           <strong>Link che condividi.</strong> Il link contiene inquadratura, terreno e strati accesi e, se hai una scheda aperta, l'itinerario
-          scelto o <strong>la traccia</strong> (anche una tua, importata da file o letta da Strava: semplificata, con il nome). Tutto sta dopo il simbolo
+          scelto o <strong>la traccia</strong> (anche una tua, importata da file o letta da Strava o Intervals.icu: semplificata, con il nome). Tutto sta dopo il simbolo
           «#» dell'indirizzo, che il browser non invia al sito né ad altri servizi: la traccia la vede chi riceve il link, e il
           servizio di messaggi con cui lo mandi. Data e ora delle uscite non sono incluse; l'inizio e la fine del percorso sì.
           Il punto tenuto premuto entra nel link e nell'immagine solo se condividi mentre il suo riquadro è aperto; il link viene anche copiato negli appunti. Condividere non contatta Strava, e il link non contiene il numero dell'attività. Dove il browser lo permette (in genere
@@ -131,7 +131,8 @@
         <li>
           <strong>Le tue attività importate da file (facoltativo).</strong> Se scegli "Importa attività" (o trascini
           file sulla mappa), l'archivio di Strava o i file GPX, FIT e TCX che selezioni vengono letti solo dal tuo
-          browser, sul tuo dispositivo: non vengono caricati su alcun server, né del titolare né di terzi. Il browser
+          browser, sul tuo dispositivo: non vengono caricati su alcun server, né del titolare né di terzi, a meno che tu
+          non confermi di inviarli al tuo profilo Intervals.icu (vedi sotto). Il browser
           ne conserva una versione semplificata (percorso, nome, sport, data, distanza, dislivello, tempo e, se presente
           nell'archivio di Strava, il numero dell'attività) nella propria memoria (IndexedDB) per mostrartela di nuovo
           alle visite successive. Puoi cancellare una singola attività con il cestino, o tutte con "Elimina le attività importate", nel pannello "Le mie attività", oppure
@@ -150,12 +151,18 @@
           (<a href="https://www.strava.com/settings/apps">strava.com/settings/apps</a>).
         </li>
         <li>
-          <strong>Le tue attività su Intervals.icu (facoltativo; collegamento in preparazione, non ancora attivo).</strong>
-          Solo se premi "Collega Intervals.icu" e lo autorizzi nella pagina di Intervals.icu, il sito legge le tue
-          attività in sola lettura (permesso <code>ACTIVITY:READ</code>): nome, sport, data, distanza, dislivello, tempo e
-          percorso. Il browser le chiede direttamente a Intervals.icu, senza passare da server del titolare, e le
-          conserva solo sul tuo dispositivo: il codice di accesso nel <code>localStorage</code>, le attività nella memoria
-          del browser (IndexedDB) come quelle importate da file. Restano finché non le elimini; "Scollega" revoca
+          <strong>Le tue attività su Intervals.icu (facoltativo).</strong>
+          Solo se premi "Collega Intervals.icu" nel Menu e lo autorizzi nella pagina di Intervals.icu, il sito legge le
+          tue attività: nome, sport, data, distanza, dislivello, tempo, percorso, dispositivo e provenienza. Il permesso
+          è di sola lettura (<code>ACTIVITY:READ</code>) se spegni "Permetti anche di caricare attività", altrimenti di
+          lettura e scrittura (<code>ACTIVITY:WRITE</code>). Il browser scambia i dati direttamente con Intervals.icu,
+          senza passare da server del titolare, e li conserva solo sul tuo dispositivo: il codice di accesso, il tuo
+          nome e il numero del profilo nel <code>localStorage</code>, le attività nella memoria del browser (IndexedDB).
+          <strong>Caricamento:</strong> quando importi dei file con il permesso di scrittura, il sito confronta le date
+          con le attività già presenti e ti chiede se inviare quelle che mancano. Solo se confermi, i file originali
+          (completi, con eventuali dati di battito e potenza), il nome e il numero dell'attività di Strava arrivano al
+          tuo profilo Intervals.icu; per toglierli devi eliminarli là. Il sito non modifica e non cancella le attività
+          che hai su Intervals.icu. Le copie nel browser restano finché non le elimini: "Scollega" revoca
           l'autorizzazione e cancella dal browser il codice e le attività arrivate da Intervals.icu. Il titolare non
           riceve né vede i tuoi dati, non li cede e non li usa per altro. Puoi revocare l'autorizzazione anche dalle
           impostazioni di Intervals.icu.
@@ -285,7 +292,7 @@
           </tr>
           <tr>
             <td>Intervals.icu Ltd (Regno Unito; dati conservati nell'Unione europea)</td>
-            <td>Le tue attività, solo se colleghi il tuo profilo (in preparazione)</td>
+            <td>Le tue attività, solo se colleghi il tuo profilo; i file che importi, solo se confermi di caricarli</td>
             <td><a href="https://www.intervals.icu/privacy-policy/">Intervals.icu</a></td>
           </tr>
           <tr>

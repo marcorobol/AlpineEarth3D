@@ -1,12 +1,14 @@
 /**
- * Le fonti di «Le mie attività» (file importati, Strava; poi Intervals.icu). Dati e strati restano separati per fonte
+ * Le fonti di «Le mie attività» (file importati, Strava, Intervals.icu). Dati e strati restano separati per fonte
  * (i termini di Strava limitano la combinazione dei suoi dati): si uniscono solo le righe a schermo.
  */
 import type { ActivitySummary } from '../strava/activities';
 
-export type SourceId = 'file' | 'strava';
+export type SourceId = 'file' | 'strava' | 'intervals';
+export type LinkedId = Exclude<SourceId, 'file'>;
+export const LINKED_IDS: readonly LinkedId[] = ['strava', 'intervals'];
 
-export const SOURCE_LABELS: Record<SourceId, string> = { file: 'File importati', strava: 'Strava' };
+export const SOURCE_LABELS: Record<SourceId, string> = { file: 'File importati', strava: 'Strava', intervals: 'Intervals.icu' };
 
 /** Una riga dell'elenco: l'id porta la fonte, perché fonti diverse possono usare lo stesso id. */
 export interface ActivityRow {

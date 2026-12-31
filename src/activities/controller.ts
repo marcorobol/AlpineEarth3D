@@ -2,13 +2,13 @@ import { normalizeSport, SPORT_CHOICES } from './sports';
 import { closeOnOtherCard, openBottomCard, type OpenCard } from '../ui/bottomCard';
 import { h } from '../ui/dom';
 import type * as maplibregl from 'maplibre-gl';
-import { categoryCounts, filterByCategory, sportCategory, type SportCategory, type StravaActivity } from '../strava/activities';
+import { categoryCounts, filterByCategory, sportCategory, type ActivitySummary, type SportCategory } from '../strava/activities';
 import type { MyActivitiesPanel } from '../ui/myActivitiesPanel';
 import { trackLayerIds } from './layers';
-import { importFiles, type ImportProgress, type ImportResult, type ImportedActivity } from './importer';
+import { importFiles, type ImportProgress, type ImportResult, type ImportedActivity, type UploadCandidate } from './importer';
 import { TrackOverlay } from './overlay';
 import { approxSize, mergeActivities, sortActivities, type ActivityStore } from './store';
-import { mergeRows, rowId, SOURCE_LABELS, splitRowId, type SourceId } from './sources';
+import { LINKED_IDS, mergeRows, rowId, SOURCE_LABELS, splitRowId, type LinkedId, type SourceId } from './sources';
 
 export const MY_TRACKS_IDS = trackLayerIds('mytracks');
 
@@ -37,14 +37,18 @@ export function runImport(files: File[], onProgress: ImportProgress): Promise<Im
   });
 }
 
-/** Una fonte collegata (oggi Strava) con i propri dati e strati. */
+/** Una fonte collegata (Strava, Intervals.icu) con i propri dati e strati. */
 export interface LinkedSource {
-  readonly activities: StravaActivity[];
+  readonly activities: ActivitySummary[];
   show(id: string): void;
   setShow(show: { tracks: boolean; heat: boolean }): void;
   setFilter(only: ReadonlySet<SportCategory>): void;
   closeCard(): void;
   bounds(): [number, number, number, number] | null;
+  /** Attività importate da file, e se si vedono: chi ha le stesse non le mostra due volte. */
+  setFiles?(list: ImportedActivity[], shown: boolean): void;
+  /** Perché una fonte collegata non ha attività da mostrare. */
+  readonly note?: string;
 }
 
 export interface MyActivitiesOptions {
@@ -54,10 +58,12 @@ export interface MyActivitiesOptions {
   show: { tracks: boolean; heat: boolean };
   /** Fonti accese. */
   sources: Record<SourceId, boolean>;
-  strava: LinkedSource;
+  linked: Record<LinkedId, LinkedSource>;
   beforeLayer(): string | undefined;
   confirm(o: { title: string; body: string[]; confirm: string }): Promise<boolean>;
   onShare?(): void;
+  /** Importazione riuscita: i file originali si possono caricare altrove. */
+  onImported?(files: File[], uploads: UploadCandidate[]): void;
   /** Le attività sono cambiate (per le etichette in basso). */
   onChange?(): void;
 }
@@ -102,6 +108,7 @@ export class MyActivitiesController {
 
   async import(files: File[]): Promise<void> {
     if (this.busy || !files.length) return;
+    let uploads: UploadCandidate[] = [];
     const t0 = performance.now();
     this.message = undefined;
     this.only.clear();
@@ -112,6 +119,7 @@ export class MyActivitiesController {
         this.busy = `Leggo le tracce: ${num(done)} di ${num(total)}…`;
         this.render();
       });
+      uploads = r.uploads;
       this.busy = 'Salvo nel browser…';
       this.render();
       const { merged, added, updated } = mergeActivities(new Map(this.list.map((a) => [a.id, a])), r.activities);
@@ -139,6 +147,7 @@ export class MyActivitiesController {
       this.busy = undefined;
     }
     this.render();
+    if (uploads.length) this.o.onImported?.(files, uploads);
   }
 
   /** Sport scelto a mano per un'attività: si ridisegna col colore nuovo e si salva. */
@@ -171,7 +180,7 @@ export class MyActivitiesController {
   private get available(): SourceId[] {
     const out: SourceId[] = [];
     if (this.list.length) out.push('file');
-    if (this.o.strava.activities.length) out.push('strava');
+    for (const id of LINKED_IDS) if (this.o.linked[id].activities.length) out.push(id);
     return out;
   }
 
@@ -196,7 +205,7 @@ export class MyActivitiesController {
   setSource(source: SourceId, on: boolean): void {
     this.sources[source] = on;
     if (!on) {
-      if (source === 'strava') this.o.strava.closeCard();
+      if (source !== 'file') this.o.linked[source].closeCard();
       else if (this.overlay.selectedId !== null) this.overlay.forget(this.overlay.selectedId);
     }
     this.setShow(this.shown);
@@ -209,7 +218,7 @@ export class MyActivitiesController {
     const open = this.overlay.selectedId;
     if (open !== null && !this.visible.some((a) => a.id === open)) this.overlay.forget(open);
     this.draw();
-    this.o.strava.setFilter(this.only);
+    for (const id of LINKED_IDS) this.o.linked[id].setFilter(this.only);
     this.render();
   }
 
@@ -226,13 +235,13 @@ export class MyActivitiesController {
 
   /** Attività di tutte le fonti. */
   get count(): number {
-    return this.list.length + this.o.strava.activities.length;
+    return LINKED_IDS.reduce((n, id) => n + this.o.linked[id].activities.length, this.list.length);
   }
 
   /** Inquadra una traccia dell'elenco (id di riga, con la fonte) e ne apre la scheda. */
   show(row: string): void {
     const { source, id } = splitRowId(row);
-    if (source === 'strava') this.o.strava.show(id);
+    if (source !== 'file') this.o.linked[source].show(id);
     else this.overlay.show(id);
   }
 
@@ -285,7 +294,7 @@ export class MyActivitiesController {
 
   /** Inquadra le tracce delle fonti accese. */
   fit(): void {
-    const boxes = [this.isOn('file') ? this.overlay.bounds() : null, this.isOn('strava') ? this.o.strava.bounds() : null].filter((b) => b !== null);
+    const boxes = [this.isOn('file') ? this.overlay.bounds() : null, ...LINKED_IDS.map((id) => (this.isOn(id) ? this.o.linked[id].bounds() : null))].filter((b) => b !== null);
     if (!boxes.length) return;
     const min = (i: number) => Math.min(...boxes.map((b) => b[i]));
     const max = (i: number) => Math.max(...boxes.map((b) => b[i]));
@@ -295,7 +304,7 @@ export class MyActivitiesController {
   setShow(show: { tracks: boolean; heat: boolean }): void {
     this.shown = show;
     this.overlay.setShow(this.showFor('file'));
-    this.o.strava.setShow(this.showFor('strava'));
+    for (const id of LINKED_IDS) this.o.linked[id].setShow(this.showFor(id));
   }
 
   applyToStyle(): void {
@@ -305,30 +314,30 @@ export class MyActivitiesController {
   /** Ridisegna il pannello (anche quando cambia la fonte collegata). */
   render(): void {
     if (this.sized?.list !== this.list) this.sized = { list: this.list, chars: approxSize(this.list) };
-    const linked = this.o.strava.activities;
-    const on: [SourceId, ImportedActivity[] | StravaActivity[]][] = [];
+    for (const id of LINKED_IDS) this.o.linked[id].setFiles?.(this.list, this.sources.file);
+    const on: [SourceId, ActivitySummary[]][] = [];
     if (this.isOn('file')) on.push(['file', this.list]);
-    if (this.isOn('strava')) on.push(['strava', linked]);
+    for (const id of LINKED_IDS) if (this.isOn(id)) on.push([id, this.o.linked[id].activities]);
     // Le fonti disponibili possono essere cambiate (importazione, collegamento, eliminazione).
     this.setShow(this.shown);
-    const all = on.flatMap(([, l]) => l as { sport: string }[]);
+    const all = on.flatMap(([, l]) => l);
     // Una categoria scelta che non ha più attività non deve nascondere tutto.
     const gone = [...this.only].filter((c) => !all.some((a) => sportCategory(a.sport) === c));
     if (gone.length) {
       for (const c of gone) this.only.delete(c);
       this.draw();
-      this.o.strava.setFilter(this.only);
+      for (const id of LINKED_IDS) this.o.linked[id].setFilter(this.only);
     }
     this.o.panel.render({
       count: this.list.length,
       total: this.count,
       sizeChars: this.sized.chars,
       legend: categoryCounts(all),
-      activities: mergeRows(on.map(([s, l]) => [s, filterByCategory(l as StravaActivity[], this.only)])),
+      activities: mergeRows(on.map(([s, l]) => [s, filterByCategory(l, this.only)])),
       only: [...this.only],
       choices: this.choices,
       busy: this.busy,
-      message: this.message,
+      message: this.message ?? (this.count ? undefined : LINKED_IDS.map((id) => this.o.linked[id].note).find(Boolean)),
     });
     this.o.onChange?.();
   }

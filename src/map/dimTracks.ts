@@ -5,7 +5,7 @@ import type * as maplibregl from 'maplibre-gl';
  * toccano; la traccia scelta ha strati propri (`route-selected*`, `…-selected*`, `shared-track*`, uscite).
  */
 export const DIM = 0.15;
-const TRACKS = /^(c2c-(skitour|alpine)-|skitour-(fr|club)-|osm-skitour|osm-mtb|strava-|mytracks-)/;
+const TRACKS = /^(c2c-(skitour|alpine)-|skitour-(fr|club)-|osm-skitour|osm-mtb|strava-|mytracks-|intervals-)/;
 export const isDimmable = (id: string): boolean => TRACKS.test(id) && !id.includes('-selected');
 
 /** Pallini da toccare per scegliere un itinerario: con una traccia scelta spariscono del tutto. */

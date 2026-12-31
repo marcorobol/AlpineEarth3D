@@ -1,7 +1,7 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { StationsLayer } from './stations/layer';
-import { legacyStravaOn, rowId, type SourceId } from './activities/sources';
+import { legacyStravaOn, rowId, type LinkedId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
 import { demLayerAttribution, hdTerrainDetail } from './dem/terrainDetail';
 import { LAST_VIEW_KEY, parseLastView } from './lib/lastView';
@@ -102,6 +102,10 @@ import { StravaPanel } from './ui/stravaPanel';
 import { StravaClient } from './strava/api';
 import { StravaController } from './strava/controller';
 import { STRAVA_LAYER_IDS } from './strava/layers';
+import { IntervalsClient } from './intervals/api';
+import { INTERVALS_DB, INTERVALS_IDS, IntervalsController } from './intervals/controller';
+import type { IntervalsActivity } from './intervals/activities';
+import { IntervalsPanel } from './ui/intervalsPanel';
 import { MyActivitiesPanel } from './ui/myActivitiesPanel';
 import { MY_TRACKS_IDS, MyActivitiesController } from './activities/controller';
 import { IdbActivityStore, MemoryActivityStore } from './activities/store';
@@ -179,6 +183,7 @@ interface AppState {
   /** Fonti accese di «Le mie attività». */
   sourceFile: boolean;
   sourceStrava: boolean;
+  sourceIntervals: boolean;
   myTracks: boolean;
   myHeat: boolean;
 }
@@ -207,6 +212,7 @@ const defaults: AppState = {
   stations: false,
   sourceFile: true,
   sourceStrava: true,
+  sourceIntervals: true,
   myTracks: true,
   myHeat: false,
 };
@@ -838,22 +844,53 @@ const strava: StravaController = new StravaController({
   onLogin: () => menu.setOpen(true),
 });
 map.on('style.load', () => strava.applyToStyle());
+// Intervals.icu: tutto fra questo browser e il servizio (OAuth con PKCE, senza Worker); caricamento solo dopo conferma.
+const intervalsPanel = new IntervalsPanel({
+  connect: (upload) => void intervals.connect(upload),
+  refresh: () => void intervals.sync(),
+  disconnect: () => void intervals.disconnect(),
+  upload: (files) => {
+    closeSheets();
+    myActivities.openPanel();
+    importMine(files);
+  },
+  stopUpload: () => intervals.stopUpload(),
+});
+menu.addSection(intervalsPanel.root);
+const intervals: IntervalsController = new IntervalsController({
+  map,
+  panel: intervalsPanel,
+  client: new IntervalsClient({ store: localStorage, session: sessionStorage }),
+  store: typeof indexedDB === 'undefined' ? new MemoryActivityStore<IntervalsActivity>() : new IdbActivityStore<IntervalsActivity>(indexedDB, INTERVALS_DB),
+  settings: localStorage,
+  show: { tracks: state.myTracks && state.sourceIntervals, heat: state.myHeat && state.sourceIntervals },
+  beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
+  confirm: confirmDialog,
+  onShare: () => shareView(),
+  onList: (current) => myActivities.openPanel(rowId('intervals', current)),
+  onChange: () => myActivities.render(),
+  onAttention: () => menu.setOpen(true),
+});
+map.on('style.load', () => intervals.applyToStyle());
+const linkedSources: Record<LinkedId, StravaController | IntervalsController> = { strava, intervals };
+/** Importa i file; chi importa vuole vedere le tracce, anche se le aveva spente. */
+function importMine(files: File[]): void {
+  setSource('file', true);
+  setMyShow('tracks', true);
+  sheet.setCardChecked('tracks', true);
+  void myActivities.import(files);
+}
 function setSource(source: SourceId, on: boolean): void {
   if (source === 'file') state.sourceFile = on;
-  else state.sourceStrava = on;
+  else if (source === 'strava') state.sourceStrava = on;
+  else state.sourceIntervals = on;
   save();
   myActivities.setSource(source, on);
 }
 // Le mie attività: elenco di tutte le fonti in un solo pannello. I file sono letti nel browser (Web Worker), salvati in IndexedDB, mai inviati.
 const myPanel = new MyActivitiesPanel(
   {
-    import: (files) => {
-      // Chi importa vuole vedere le tracce, anche se le aveva spente.
-      setSource('file', true);
-      setMyShow('tracks', true);
-      sheet.setCardChecked('tracks', true);
-      void myActivities.import(files);
-    },
+    import: importMine,
     fit: () => myActivities.fit(),
     clear: () => void myActivities.clear(),
     show: (id) => myActivities.show(id),
@@ -886,8 +923,9 @@ const myActivities = new MyActivitiesController({
   panel: myPanel,
   store: typeof indexedDB === 'undefined' ? new MemoryActivityStore() : new IdbActivityStore(),
   show: { tracks: state.myTracks, heat: state.myHeat },
-  sources: { file: state.sourceFile, strava: state.sourceStrava },
-  strava,
+  sources: { file: state.sourceFile, strava: state.sourceStrava, intervals: state.sourceIntervals },
+  linked: linkedSources,
+  onImported: (files, uploads) => void intervals.offerUpload(files, uploads),
   onShare: () => shareView(),
   onChange: () => {
     if (myCount !== myActivities.count) {
@@ -896,7 +934,7 @@ const myActivities = new MyActivitiesController({
     }
     chips.redraw();
   },
-  beforeLayer: () => [...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
+  beforeLayer: () => [...STRAVA_LAYER_IDS, ...INTERVALS_IDS.all, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id)),
   confirm: confirmDialog,
 });
 sourceChoices = () => myActivities.choices;
@@ -916,12 +954,8 @@ mapEl.addEventListener('drop', (e) => {
   if (!files.length) return;
   // Pannello aperto, per vedere avanzamento ed esito.
   myActivities.openPanel();
-  setSource('file', true);
-  setMyShow('tracks', true);
-  sheet.setCardChecked('tracks', true);
-  void myActivities.import(files);
+  importMine(files);
 });
-void strava.init();
 menu.addSection(offline.root);
 // Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
 // quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
@@ -1063,7 +1097,7 @@ const pistesShown = (): boolean => state.roads || state.imagerySet === RELIEF_SE
 function applyTrails(): void {
   for (const id of ALL_TRAIL_IDS) if (map.getLayer(id)) map.removeLayer(id);
   // Sotto le attività (importate e Strava) e i nomi.
-  const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
+  const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...INTERVALS_IDS.all, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
   // Gli archivi degli itinerari si aprono solo la prima volta che si accende lo scialpinismo.
   if (state.ski && skitoursUrl && !map.getSource(SKITOURS_SOURCE_ID)) map.addSource(SKITOURS_SOURCE_ID, skitoursSource(skitoursUrl));
   if (state.ski && skitourFrUrl && !map.getSource(SKITOUR_FR_SOURCE_ID)) map.addSource(SKITOUR_FR_SOURCE_ID, skitourFrSource(skitourFrUrl));
@@ -1080,7 +1114,7 @@ function applyTrails(): void {
 function applyAlpine(): void {
   if (state.alpine && alpineUrl && !map.getSource(ALPINE_SOURCE_ID)) {
     map.addSource(ALPINE_SOURCE_ID, alpineSource(alpineUrl));
-    const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
+    const before = [...MY_TRACKS_IDS.all, ...STRAVA_LAYER_IDS, ...INTERVALS_IDS.all, ...LABEL_LAYER_IDS].find((id) => map.getLayer(id));
     for (const l of alpineLayers(true)) map.addLayer(l, before);
   }
   for (const id of ALPINE_LAYER_IDS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', state.alpine ? 'visible' : 'none');
@@ -1103,7 +1137,7 @@ const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.
 
 /** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
 function shareView(): void {
-  const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack());
+  const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack() ?? intervals.selectedTrack());
   const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
     flags: { ...state, terrainDsm: state.terrain === 'dsm', contours: state.contours === 'on' },
@@ -1706,6 +1740,11 @@ const meteo: MeteoPanel = new MeteoPanel({
   },
 });
 app.append(meteo.root);
+
+// Solo ora: al ritorno dall'autorizzazione aprono il Menu, che chiude gli altri pannelli (meteo compreso, creato qui sopra).
+// Intervals.icu prima di Strava: toglie subito i suoi parametri dall'indirizzo.
+void intervals.init();
+void strava.init();
 
 // Punto, traccia o itinerario arrivati con il link.
 if (shared.extra?.pin) {

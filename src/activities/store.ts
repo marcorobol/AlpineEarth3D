@@ -6,9 +6,9 @@
  */
 import type { ImportedActivity } from './importer';
 
-export interface ActivityStore {
-  all(): Promise<ImportedActivity[]>;
-  putMany(list: ImportedActivity[]): Promise<void>;
+export interface ActivityStore<T extends ImportedActivity = ImportedActivity> {
+  all(): Promise<T[]>;
+  putMany(list: T[]): Promise<void>;
   delete(id: string): Promise<void>;
   clear(): Promise<void>;
 }
@@ -69,14 +69,17 @@ function done(tx: IDBTransaction): Promise<void> {
   });
 }
 
-export class IdbActivityStore implements ActivityStore {
+export class IdbActivityStore<T extends ImportedActivity = ImportedActivity> implements ActivityStore<T> {
   private db?: Promise<IDBDatabase>;
 
-  constructor(private readonly factory: IDBFactory = indexedDB) {}
+  constructor(
+    private readonly factory: IDBFactory = indexedDB,
+    private readonly name = DB_NAME,
+  ) {}
 
   private open(): Promise<IDBDatabase> {
     this.db ??= new Promise((res, rej) => {
-      const r = this.factory.open(DB_NAME, 1);
+      const r = this.factory.open(this.name, 1);
       r.onupgradeneeded = () => {
         if (!r.result.objectStoreNames.contains(STORE)) r.result.createObjectStore(STORE, { keyPath: 'id' });
       };
@@ -86,12 +89,12 @@ export class IdbActivityStore implements ActivityStore {
     return this.db;
   }
 
-  async all(): Promise<ImportedActivity[]> {
+  async all(): Promise<T[]> {
     const db = await this.open();
-    return req(db.transaction(STORE, 'readonly').objectStore(STORE).getAll() as IDBRequest<ImportedActivity[]>);
+    return req(db.transaction(STORE, 'readonly').objectStore(STORE).getAll() as IDBRequest<T[]>);
   }
 
-  async putMany(list: ImportedActivity[]): Promise<void> {
+  async putMany(list: T[]): Promise<void> {
     const db = await this.open();
     const tx = db.transaction(STORE, 'readwrite');
     const s = tx.objectStore(STORE);
@@ -115,12 +118,12 @@ export class IdbActivityStore implements ActivityStore {
 }
 
 /** In memoria: test e browser senza IndexedDB (le attività durano fino alla chiusura della pagina). */
-export class MemoryActivityStore implements ActivityStore {
-  readonly m = new Map<string, ImportedActivity>();
-  async all(): Promise<ImportedActivity[]> {
+export class MemoryActivityStore<T extends ImportedActivity = ImportedActivity> implements ActivityStore<T> {
+  readonly m = new Map<string, T>();
+  async all(): Promise<T[]> {
     return [...this.m.values()].map((a) => ({ ...a }));
   }
-  async putMany(list: ImportedActivity[]): Promise<void> {
+  async putMany(list: T[]): Promise<void> {
     for (const a of list) this.m.set(a.id, { ...a });
   }
   async delete(id: string): Promise<void> {

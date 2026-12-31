@@ -1,5 +1,12 @@
 # Changelog
 
+## Non rilasciato
+
+- Intervals.icu nel Menu (richiesta dell'utente, 2026-12-31): collegamento al profilo e attività come terza fonte di «Le mie attività», con dispositivo e collegamento all'originale. Tutto dal browser (OAuth con PKCE), senza Worker.
+- Caricamento su Intervals.icu dei file importati, anche in blocco dall'archivio di Strava: dopo conferma, senza le attività già presenti alla stessa ora (± 2 minuti), con pulsante per interrompere. Le attività presenti sia come file sia su Intervals.icu si disegnano una volta sola, e il loro percorso non si riscarica.
+- Se da Intervals.icu non arrivano tracce, Menu e «Le mie attività» dicono perché (profilo vuoto, attività da Strava, senza percorso GPS), anche dopo un ricaricamento.
+- Limiti: collegamento con un account vero riuscito (confermato dall'utente, 2026-12-31); lettura e caricamento verificati solo con risposte simulate; le attività arrivate a Intervals.icu da Strava non si possono leggere; quelle importate prima di collegarsi vanno riscelte per caricarle (qui si conserva solo la traccia semplificata); lo sport su Intervals.icu è quello scritto nel file, non quello di activities.csv.
+
 ## 0.19.0 — 2026-12-31
 
 - Tempo significativo di ICON 2I più veloce e leggero (2026-12-31): il Worker prepara riquadri di 2° × 1,5°, e per le viste larghe una versione a 10 km delle Alpi (scelta dell'utente: meno traffico con connessioni deboli, qualche dettaglio in meno da lontano); se non risponde si leggono i file.
