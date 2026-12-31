@@ -85,7 +85,8 @@ export function registerPhaseProtocol(dem: HdDem): void {
       // Quanto la tessera è ingrandita a schermo (da 1 a 2): le più lontane nelle viste inclinate restano in scala col terreno.
       paintDots(ctx, f, z, x, y, 2 ** Math.min(1, Math.max(0, zoom - z)));
     }
-    return { data: await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer() };
+    // L'immagine così com'è: comprimerla in PNG, per poi decomprimerla subito, era la parte più lenta del cambio d'ora.
+    return { data: canvas.transferToImageBitmap() };
   });
 }
 

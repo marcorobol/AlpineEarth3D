@@ -6,6 +6,7 @@
 - Caricamento su Intervals.icu dei file importati, anche in blocco dall'archivio di Strava: dopo conferma, senza le attività già presenti alla stessa ora (± 2 minuti), con pulsante per interrompere. Le attività presenti sia come file sia su Intervals.icu si disegnano una volta sola, e il loro percorso non si riscarica.
 - Se da Intervals.icu non arrivano tracce, Menu e «Le mie attività» dicono perché (profilo vuoto, attività da Strava, senza percorso GPS), anche dopo un ricaricamento.
 - Limiti: collegamento con un account vero riuscito (confermato dall'utente, 2026-12-31); lettura e caricamento verificati solo con risposte simulate; le attività arrivate a Intervals.icu da Strava non si possono leggere; quelle importate prima di collegarsi vanno riscelte per caricarle (qui si conserva solo la traccia semplificata); lo sport su Intervals.icu è quello scritto nel file, non quello di activities.csv.
+- Meteo «Significativo», cambio d'ora più rapido (2026-12-31): le tessere passano alla mappa come immagini, senza compressione PNG. In Chromium senza GPU, vista inclinata (8 tessere): da 429 a 197 ms; con la CPU rallentata 4 volte da 1125 a 665 ms; mappa identica al pixel. Non misurato su un telefono vero.
 
 ## 0.19.0 — 2026-12-31
 
