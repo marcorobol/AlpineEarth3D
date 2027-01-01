@@ -22,11 +22,11 @@ describe('credits of the sources in view', () => {
     const s = short([11.78, 46.47, 11.84, 46.5], 15);
     expect(s).not.toContain('swisstopo');
     expect(s).not.toContain('IGN');
-    expect(s).not.toContain('Bayer. Vermessungsverwaltung');
+    expect(s).not.toContain('Bayern');
     expect(s).toContain('AGEA');
     expect(s).toContain('Mapterhorn');
     expect(s).toContain('OpenStreetMap');
-    expect(s.some((x) => /^EOxCloudless by EOX \(Copernicus Sentinel 2024\)$/.test(x))).toBe(true);
+    expect(s).toContain('EOX · Copernicus');
     // la ricerca è nell'elenco completo, non nella riga breve; le fonti tra parentesi di Mapterhorn non contano
     expect(s.join(' ')).not.toMatch(/Photon|TINITALY/);
   });
@@ -52,7 +52,7 @@ describe('composite terrain credit', () => {
     ]);
     const at = (bounds: [number, number, number, number]) => shortCredits(activeAttributions(parts, { bounds, zoom: 14 })).map((c) => c.text);
     expect(at([7.7, 45.98, 7.8, 46.05])).toEqual(['Mapterhorn']);
-    expect(at([11.78, 46.47, 11.84, 46.5])).toEqual(['Prov. Bolzano', 'PAT Trento', 'Mapterhorn']);
+    expect(at([11.78, 46.47, 11.84, 46.5])).toEqual(['Prov. BZ', 'PAT', 'Mapterhorn']);
   });
 
   it('ski touring sources: only the site name in the short line', () => {
@@ -61,7 +61,7 @@ describe('composite terrain credit', () => {
       'Uscite: <a href="https://www.camptocamp.org">Camptocamp.org</a> e autori (CC BY-NC-ND)',
       '<a href="https://skitour.fr">skitour.fr</a> e autori, topo di scialpinismo (<a href="x">CC BY-SA 4.0</a>, tracce semplificate)',
     ]).map((x) => x.text);
-    expect(c).toEqual(['Camptocamp.org', 'skitour.fr']);
+    expect(c).toEqual(['Camptocamp', 'skitour.fr']);
   });
 
   it('dated Sentinel-2 and EOxCloudless together: one name', () => {
@@ -69,7 +69,7 @@ describe('composite terrain credit', () => {
       'Contains modified <a href="https://dataspace.copernicus.eu">Copernicus Data Space</a> Sentinel-2 data',
       '<a href="https://cloudless.eox.at">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)',
     ]).map((x) => x.text);
-    expect(c).toEqual(['EOxCloudless by EOX (2024) e Copernicus Sentinel-2']);
+    expect(c).toEqual(['EOX · Copernicus']);
   });
 });
 

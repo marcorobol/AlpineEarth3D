@@ -119,28 +119,29 @@ const OSM: ShortCredit = { text: 'OpenStreetMap', href: 'https://www.openstreetm
 
 /** Nome breve per ogni titolare; il testo tra parentesi (fonti di un mosaico, licenze) non conta. */
 const RULES: { test: RegExp; credit: (full: string) => ShortCredit }[] = [
-  { test: /EOxCloudless/, credit: (full) => ({ text: `EOxCloudless by EOX (Copernicus Sentinel ${/data (\d{4})/.exec(full)?.[1] ?? ''})`.replace(' )', ')') }) },
-  { test: /Copernicus Data Space/, credit: () => ({ text: 'Copernicus Sentinel-2' }) },
+  // Nella riga breve i nomi più corti che dicono ancora di chi è; testi completi e licenze nell'elenco.
+  { test: /EOxCloudless/, credit: () => ({ text: 'EOX · Copernicus' }) },
+  { test: /Copernicus Data Space/, credit: () => ({ text: 'Copernicus' }) },
   { test: /AGEA/, credit: () => ({ text: 'AGEA' }) },
-  { test: /Bolzano/, credit: () => ({ text: 'Prov. Bolzano' }) },
-  { test: /Trento|\bPAT\b/, credit: () => ({ text: 'PAT Trento' }) },
+  { test: /Bolzano/, credit: () => ({ text: 'Prov. BZ' }) },
+  { test: /Trento|\bPAT\b/, credit: () => ({ text: 'PAT' }) },
   { test: /swisstopo/, credit: () => ({ text: 'swisstopo' }) },
   { test: /basemap\.at/, credit: () => ({ text: 'basemap.at' }) },
-  { test: /Bayerische Vermessungsverwaltung/, credit: () => ({ text: 'Bayer. Vermessungsverwaltung' }) },
+  { test: /Bayerische Vermessungsverwaltung/, credit: () => ({ text: 'Bayern' }) },
   { test: /IGN/, credit: () => ({ text: 'IGN' }) },
   { test: /Mapterhorn/, credit: () => ({ text: 'Mapterhorn' }) },
   { test: /\bEsri\b/, credit: () => ({ text: 'Powered by Esri (Vantor, Earthstar Geographics)', href: 'https://www.esri.com' }) },
   { test: /Kartverket/, credit: () => ({ text: 'Kartverket' }) },
-  { test: /Copernicus Land Monitoring/, credit: () => ({ text: 'Copernicus Land Monitoring' }) },
+  { test: /Copernicus Land Monitoring/, credit: () => ({ text: 'Copernicus' }) },
   { test: /Open-Meteo/, credit: () => ({ text: 'Open-Meteo.com', href: 'https://open-meteo.com' }) },
   { test: /OpenFreeMap/, credit: () => ({ text: 'OpenFreeMap' }) },
   { test: /OpenMapTiles/, credit: () => ({ text: 'OpenMapTiles' }) },
   { test: /OpenStreetMap/, credit: () => OSM },
   // Itinerari e uscite: solo il sito nella riga breve; autori e licenze nell'elenco completo.
-  { test: /Camptocamp/, credit: () => ({ text: 'Camptocamp.org', href: 'https://www.camptocamp.org' }) },
+  { test: /Camptocamp/, credit: () => ({ text: 'Camptocamp', href: 'https://www.camptocamp.org' }) },
   // Itinerari dei club alpini: la licenza CC BY-ND chiede il titolare in vista.
   { test: /ÖAV/, credit: () => ({ text: 'ÖAV, DAV, AVS' }) },
-  { test: /Petzl/, credit: () => ({ text: 'Petzl Foundation' }) },
+  { test: /Petzl/, credit: () => ({ text: 'Petzl' }) },
   { test: /skitour\.fr/, credit: () => ({ text: 'skitour.fr', href: 'https://skitour.fr' }) },
 ];
 
@@ -166,13 +167,8 @@ export function shortCredits(attributions: string[]): ShortCredit[] {
     if (hits.length) hits.forEach((r) => add(r.credit(full)));
     else add({ text: main.length > 40 ? `${main.slice(0, 39)}…` : main });
   }
-  // Sentinel-2 del giorno ed EOxCloudless insieme: un solo nome, senza ripetere "Copernicus Sentinel".
-  const s2 = out.findIndex((c) => c.text === 'Copernicus Sentinel-2');
-  const eox = out.find((c) => c.text.startsWith('EOxCloudless'));
-  if (s2 >= 0 && eox) {
-    const year = /(\d{4})\)$/.exec(eox.text)?.[1];
-    eox.text = `EOxCloudless by EOX${year ? ` (${year})` : ''} e Copernicus Sentinel-2`;
-    out.splice(s2, 1);
-  }
+  // «EOX · Copernicus» dice già Copernicus.
+  const alone = out.findIndex((c) => c.text === 'Copernicus');
+  if (alone >= 0 && out.some((c) => c.text === 'EOX · Copernicus')) out.splice(alone, 1);
   return out;
 }

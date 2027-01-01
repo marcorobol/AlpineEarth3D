@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Riga delle fonti più corta in tutte le viste (richiesta dell'utente, 2027-01-02): «EOX · Copernicus», «Prov. BZ», «PAT», «Bayern», «Camptocamp», «Petzl»; testi completi e licenze nell'elenco a un tocco.
 - Pannello registrazione: grafico della quota lungo il percorso, con minimo e massimo.
 - Registrazioni conservate complete: dal pannello si esportano in GPX o si caricano su Intervals.icu e Strava (con conferma). Il collegamento Strava chiede anche la scrittura; chi era già collegato deve ricollegarsi.
 - Registrazione (richiesta dell'utente, 2027-01-02): il tasto apre il pannello senza avviare («Avvia» dentro); mentre registra è un punto rosso che lampeggia piano; sul telefono il pannello copre le fonti, come Menu e Livelli.
