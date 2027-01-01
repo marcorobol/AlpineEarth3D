@@ -43,6 +43,10 @@ public class RecorderService extends Service implements LocationListener {
 
     static final String START = "start";
     static final String STOP = "stop";
+    /** Invia subito (appena creata la diretta). */
+    static final String SEND = "send";
+    /** In diretta un punto ogni tanto basta (il file li tiene tutti): consuma meno batteria, rete e quote del server. */
+    private static final long LIVE_EVERY_MS = 15_000;
     static final String PREFS = "recorder";
     static final String TRACK = "traccia.csv";
     private static final String CHANNEL = "registrazione";
@@ -71,7 +75,10 @@ public class RecorderService extends Service implements LocationListener {
             stopSelf();
             return START_NOT_STICKY;
         }
-        if (uploader != null) return START_STICKY;
+        if (uploader != null) {
+            if (intent != null && SEND.equals(intent.getAction())) uploader.execute(this::upload);
+            return START_STICKY;
+        }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             stopSelf();
             return START_NOT_STICKY;
@@ -94,7 +101,7 @@ public class RecorderService extends Service implements LocationListener {
         // Un punto ogni 5 secondi e almeno 5 metri.
         getSystemService(LocationManager.class).requestLocationUpdates(LocationManager.GPS_PROVIDER, 5_000L, 5f, this);
         uploader = Executors.newSingleThreadScheduledExecutor();
-        uploader.scheduleWithFixedDelay(this::upload, 10, 60, TimeUnit.SECONDS);
+        uploader.scheduleWithFixedDelay(this::upload, 10, 30, TimeUnit.SECONDS);
         return START_STICKY;
     }
 
@@ -141,26 +148,38 @@ public class RecorderService extends Service implements LocationListener {
         try {
             while (true) {
                 int sent = prefs().getInt("sent", 0);
-                List<String> points = read(new File(getFilesDir(), TRACK), sent, BATCH);
-                if (points.isEmpty()) return;
-                HttpURLConnection connection = (HttpURLConnection) new URL(url + "/live/points").openConnection();
-                connection.setRequestMethod("POST");
-                connection.setRequestProperty("Authorization", "Bearer " + key);
-                connection.setRequestProperty("Content-Type", "application/json");
-                connection.setConnectTimeout(20_000);
-                connection.setReadTimeout(20_000);
-                connection.setDoOutput(true);
-                try (OutputStream out = connection.getOutputStream()) {
-                    out.write(("[" + String.join(",", points) + "]").getBytes(StandardCharsets.UTF_8));
+                List<String> lines = read(new File(getFilesDir(), TRACK), sent, BATCH);
+                if (lines.isEmpty()) return;
+                long last = prefs().getLong("lastSent", 0);
+                List<String> points = new ArrayList<>();
+                for (String point : lines) {
+                    long time = Long.parseLong(point.substring(1, point.indexOf(',')));
+                    if (time - last < LIVE_EVERY_MS) continue;
+                    points.add(point);
+                    last = time;
                 }
-                int status = connection.getResponseCode();
-                connection.disconnect();
-                if (status != 200) return;
-                prefs().edit().putInt("sent", sent + points.size()).apply();
-                if (points.size() < BATCH) return;
+                if (!points.isEmpty()) {
+                    HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+                    connection.setRequestMethod("POST");
+                    connection.setRequestProperty("Authorization", "Bearer " + key);
+                    connection.setRequestProperty("Content-Type", "application/json");
+                    connection.setConnectTimeout(20_000);
+                    connection.setReadTimeout(20_000);
+                    connection.setDoOutput(true);
+                    try (OutputStream out = connection.getOutputStream()) {
+                        out.write(("[" + String.join(",", points) + "]").getBytes(StandardCharsets.UTF_8));
+                    }
+                    int status = connection.getResponseCode();
+                    connection.disconnect();
+                    // Diretta scaduta o interrotta: si smette di inviare.
+                    if (status == 404 || status == 401) prefs().edit().putString("url", "").apply();
+                    if (status != 200) return;
+                }
+                prefs().edit().putInt("sent", sent + lines.size()).putLong("lastSent", last).apply();
+                if (lines.size() < BATCH) return;
             }
         } catch (IOException e) {
-            // Senza segnale: si riprova tra un minuto.
+            // Senza segnale: si riprova al prossimo giro.
         }
     }
 

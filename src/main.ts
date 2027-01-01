@@ -1,7 +1,10 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
-import { liveSection, LiveView } from './live/panel';
+import { App as NativeApp } from '@capacitor/app';
+import { LiveView } from './live/panel';
+import { liveIdFrom } from './config/appLinks';
+import { showWelcome } from './ui/invite';
 import { canRecord, recorderCard } from './native/recorder';
 import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
@@ -969,8 +972,6 @@ mapEl.addEventListener('drop', (e) => {
   importMine(files);
 });
 menu.addSection(offline.root);
-// Traccia in diretta: chi trasmette, dal Menu; chi guarda è più sotto, quando c'è la fascia in basso.
-menu.addSection(liveSection(WORKER_URL));
 // Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
 // quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
 if (import.meta.env.DEV)
@@ -998,6 +999,8 @@ map.on('moveend', updateSheetView);
 updateSheetView();
 void registerServiceWorker();
 announceRelease(__APP_VERSION__, returning, __APP_REPO__);
+// Alla prima visita, il benvenuto; non a chi apre la diretta di qualcuno o usa l'app Android.
+if (!returning && !liveIdFrom(location.search) && !canRecord()) showWelcome();
 if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
 offerInstall();
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
@@ -1719,8 +1722,17 @@ if (canRecord()) document.querySelector('.bottom-tools')!.append(recorderCard(ma
 // Chi guarda una traccia in diretta apre `?live=<id>`.
 const liveView = new LiveView(map, WORKER_URL);
 document.querySelector('.bottom-tools')!.append(liveView.card);
-const liveId = /^[0-9a-f]{32}$/.exec(new URLSearchParams(location.search).get('live') ?? '')?.[0];
+const liveId = liveIdFrom(location.search);
 if (liveId) map.once('load', () => liveView.open(liveId));
+// Nell'app Android il link condiviso arriva dal sistema, all'avvio o con l'app già aperta.
+if (canRecord()) {
+  const follow = (url?: string): void => {
+    const id = url ? liveIdFrom(url) : null;
+    if (id) liveView.open(id);
+  };
+  void NativeApp.addListener('appUrlOpen', (e) => follow(e.url));
+  map.once('load', () => void NativeApp.getLaunchUrl().then((l) => follow(l?.url)));
+}
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
 

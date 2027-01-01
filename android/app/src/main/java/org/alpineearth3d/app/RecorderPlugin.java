@@ -57,10 +57,18 @@ public class RecorderPlugin extends Plugin {
             File track = new File(getContext().getFilesDir(), RecorderService.TRACK);
             // L'uscita precedente resta in un file a parte.
             if (track.exists() && !track.renameTo(new File(getContext().getFilesDir(), "precedente.csv"))) track.delete();
-            prefs().edit().putInt("sent", 0).apply();
+            // Ogni uscita parte senza diretta.
+            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").apply();
         }
-        prefs().edit().putString("url", call.getString("url", "")).putString("key", call.getString("key", "")).apply();
         ContextCompat.startForegroundService(getContext(), new Intent(getContext(), RecorderService.class).setAction(RecorderService.START));
+        call.resolve();
+    }
+
+    /** Accende (o spegne, con url vuoto) l'invio in diretta, dall'inizio dell'uscita. */
+    @PluginMethod
+    public void live(PluginCall call) {
+        prefs().edit().putString("url", call.getString("url", "")).putString("key", call.getString("key", "")).putInt("sent", 0).putLong("lastSent", 0).apply();
+        if (prefs().getBoolean("recording", false)) getContext().startService(new Intent(getContext(), RecorderService.class).setAction(RecorderService.SEND));
         call.resolve();
     }
 

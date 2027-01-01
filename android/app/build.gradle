@@ -7,14 +7,20 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// Chiave di firma e indirizzo del Worker stanno fuori dal repository.
+def signing = new Properties()
+def signingFile = new File(System.getenv('ALPINE_SIGNING') ?: "${System.getProperty('user.home')}/alpine-earth-firma/gradle.properties")
+if (signingFile.exists()) signingFile.withInputStream { signing.load(it) }
+
 android {
     namespace = "org.alpineearth3d.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "org.alpineearth3d.app"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode 2
+        versionName new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+        manifestPlaceholders = [workerHost: signing.getProperty('workerHost', 'worker.invalid')]
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,10 +28,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (signing.containsKey('storeFile')) {
+                storeFile file(signing.getProperty('storeFile'))
+                storePassword new File(storeFile.parentFile, 'password.txt').text
+                keyAlias 'alpineearth'
+                keyPassword storePassword
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            minifyEnabled false
+            if (signing.containsKey('storeFile')) signingConfig signingConfigs.release
         }
     }
 }

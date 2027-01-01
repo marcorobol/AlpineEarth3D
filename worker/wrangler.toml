@@ -9,6 +9,9 @@ compatibility_date = "2026-12-01"
 "@openmeteo/file-format-wasm" = "./omWasm.ts"
 
 [vars]
+# App web a cui portano i link della diretta, e certificato dell'app Android che li può aprire (pubblico).
+APP_URL = "https://marcorobol.github.io/AlpineEarth3D/"
+APP_CERT_SHA256 = "E1:54:A3:62:E3:85:10:62:37:65:6D:A2:25:A5:6B:60:53:F4:38:46:F4:14:2C:A4:BC:28:54:F2:E2:83:A3:F8"
 # localhost:8787: origine dichiarata dal proxy di Vite verso `wrangler dev --remote` (vite.config.ts, workerTarget).
 ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:4173,http://localhost:8787,https://localhost"
 
@@ -17,7 +20,6 @@ ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127
 #   npx wrangler r2 object put alpine-earth-dem/tn-dsm-05.pmtiles --file data/tiles/tn-dsm-05.pmtiles --remote --config worker/wrangler.toml
 # (wrangler carica al più 315 MB per file; oltre serve il caricamento multiparte: rclone o l'API S3 di R2).
 # Traccia in diretta (worker/live.ts): punti e link in un Durable Object con SQLite (piano gratuito).
-# Chiave per scrivere: npx wrangler secret put LIVE_KEY --config worker/wrangler.toml
 [[durable_objects.bindings]]
 name = "LIVE"
 class_name = "LiveTracks"

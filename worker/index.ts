@@ -34,7 +34,7 @@ export default {
     if (path.startsWith('/c2c/')) return handleC2c(req, env);
     if (path === '/stations') return handleStations(req, env);
     if (path === '/tn-snow') return handleTnSnow(req, env);
-    if (path.startsWith('/live/')) return handleLive(req, env);
+    if (path.startsWith('/live/') || path.startsWith('/l/') || path === '/.well-known/assetlinks.json') return handleLive(req, env);
     return handlePat(req, env);
   },
 };

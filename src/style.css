@@ -2462,13 +2462,23 @@ body:has(.route-card:not([hidden])) .winter-panel { display: none; }
 .winter-more { gap: 4px; }
 .winter-slot .avalanche-legend { font-size: 10.5px; }
 
-/* Traccia in diretta: scheda di chi guarda e sezione del Menu. */
+/* Traccia in diretta: scheda di chi guarda. */
 .live-card[hidden] { display: none; }
-.live-section .snow-detail { margin: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
-.live-key { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid rgba(29, 42, 54, 0.25); border-radius: var(--r-s); font: inherit; font-size: 16px; }
 
 /* Registrazione (solo app Android). */
 .record-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .record-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-s); background: #d2186b; color: #fff; font: inherit; font-size: 14px; font-weight: 700; }
 .record-card .snow-detail { flex-basis: 100%; }
 .record-card .snow-detail:empty { display: none; }
+.record-live { min-height: 40px; padding: 0 12px; border: 1px solid rgba(29, 42, 54, 0.25); border-radius: var(--r-s); background: none; font: inherit; font-size: 13px; font-weight: 600; }
+.record-live[hidden] { display: none; }
+
+/* Benvenuto e condivisione dell'app. */
+.invite { text-align: center; }
+.invite-logo { border-radius: 16px; }
+.invite h2 { margin: 10px 0; }
+.invite-qr { width: 200px; margin: 0 auto; padding: 6px; border-radius: var(--r-s); background: #fff; }
+.invite-qr svg { display: block; width: 100%; height: auto; }
+.invite-link { font-size: 13px; overflow-wrap: anywhere; }
+.invite .confirm-actions { justify-content: center; flex-wrap: wrap; }
+.invite-note { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--notte-2); }

@@ -4,19 +4,31 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type * as maplibregl from 'maplibre-gl';
+import { Share } from '@capacitor/share';
 import { drawTrack } from '../live/draw';
-import { LIVE_KEY } from '../live/panel';
 import { lengthKm, segments, type LivePoint } from '../live/track';
 import { h } from '../ui/dom';
 
 interface RecorderPlugin {
-  start(o: { url: string; key: string }): Promise<void>;
+  start(): Promise<void>;
+  live(o: { url: string; key: string }): Promise<void>;
   stop(): Promise<void>;
   status(): Promise<{ recording: boolean; sent: number; points: LivePoint[] }>;
 }
 
 const Recorder = registerPlugin<RecorderPlugin>('Recorder');
-const SHARE = 'ae3d-record-share';
+const SESSION = 'ae3d-live-session';
+
+interface Session {
+  id: string;
+  token: string;
+  until: number;
+}
+
+const session = (): Session | null => {
+  const s = JSON.parse(localStorage.getItem(SESSION) ?? 'null') as Session | null;
+  return s && s.until > Date.now() ? s : null;
+};
 
 export const canRecord = (): boolean => Capacitor.isNativePlatform();
 
@@ -35,9 +47,9 @@ const duration = (ms: number): string => `${Math.floor(ms / 3_600_000)}:${String
 export function recorderCard(map: maplibregl.Map, workerUrl: string | undefined, save: (file: File) => void): HTMLElement {
   const status = h('span', { class: 'snow-detail' });
   const button = h('button', { type: 'button', class: 'record-btn' }, ['● Registra']);
-  const share = h('input', { type: 'checkbox', checked: localStorage.getItem(SHARE) === '1' });
-  share.addEventListener('change', () => localStorage.setItem(SHARE, share.checked ? '1' : '0'));
-  const card = h('section', { class: 'snow-legend record-card', 'aria-label': 'Registrazione' }, [button, h('label', { class: 'winter-toggle' }, [share, 'In diretta']), status]);
+  const share = h('button', { type: 'button', class: 'record-live' }, ['Condividi in diretta']);
+  const stopLive = h('button', { type: 'button', class: 'record-live', hidden: true }, ['Interrompi diretta']);
+  const card = h('section', { class: 'snow-legend record-card', 'aria-label': 'Registrazione' }, [button, share, stopLive, status]);
   let recording = false;
   let timer = 0;
   const refresh = async (): Promise<void> => {
@@ -45,34 +57,60 @@ export function recorderCard(map: maplibregl.Map, workerUrl: string | undefined,
     const s = await Recorder.status();
     recording = s.recording;
     button.textContent = recording ? '■ Ferma' : '● Registra';
-    share.disabled = recording;
+    share.hidden = !recording;
+    stopLive.hidden = !recording || !session();
     if (!recording) return;
     const last = s.points.at(-1);
-    const live = share.checked ? ` · inviati ${Math.min(s.sent, s.points.length)}/${s.points.length}` : '';
-    status.textContent = last ? `${duration(last[0] - s.points[0][0])} · ${lengthKm(s.points).toFixed(1).replace('.', ',')} km${live}` : 'Aspetto il GPS…';
+    status.textContent = last ? `${duration(last[0] - s.points[0][0])} · ${lengthKm(s.points).toFixed(1).replace('.', ',')} km${session() ? ' · in diretta' : ''}` : 'Aspetto il GPS…';
     if (last) drawTrack(map, 'record-track', s.points, '#d2186b');
     timer = window.setTimeout(() => void refresh(), 5000);
   };
-  const toggle = async (): Promise<void> => {
+  const act = async (action: () => Promise<void>): Promise<void> => {
     try {
-      if (!recording) {
-        const key = share.checked ? (localStorage.getItem(LIVE_KEY) ?? '') : '';
-        if (share.checked && !key) return void (status.textContent = 'Per la diretta metti la chiave nel Menu.');
-        await Recorder.start({ url: share.checked ? (workerUrl ?? '') : '', key });
-      } else {
-        await Recorder.stop();
-        const { points } = await Recorder.status();
-        const name = `Uscita del ${new Date().toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
-        if (points.length > 1) save(new File([gpx(points, name)], `${name}.gpx`, { type: 'application/gpx+xml' }));
-        status.textContent = points.length > 1 ? 'Salvata in «Le mie attività».' : 'Nessun punto registrato.';
-      }
-      // Il servizio parte o si ferma un attimo dopo.
-      window.setTimeout(() => void refresh(), 800);
+      await action();
     } catch (e) {
       status.textContent = e instanceof Error ? e.message : String(e);
     }
+    // Il servizio parte o si ferma un attimo dopo.
+    window.setTimeout(() => void refresh(), 800);
   };
-  button.addEventListener('click', () => void toggle());
+  const toggle = async (): Promise<void> => {
+    if (!recording) {
+      // Ogni uscita ha la sua diretta, solo se la si chiede.
+      localStorage.removeItem(SESSION);
+      return Recorder.start();
+    }
+    await Recorder.stop();
+    const { points } = await Recorder.status();
+    const name = `Uscita del ${new Date().toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    if (points.length > 1) save(new File([gpx(points, name)], `${name}.gpx`, { type: 'application/gpx+xml' }));
+    status.textContent = points.length > 1 ? 'Salvata in «Le mie attività».' : 'Nessun punto registrato.';
+  };
+  const goLive = async (): Promise<void> => {
+    if (!workerUrl) throw new Error('Diretta non disponibile.');
+    let s = session();
+    if (!s) {
+      const res = await fetch(`${workerUrl}/live/session`, { method: 'POST', signal: AbortSignal.timeout(20_000) });
+      if (res.status === 429) throw new Error('Troppe dirette in corso: riprova più tardi.');
+      if (!res.ok) throw new Error('Serve la connessione per creare la diretta.');
+      s = (await res.json()) as Session;
+      localStorage.setItem(SESSION, JSON.stringify(s));
+      await Recorder.live({ url: `${workerUrl}/live/session/${s.id}/points`, key: s.token });
+    }
+    // Chiudere il foglio di condivisione non è un errore.
+    await Share.share({ title: 'Seguimi in diretta', url: `${workerUrl}/l/${s.id}` }).catch(() => undefined);
+  };
+  const end = async (): Promise<void> => {
+    const s = session();
+    if (!s) return;
+    const res = await fetch(`${workerUrl}/live/session/${s.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(20_000) });
+    if (!res.ok && res.status !== 404) throw new Error('Non riuscito: la diretta è ancora attiva.');
+    await Recorder.live({ url: '', key: '' });
+    localStorage.removeItem(SESSION);
+  };
+  button.addEventListener('click', () => void act(toggle));
+  share.addEventListener('click', () => void act(goLive));
+  stopLive.addEventListener('click', () => void act(end));
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void refresh();
   });
