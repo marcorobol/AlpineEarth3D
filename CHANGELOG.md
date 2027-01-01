@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Registrazione ridisegnata (richiesta dell'utente, 2027-01-01): tasto quadrato tra posizione e condividi, che diventa «pausa» e riapre il pannello; tempo, km, salita, quota, velocità; pausa; «Fine» da tenere premuto. Nel server di sviluppo `?registra` la prova con un percorso finto.
+
 ## 0.23.1 — 2027-01-01
 
 - Link della diretta più corto e riconoscibile: Worker «segui» e codice di 12 caratteri (richiesta dell'utente, 2027-01-01); i link precedenti restano validi.

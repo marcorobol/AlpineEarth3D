@@ -1,7 +1,7 @@
 /** Traccia in diretta: punti e loro lettura, codice puro usato dall'app e dal Worker (worker/live.ts). */
 
-/** [istante (ms), lat, lon, quota (m) o null] */
-export type LivePoint = [number, number, number, number | null];
+/** [istante (ms), lat, lon, quota (m) o null, 1 se è il primo dopo una pausa] */
+export type LivePoint = [number, number, number, number | null, 1?];
 
 /** Oltre questa distanza di tempo tra due punti la linea non si unisce: è un'altra uscita o una pausa lunga. */
 export const GAP_MS = 2 * 3_600_000;
@@ -13,11 +13,36 @@ export function validPoint(lat: unknown, lon: unknown, time: unknown, alt: unkno
   return [time, lat, lon, ok(alt) && alt > -500 && alt < 9000 ? Math.round(alt) : null];
 }
 
+const newSegment = (points: readonly LivePoint[], i: number): boolean => i === 0 || points[i][4] === 1 || points[i][0] - points[i - 1][0] > GAP_MS;
+
+/** Tempo registrato, senza pause. */
+export function movingMs(points: readonly LivePoint[]): number {
+  let ms = 0;
+  for (let i = 1; i < points.length; i++) if (!newSegment(points, i)) ms += points[i][0] - points[i - 1][0];
+  return ms;
+}
+
+/** Metri saliti: si conta da 5 m in su, perché la quota del GPS trema di qualche metro. */
+export function ascentM(points: readonly LivePoint[]): number {
+  let up = 0;
+  let base: number | null = null;
+  points.forEach((p, i) => {
+    const alt = p[3];
+    if (alt === null) return;
+    if (base === null || newSegment(points, i)) base = alt;
+    else if (alt - base >= 5) {
+      up += alt - base;
+      base = alt;
+    } else if (base - alt >= 5) base = alt;
+  });
+  return up;
+}
+
 /** I tratti continui, come coordinate [lon, lat]. */
 export function segments(points: readonly LivePoint[]): [number, number][][] {
   const out: [number, number][][] = [];
   points.forEach((p, i) => {
-    if (i === 0 || p[0] - points[i - 1][0] > GAP_MS) out.push([]);
+    if (newSegment(points, i)) out.push([]);
     out.at(-1)!.push([p[2], p[1]]);
   });
   return out;

@@ -58,7 +58,7 @@ public class RecorderPlugin extends Plugin {
             // L'uscita precedente resta in un file a parte.
             if (track.exists() && !track.renameTo(new File(getContext().getFilesDir(), "precedente.csv"))) track.delete();
             // Ogni uscita parte senza diretta.
-            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").apply();
+            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").putBoolean("paused", false).putBoolean("break", false).apply();
         }
         ContextCompat.startForegroundService(getContext(), new Intent(getContext(), RecorderService.class).setAction(RecorderService.START));
         call.resolve();
@@ -70,6 +70,22 @@ public class RecorderPlugin extends Plugin {
         prefs().edit().putString("url", call.getString("url", "")).putString("key", call.getString("key", "")).putInt("sent", 0).putLong("lastSent", 0).apply();
         if (prefs().getBoolean("recording", false)) getContext().startService(new Intent(getContext(), RecorderService.class).setAction(RecorderService.SEND));
         call.resolve();
+    }
+
+    @PluginMethod
+    public void pause(PluginCall call) {
+        command(RecorderService.PAUSE);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void resume(PluginCall call) {
+        command(RecorderService.RESUME);
+        call.resolve();
+    }
+
+    private void command(String action) {
+        if (prefs().getBoolean("recording", false)) getContext().startService(new Intent(getContext(), RecorderService.class).setAction(action));
     }
 
     @PluginMethod
@@ -85,6 +101,7 @@ public class RecorderPlugin extends Plugin {
             JSArray points = new JSArray("[" + String.join(",", RecorderService.read(new File(getContext().getFilesDir(), RecorderService.TRACK), 0, 100_000)) + "]");
             JSObject out = new JSObject();
             out.put("recording", prefs().getBoolean("recording", false));
+            out.put("paused", prefs().getBoolean("paused", false));
             out.put("sent", prefs().getInt("sent", 0));
             out.put("points", points);
             call.resolve(out);

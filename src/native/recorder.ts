@@ -1,23 +1,29 @@
 /**
- * Registrazione nell'app Android (android/…/RecorderService.java): il tasto «Registra», la traccia sulla mappa mentre
- * cresce e, alla fine, il salvataggio in «Le mie attività». Nel browser non compare.
+ * Registrazione della traccia nell'app Android (android/…/RecorderService.java): un tasto nella colonna dei comandi
+ * avvia e apre il pannello con tempo, distanza e dislivello; chiuso il pannello la registrazione continua e lo stesso
+ * tasto, ora «pausa», lo riapre. Nel browser non compare (se non in sviluppo, con una registrazione finta).
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
-import type * as maplibregl from 'maplibre-gl';
 import { Share } from '@capacitor/share';
+import type * as maplibregl from 'maplibre-gl';
 import { drawTrack } from '../live/draw';
-import { lengthKm, segments, type LivePoint } from '../live/track';
-import { h } from '../ui/dom';
+import { ascentM, lengthKm, movingMs, segments, type LivePoint } from '../live/track';
+import { h, svg } from '../ui/dom';
+import { ICON } from '../ui/icons';
 
-interface RecorderPlugin {
+export interface RecorderPlugin {
   start(): Promise<void>;
-  live(o: { url: string; key: string }): Promise<void>;
+  pause(): Promise<void>;
+  resume(): Promise<void>;
   stop(): Promise<void>;
-  status(): Promise<{ recording: boolean; sent: number; points: LivePoint[] }>;
+  live(o: { url: string; key: string }): Promise<void>;
+  status(): Promise<{ recording: boolean; paused: boolean; sent: number; points: LivePoint[] }>;
 }
 
-const Recorder = registerPlugin<RecorderPlugin>('Recorder');
+const native = registerPlugin<RecorderPlugin>('Recorder');
 const SESSION = 'ae3d-live-session';
+/** Quanto tenere premuto «Fine», per non fermare per sbaglio. */
+const HOLD_MS = 900;
 
 interface Session {
   id: string;
@@ -39,83 +45,223 @@ export function gpx(points: readonly LivePoint[], name: string): string {
   const trkpt = (t: number, lat: number, lon: number, alt: number | null): string => `<trkpt lat="${lat}" lon="${lon}">${alt === null ? '' : `<ele>${alt}</ele>`}<time>${new Date(t).toISOString()}</time></trkpt>`;
   const byTime = new Map(points.map((p) => [`${p[2]},${p[1]}`, p]));
   const body = segments(points)
-    .map((s) => `<trkseg>${s.map((c) => byTime.get(`${c[0]},${c[1]}`)!).map((p) => trkpt(...p)).join('')}</trkseg>`)
+    .map((s) => `<trkseg>${s.map((c) => byTime.get(`${c[0]},${c[1]}`)!).map((p) => trkpt(p[0], p[1], p[2], p[3])).join('')}</trkseg>`)
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?><gpx version="1.1" creator="Alpine Earth 3D" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${name}</name>${body}</trk></gpx>`;
 }
 
-const duration = (ms: number): string => `${Math.floor(ms / 3_600_000)}:${String(Math.floor(ms / 60_000) % 60).padStart(2, '0')}`;
+export function clockTime(ms: number): string {
+  const s = Math.floor(ms / 1000);
+  const two = (n: number): string => String(n).padStart(2, '0');
+  return `${Math.floor(s / 3600)}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}
 
-export function recorderCard(map: maplibregl.Map, workerUrl: string | undefined, save: (file: File) => void): HTMLElement {
-  const status = h('span', { class: 'snow-detail' });
-  const button = h('button', { type: 'button', class: 'record-btn' }, ['● Registra']);
-  const share = h('button', { type: 'button', class: 'record-live' }, ['Condividi in diretta']);
-  const stopLive = h('button', { type: 'button', class: 'record-live', hidden: true }, ['Interrompi diretta']);
-  const card = h('section', { class: 'snow-legend record-card', 'aria-label': 'Registrazione' }, [button, share, stopLive, status]);
-  let recording = false;
-  let timer = 0;
-  const refresh = async (): Promise<void> => {
-    clearTimeout(timer);
-    const s = await Recorder.status();
-    recording = s.recording;
-    button.textContent = recording ? '■ Ferma' : '● Registra';
-    share.hidden = !recording;
-    stopLive.hidden = !recording || !session();
-    if (!recording) return;
-    const last = s.points.at(-1);
-    status.textContent = last ? `${duration(last[0] - s.points[0][0])} · ${lengthKm(s.points).toFixed(1).replace('.', ',')} km${session() ? ' · in diretta' : ''}` : 'Aspetto il GPS…';
-    if (last) drawTrack(map, 'record-track', s.points, '#d2186b');
-    timer = window.setTimeout(() => void refresh(), 5000);
-  };
-  const act = async (action: () => Promise<void>): Promise<void> => {
+const decimal = (v: number, digits = 1): string => v.toFixed(digits).replace('.', ',');
+
+export interface RecorderOptions {
+  map: maplibregl.Map;
+  workerUrl: string | undefined;
+  /** Il tasto nella colonna; il clic è dato qui. */
+  button: HTMLButtonElement;
+  save(file: File): void;
+  /** Il pannello si apre: gli altri pannelli si chiudono. */
+  onOpen(): void;
+  plugin?: RecorderPlugin;
+}
+
+export class RecorderPanel {
+  readonly root: HTMLElement;
+  private readonly recorder: RecorderPlugin;
+  private recording = false;
+  private paused = false;
+  private points: LivePoint[] = [];
+  private timer = 0;
+  private hold = 0;
+  private busy = false;
+  private readonly values: Record<'time' | 'km' | 'up' | 'alt' | 'speed', HTMLElement>;
+  private readonly status = h('div', { class: 'meteo-status', role: 'status' });
+  private readonly title = h('strong', { class: 'meteo-when' }, ['Registrazione']);
+  private readonly pauseButton: HTMLButtonElement;
+  private readonly shareButton: HTMLButtonElement;
+  private readonly endButton: HTMLButtonElement;
+  private readonly stopLive: HTMLButtonElement;
+
+  constructor(private readonly o: RecorderOptions) {
+    this.recorder = o.plugin ?? native;
+    const value = (): HTMLElement => h('b', {}, ['–']);
+    this.values = { time: value(), km: value(), up: value(), alt: value(), speed: value() };
+    const stat = (v: HTMLElement, label: string, wide = false): HTMLElement => h('div', { class: wide ? 'record-stat wide' : 'record-stat' }, [v, h('span', {}, [label])]);
+    const action = (className: string, label: string, onclick?: () => void): HTMLButtonElement => h('button', { type: 'button', class: className, ...(onclick ? { onclick } : {}) }, [label]);
+    this.pauseButton = action('record-action', 'Pausa', () => void this.act(() => (this.paused ? this.recorder.resume() : this.recorder.pause())));
+    this.shareButton = action('record-action', 'Condividi', () => void this.act(() => this.goLive()));
+    this.endButton = action('record-action record-end', 'Fine');
+    this.stopLive = action('record-stop-live', 'Interrompi la diretta', () => void this.act(() => this.endLive()));
+    this.holdToEnd();
+    this.root = h('section', { class: 'meteo-panel record-panel', 'aria-label': 'Registrazione', hidden: true }, [
+      h('div', { class: 'meteo-head' }, [this.title, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il pannello', onclick: () => this.setOpen(false) }, [svg(ICON.close)])]),
+      h('div', { class: 'record-stats' }, [
+        stat(this.values.time, 'tempo', true),
+        stat(this.values.km, 'km'),
+        stat(this.values.up, 'm di salita'),
+        stat(this.values.alt, 'm di quota'),
+        stat(this.values.speed, 'km/h media'),
+      ]),
+      h('div', { class: 'record-actions' }, [this.pauseButton, this.shareButton, this.endButton]),
+      this.status,
+      this.stopLive,
+    ]);
+    o.button.addEventListener('click', () => {
+      this.setOpen(true);
+      if (!this.recording) void this.act(() => this.begin());
+    });
+    new ResizeObserver(() => {
+      if (!this.root.hidden) document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`);
+    }).observe(this.root);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void this.refresh();
+    });
+    o.map.on('style.load', () => this.draw());
+    this.paintButton();
+    void this.refresh();
+  }
+
+  get isOpen(): boolean {
+    return !this.root.hidden;
+  }
+
+  setOpen(open: boolean): void {
+    if (open === this.isOpen) return;
+    if (open) this.o.onOpen();
+    this.root.hidden = !open;
+    document.body.classList.toggle('record-mode', open);
+    if (open) void this.refresh();
+  }
+
+  private async begin(): Promise<void> {
+    // Ogni uscita ha la sua diretta, solo se la si chiede.
+    localStorage.removeItem(SESSION);
+    this.points = [];
+    this.status.textContent = '';
+    await this.recorder.start();
+  }
+
+  private async finish(): Promise<void> {
+    await this.recorder.stop();
+    const { points } = await this.recorder.status();
+    const name = `Uscita del ${new Date().toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
+    if (points.length > 1) this.o.save(new File([gpx(points, name)], `${name}.gpx`, { type: 'application/gpx+xml' }));
+    this.status.textContent = points.length > 1 ? 'Salvata in «Le mie attività».' : 'Nessun punto registrato.';
+  }
+
+  /** «Fine» va tenuto premuto; da tastiera basta il tasto. */
+  private holdToEnd(): void {
+    const cancel = (hint: boolean): void => {
+      if (!this.hold) return;
+      clearTimeout(this.hold);
+      this.hold = 0;
+      this.endButton.classList.remove('holding');
+      if (hint) this.status.textContent = 'Tieni premuto «Fine» per terminare.';
+    };
+    this.endButton.addEventListener('pointerdown', () => {
+      this.endButton.classList.add('holding');
+      this.hold = window.setTimeout(() => {
+        cancel(false);
+        void this.act(() => this.finish());
+      }, HOLD_MS);
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) this.endButton.addEventListener(type, () => cancel(type === 'pointerup'));
+    this.endButton.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.endButton.addEventListener('click', (e) => {
+      if (e.detail === 0) void this.act(() => this.finish());
+    });
+  }
+
+  private async act(action: () => Promise<void>): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
     try {
       await action();
     } catch (e) {
-      status.textContent = e instanceof Error ? e.message : String(e);
+      this.status.textContent = e instanceof Error ? e.message : String(e);
     }
+    this.busy = false;
+    await this.refresh();
     // Il servizio parte o si ferma un attimo dopo.
-    window.setTimeout(() => void refresh(), 800);
-  };
-  const toggle = async (): Promise<void> => {
-    if (!recording) {
-      // Ogni uscita ha la sua diretta, solo se la si chiede.
-      localStorage.removeItem(SESSION);
-      return Recorder.start();
-    }
-    await Recorder.stop();
-    const { points } = await Recorder.status();
-    const name = `Uscita del ${new Date().toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
-    if (points.length > 1) save(new File([gpx(points, name)], `${name}.gpx`, { type: 'application/gpx+xml' }));
-    status.textContent = points.length > 1 ? 'Salvata in «Le mie attività».' : 'Nessun punto registrato.';
-  };
-  const goLive = async (): Promise<void> => {
-    if (!workerUrl) throw new Error('Diretta non disponibile.');
+    window.setTimeout(() => void this.refresh(), 800);
+  }
+
+  private async refresh(): Promise<void> {
+    clearTimeout(this.timer);
+    const s = await this.recorder.status();
+    this.recording = s.recording;
+    this.paused = s.paused;
+    this.points = s.points;
+    this.describe();
+    this.paintButton();
+    if (!this.recording) return;
+    this.draw();
+    this.timer = window.setTimeout(() => void this.refresh(), this.isOpen ? 1000 : 5000);
+  }
+
+  private describe(): void {
+    const points = this.points;
+    const last = points.at(-1);
+    const moving = movingMs(points);
+    // Tra un punto e l'altro il tempo scorre lo stesso.
+    const since = this.recording && !this.paused && last ? Math.min(60_000, Math.max(0, Date.now() - last[0])) : 0;
+    const km = lengthKm(points);
+    this.values.time.textContent = clockTime(moving + since);
+    this.values.km.textContent = decimal(km, 2);
+    this.values.up.textContent = String(Math.round(ascentM(points)));
+    this.values.alt.textContent = last && last[3] !== null ? last[3].toLocaleString('it-IT') : '–';
+    this.values.speed.textContent = moving > 30_000 ? decimal(km / (moving / 3_600_000)) : '–';
+    const live = this.recording && session() !== null;
+    this.title.textContent = !this.recording ? 'Registrazione finita' : this.paused ? 'In pausa' : live ? 'Registro · in diretta' : 'Registro';
+    this.pauseButton.textContent = this.paused ? 'Riprendi' : 'Pausa';
+    for (const b of [this.pauseButton, this.shareButton, this.endButton]) b.disabled = !this.recording;
+    this.stopLive.hidden = !live;
+    if (this.recording && !last && !this.status.textContent) this.status.textContent = 'Aspetto il GPS…';
+    else if (last && this.status.textContent === 'Aspetto il GPS…') this.status.textContent = '';
+  }
+
+  private paintButton(): void {
+    const state = !this.recording ? 'idle' : this.paused ? 'paused' : 'recording';
+    const label = state === 'idle' ? 'Registra la traccia' : state === 'paused' ? 'Registrazione in pausa: apri' : 'Registrazione in corso: apri';
+    const b = this.o.button;
+    if (b.dataset.state === state) return;
+    b.dataset.state = state;
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    b.replaceChildren(svg(state === 'idle' ? ICON.record : ICON.pause));
+  }
+
+  private draw(): void {
+    drawTrack(this.o.map, 'record-track', this.points, '#d2186b');
+  }
+
+  private async goLive(): Promise<void> {
+    const url = this.o.workerUrl;
+    if (!url) throw new Error('Diretta non disponibile.');
     let s = session();
     if (!s) {
-      const res = await fetch(`${workerUrl}/live/session`, { method: 'POST', signal: AbortSignal.timeout(20_000) });
+      const res = await fetch(`${url}/live/session`, { method: 'POST', signal: AbortSignal.timeout(20_000) });
       if (res.status === 429) throw new Error('Troppe dirette in corso: riprova più tardi.');
       if (!res.ok) throw new Error('Serve la connessione per creare la diretta.');
       s = (await res.json()) as Session;
       localStorage.setItem(SESSION, JSON.stringify(s));
-      await Recorder.live({ url: `${workerUrl}/live/session/${s.id}/points`, key: s.token });
+      await this.recorder.live({ url: `${url}/live/session/${s.id}/points`, key: s.token });
     }
     // Chiudere il foglio di condivisione non è un errore.
-    await Share.share({ title: 'Seguimi in diretta', url: s.link ?? `${workerUrl}/l/${s.id}` }).catch(() => undefined);
-  };
-  const end = async (): Promise<void> => {
+    await Share.share({ title: 'Seguimi in diretta', url: s.link ?? `${url}/l/${s.id}` }).catch(() => undefined);
+  }
+
+  private async endLive(): Promise<void> {
     const s = session();
     if (!s) return;
-    const res = await fetch(`${workerUrl}/live/session/${s.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(20_000) });
+    const res = await fetch(`${this.o.workerUrl}/live/session/${s.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${s.token}` }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok && res.status !== 404) throw new Error('Non riuscito: la diretta è ancora attiva.');
-    await Recorder.live({ url: '', key: '' });
+    await this.recorder.live({ url: '', key: '' });
     localStorage.removeItem(SESSION);
-  };
-  button.addEventListener('click', () => void act(toggle));
-  share.addEventListener('click', () => void act(goLive));
-  stopLive.addEventListener('click', () => void act(end));
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void refresh();
-  });
-  void refresh();
-  return card;
+    this.status.textContent = 'Diretta interrotta.';
+  }
 }

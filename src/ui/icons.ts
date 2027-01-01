@@ -18,6 +18,7 @@ export const ICON = {
   chevron: s('<path d="m6 9 6 6 6-6"/>'),
   search: s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
   /** Condividi: tre nodi collegati. */
+  record: s('<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>'),
   share: s('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>'),
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),
   /** Edifici e alberi in rilievo: una casa e un albero. */

@@ -5,7 +5,7 @@ import { App as NativeApp } from '@capacitor/app';
 import { LiveView } from './live/panel';
 import { liveIdFrom } from './config/appLinks';
 import { showWelcome } from './ui/invite';
-import { canRecord, recorderCard } from './native/recorder';
+import { canRecord, RecorderPanel, type RecorderPlugin } from './native/recorder';
 import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
@@ -822,6 +822,7 @@ function closeSheets(): void {
 document.addEventListener(CARD_OPEN_EVENT, () => {
   closeSheets();
   meteo.close();
+  recorder?.setOpen(false);
 });
 // Numero e fonti arrivano dal controllore: le etichette si disegnano prima che esista.
 let myCount = 0;
@@ -1717,8 +1718,25 @@ const snowDepth: SnowDepth = new SnowDepth(map, WORKER_URL, dtm, (lng, lat) => e
   if (on && freshSnow.box.checked) freshSnow.setChecked(false);
 });
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
-// Nell'app Android: registrazione della traccia.
-if (canRecord()) document.querySelector('.bottom-tools')!.append(recorderCard(map, WORKER_URL, (file) => void importMine([file])));
+// Nell'app Android: registrazione della traccia. In sviluppo, con `?registra`, la stessa con un percorso finto.
+let recorder: RecorderPanel | undefined;
+const startRecorder = (plugin?: RecorderPlugin): void => {
+  recorder = new RecorderPanel({
+    map,
+    workerUrl: WORKER_URL,
+    button: rail.addRecord(),
+    save: (file) => void importMine([file]),
+    onOpen: () => {
+      closeSheets();
+      meteo.close();
+      setWinter(false);
+    },
+    plugin,
+  });
+  app.append(recorder.root);
+};
+if (canRecord()) startRecorder();
+else if (import.meta.env.DEV && new URLSearchParams(location.search).has('registra')) void import('./native/demoRecorder').then(({ demoRecorder }) => startRecorder(demoRecorder(map)));
 // Chi guarda una traccia in diretta apre `?live=<id>`.
 const liveView = new LiveView(map, WORKER_URL);
 document.querySelector('.bottom-tools')!.append(liveView.card);
@@ -1791,6 +1809,7 @@ function setWinter(on: boolean): void {
   snowDepth.setOn(on);
   if (on) {
     meteo.close();
+    recorder?.setOpen(false);
     winterWas = { imagerySet: state.imagerySet, cards: WINTER_CARDS.map((card) => [card, isCardOn(card)]) };
     borrowed = { imagerySet: state.imagerySet, photoSet: state.photoSet, snow: state.snow, wetSnow: state.wetSnow, ski: state.ski, alpine: state.alpine, avalanche: state.avalanche, stations: state.stations, sport: state.sport, trails: state.trails };
     sheet.setImagerySet(S2_RECENT_ID);
@@ -1821,6 +1840,7 @@ const meteo: MeteoPanel = new MeteoPanel({
   placeName: () => title.placeName,
   onOpen: () => {
     closeSheets();
+    recorder?.setOpen(false);
     // Le due viste prendono in prestito le scelte: una alla volta.
     setWinter(false);
     borrowed = { imagerySet: state.imagerySet, hillshade: state.hillshade };

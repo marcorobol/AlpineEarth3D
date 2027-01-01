@@ -16,6 +16,7 @@ export class ControlRail {
   private readonly needle: HTMLElement;
   private readonly locateBtn: HTMLButtonElement;
   private readonly compassGroup: HTMLElement;
+  private readonly shareBtn: HTMLButtonElement;
 
   constructor(cb: RailCallbacks) {
     const btn = (label: string, icon: string, onclick: () => void): HTMLButtonElement =>
@@ -31,7 +32,7 @@ export class ControlRail {
 
     this.compassGroup = h('div', { class: 'rail-group' }, [this.needle]);
     this.root = h('nav', { class: 'rail', 'aria-label': 'Navigazione' }, [
-      h('div', { class: 'rail-group' }, [this.locateBtn, btn('Condividi questa vista', ICON.share, cb.share)]),
+      h('div', { class: 'rail-group' }, [this.locateBtn, (this.shareBtn = btn('Condividi questa vista', ICON.share, cb.share))]),
       this.compassGroup,
     ]);
   }
@@ -56,6 +57,13 @@ export class ControlRail {
     }));
     this.root.append(group);
     return [...group.querySelectorAll('button')] as HTMLButtonElement[];
+  }
+
+  /** Il tasto della registrazione (solo app), tra la posizione e «condividi». */
+  addRecord(): HTMLButtonElement {
+    const b = h('button', { type: 'button', class: 'rail-btn record-rail-btn' });
+    this.shareBtn.before(b);
+    return b;
   }
 
   /** Pulsante a più stati sotto la bussola (la luce dell'ombreggiatura). */

@@ -2465,13 +2465,6 @@ body:has(.route-card:not([hidden])) .winter-panel { display: none; }
 /* Traccia in diretta: scheda di chi guarda. */
 .live-card[hidden] { display: none; }
 
-/* Registrazione (solo app Android). */
-.record-card { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.record-btn { min-height: 40px; padding: 0 14px; border: 0; border-radius: var(--r-s); background: #d2186b; color: #fff; font: inherit; font-size: 14px; font-weight: 700; }
-.record-card .snow-detail { flex-basis: 100%; }
-.record-card .snow-detail:empty { display: none; }
-.record-live { min-height: 40px; padding: 0 12px; border: 1px solid rgba(29, 42, 54, 0.25); border-radius: var(--r-s); background: none; font: inherit; font-size: 13px; font-weight: 600; }
-.record-live[hidden] { display: none; }
 
 /* Benvenuto e condivisione dell'app. */
 .invite { text-align: center; }
@@ -2482,3 +2475,28 @@ body:has(.route-card:not([hidden])) .winter-panel { display: none; }
 .invite-link { font-size: 13px; overflow-wrap: anywhere; }
 .invite .confirm-actions { justify-content: center; flex-wrap: wrap; }
 .invite-note { margin: 0 0 6px; font-size: 12px; line-height: 1.4; color: var(--notte-2); }
+
+/* Registrazione (solo app Android): tasto nella colonna e pannello. */
+.record-rail-btn { color: #d2186b; }
+.record-rail-btn[data-state='recording'] { background: #d2186b; color: #fff; }
+.record-rail-btn[data-state='paused'] { background: rgba(210, 24, 107, 0.15); }
+body.record-mode .bottom-tools,
+body.record-mode .rail-group:has(.toggle-btn):not(:has(.compass)),
+body.record-mode .rail-group .light-btn { display: none; }
+@media (max-width: 760px) {
+  body.record-mode .rail { bottom: calc(var(--meteo-h, 0px) + var(--attrib-h, 44px)); }
+}
+.record-panel { gap: 8px; padding-top: 10px; }
+.record-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; text-align: center; }
+.record-stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+.record-stat span { font-size: 10.5px; color: var(--notte-2); }
+.record-stat.wide { grid-column: 1 / -1; }
+.record-stat.wide b { font-size: 34px; line-height: 1.1; }
+.record-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.record-action { min-height: 46px; border: 1px solid rgba(29, 42, 54, 0.25); border-radius: var(--r-s); background: none; font: inherit; font-size: 14px; font-weight: 700; }
+.record-action:disabled { opacity: 0.4; }
+.record-end { border-color: #d2186b; color: #d2186b; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.record-end.holding { background: linear-gradient(#d2186b, #d2186b) left / 0% 100% no-repeat; animation: record-hold 0.9s linear forwards; color: var(--notte); }
+@keyframes record-hold { to { background-size: 100% 100%; } }
+.record-stop-live { border: 0; background: none; padding: 2px 0; font: inherit; font-size: 12px; text-decoration: underline; cursor: pointer; }
+.record-stop-live[hidden] { display: none; }

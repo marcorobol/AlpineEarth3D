@@ -45,6 +45,8 @@ public class RecorderService extends Service implements LocationListener {
     static final String STOP = "stop";
     /** Invia subito (appena creata la diretta). */
     static final String SEND = "send";
+    static final String PAUSE = "pause";
+    static final String RESUME = "resume";
     /** In diretta un punto ogni tanto basta (il file li tiene tutti): consuma meno batteria, rete e quote del server. */
     private static final long LIVE_EVERY_MS = 15_000;
     static final String PREFS = "recorder";
@@ -76,7 +78,10 @@ public class RecorderService extends Service implements LocationListener {
             return START_NOT_STICKY;
         }
         if (uploader != null) {
-            if (intent != null && SEND.equals(intent.getAction())) uploader.execute(this::upload);
+            String action = intent == null ? null : intent.getAction();
+            if (SEND.equals(action)) uploader.execute(this::upload);
+            if (PAUSE.equals(action)) pause();
+            if (RESUME.equals(action)) resume();
             return START_STICKY;
         }
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
@@ -98,11 +103,27 @@ public class RecorderService extends Service implements LocationListener {
         prefs().edit().putBoolean("recording", true).apply();
         wakeLock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "alpineearth:registrazione");
         wakeLock.acquire(24 * 3_600_000L);
-        // Un punto ogni 5 secondi e almeno 5 metri.
-        getSystemService(LocationManager.class).requestLocationUpdates(LocationManager.GPS_PROVIDER, 5_000L, 5f, this);
+        if (!prefs().getBoolean("paused", false)) listen();
         uploader = Executors.newSingleThreadScheduledExecutor();
         uploader.scheduleWithFixedDelay(this::upload, 10, 30, TimeUnit.SECONDS);
         return START_STICKY;
+    }
+
+    /** Un punto ogni 5 secondi e almeno 5 metri. Il permesso è controllato all'avvio del servizio. */
+    @SuppressWarnings("MissingPermission")
+    private void listen() {
+        getSystemService(LocationManager.class).requestLocationUpdates(LocationManager.GPS_PROVIDER, 5_000L, 5f, this);
+    }
+
+    private void pause() {
+        prefs().edit().putBoolean("paused", true).apply();
+        getSystemService(LocationManager.class).removeUpdates(this);
+    }
+
+    private void resume() {
+        // Il primo punto dopo la pausa comincia un tratto nuovo.
+        prefs().edit().putBoolean("paused", false).putBoolean("break", true).apply();
+        listen();
     }
 
     @Override
@@ -113,7 +134,9 @@ public class RecorderService extends Service implements LocationListener {
         if (Build.VERSION.SDK_INT >= 34 && location.hasMslAltitude()) altitude = location.getMslAltitudeMeters();
         String alt = Double.isNaN(altitude) ? "" : String.valueOf(Math.round(altitude));
         try (FileWriter out = new FileWriter(new File(getFilesDir(), TRACK), true)) {
-            out.write(String.format(Locale.ROOT, "%d,%.6f,%.6f,%s%n", location.getTime(), location.getLatitude(), location.getLongitude(), alt));
+            String mark = prefs().getBoolean("break", false) ? ",1" : "";
+            out.write(String.format(Locale.ROOT, "%d,%.6f,%.6f,%s%s%n", location.getTime(), location.getLatitude(), location.getLongitude(), alt, mark));
+            if (!mark.isEmpty()) prefs().edit().putBoolean("break", false).apply();
         } catch (IOException e) {
             android.util.Log.w("Recorder", "punto non scritto", e);
         }
@@ -135,7 +158,7 @@ public class RecorderService extends Service implements LocationListener {
             while ((line = in.readLine()) != null && out.size() < max) {
                 String[] p = line.split(",", -1);
                 if (n++ < skip || p.length < 4) continue;
-                out.add("[" + p[0] + "," + p[1] + "," + p[2] + "," + (p[3].isEmpty() ? "null" : p[3]) + "]");
+                out.add("[" + p[0] + "," + p[1] + "," + p[2] + "," + (p[3].isEmpty() ? "null" : p[3]) + (p.length > 4 ? ",1" : "") + "]");
             }
         }
         return out;
@@ -184,7 +207,7 @@ public class RecorderService extends Service implements LocationListener {
     }
 
     private void finish() {
-        prefs().edit().putBoolean("recording", false).apply();
+        prefs().edit().putBoolean("recording", false).putBoolean("paused", false).putBoolean("break", false).apply();
         getSystemService(LocationManager.class).removeUpdates(this);
         if (uploader != null) {
             // Gli ultimi punti, poi basta.
