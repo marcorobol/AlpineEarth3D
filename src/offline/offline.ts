@@ -15,14 +15,14 @@ export function offlineSupport(): OfflineSupport {
 }
 
 export async function registerServiceWorker(): Promise<void> {
-  // Nell'app Android i file sono già nel pacchetto: niente service worker.
-  if (Capacitor.isNativePlatform()) return;
   if (offlineSupport() !== 'attivo') return;
   const base = import.meta.env.BASE_URL;
   try {
-    await navigator.serviceWorker.register(`${base}sw.js`, { scope: base });
+    // Nell'app Android i file sono già nel pacchetto: il service worker salva solo le tessere (`?app`, sw.ts), così
+    // dopo un aggiornamento non resta in giro il codice vecchio.
+    await navigator.serviceWorker.register(`${base}sw.js${Capacitor.isNativePlatform() ? '?app' : ''}`, { scope: base });
     // App installata (schermata Home): si chiede subito di non cancellare i dati salvati.
-    if (matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.();
+    if (Capacitor.isNativePlatform() || matchMedia('(display-mode: standalone)').matches) void navigator.storage?.persist?.();
   } catch (e) {
     console.warn('[offline] service worker non registrato', e);
   }

@@ -3,6 +3,7 @@
  * richiesta (Chrome, Edge, Android) il pulsante la apre; su iPhone e iPad si può solo spiegare come fare. Non si mostra
  * nell'app già installata; chiusa, torna alla prossima apertura (richiesta dell'utente, 2026-12-30).
  */
+import { Capacitor } from '@capacitor/core';
 import { h } from '../ui/dom';
 
 /** iPhone e iPad (che da iPadOS 13 si presenta come un Mac, ma ha il tocco). */
@@ -34,7 +35,7 @@ export function installButton(): HTMLElement {
       ? `${IOS_HOW}.`
       : 'Dal menu del browser scegli «Installa app» o «Aggiungi alla schermata Home». Se la voce manca, l’app è già installata o questo browser non lo permette.';
   });
-  const box = h('div', { class: 'install-row', hidden: isInstalled() }, [button, note]);
+  const box = h('div', { class: 'install-row', hidden: isInstalled() || Capacitor.isNativePlatform() }, [button, note]);
   window.addEventListener('appinstalled', () => (box.hidden = true));
   return box;
 }

@@ -30,6 +30,8 @@ interface SwScope {
 
 const sw = self as unknown as SwScope;
 const BASE = new URL(sw.registration.scope).pathname; // es. /AlpineEarth3D/
+/** Nell'app Android (`sw.js?app`): pagina e codice stanno nel pacchetto, qui si salvano solo le tessere. */
+const APP = new URL(sw.location.href).searchParams.has('app');
 const STORED_AT = 'x-ae3d-stored-at';
 const ORIG_STATUS = 'x-ae3d-status';
 
@@ -51,6 +53,7 @@ async function currentShell(): Promise<string> {
 sw.addEventListener('install', (e) => {
   e.waitUntil(
     (async () => {
+      if (APP) return sw.skipWaiting();
       const res = await fetch(`${BASE}precache.json`, { cache: 'no-store' });
       const { version, files } = (await res.json()) as { version: string; files: string[] };
       shellCache = `${SHELL_CACHE_PREFIX}${version}`;
@@ -76,6 +79,7 @@ sw.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
+  if (APP && url.origin === sw.location.origin) return;
   if (req.mode === 'navigate' && url.origin === sw.location.origin) {
     e.respondWith(page(req));
     return;

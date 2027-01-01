@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { installButton } from '../offline/install';
 import type { DownloadPlan, DownloadProgress } from '../offline/download';
 import { clearTiles, fmtBytes, offlineSupport, requestPersist, storageInfo } from '../offline/offline';
@@ -47,7 +48,7 @@ export class OfflinePanel {
     const support = offlineSupport();
     this.status = h('p', { class: 'offline-text' }, [
       support === 'attivo'
-        ? 'I luoghi già visti restano consultabili senza rete (immagini, terreno e nomi salvati nel browser per 30 giorni).'
+        ? `I luoghi già visti restano consultabili senza rete (immagini, terreno e nomi salvati ${Capacitor.isNativePlatform() ? 'sul telefono' : 'nel browser'} per 30 giorni).`
         : support === 'sviluppo'
           ? 'Disattivato nel server di sviluppo: funziona nel sito pubblicato e con npm run preview.'
           : 'Questo browser non permette l’uso offline.',
@@ -58,6 +59,8 @@ export class OfflinePanel {
     this.persistBtn.addEventListener('click', () => void this.persist());
     this.clearBtn = h('button', { type: 'button', class: 'sheet-btn' }, ['Svuota le tessere salvate']);
     this.clearBtn.addEventListener('click', () => void this.clear());
+    // Nell'app i dati sono suoi: non serve chiedere al browser di tenerli.
+    this.persistBtn.hidden = Capacitor.isNativePlatform();
     const actions = h('div', { class: 'offline-actions' }, [this.persistBtn, this.clearBtn]);
     actions.hidden = support !== 'attivo';
 
@@ -179,12 +182,13 @@ export class OfflinePanel {
       this.usage.textContent = prefix;
       return;
     }
+    const app = Capacitor.isNativePlatform();
     this.usage.textContent =
       prefix +
-      `Spazio usato da questo sito: ${fmtBytes(info.usageB)}` +
-      (info.quotaB ? ` (il browser ne concede fino a ${fmtBytes(info.quotaB)})` : '') +
+      `Spazio usato da ${app ? 'questa app' : 'questo sito'}: ${fmtBytes(info.usageB)}` +
+      (info.quotaB ? ` (${app ? 'il telefono' : 'il browser'} ne concede fino a ${fmtBytes(info.quotaB)})` : '') +
       (info.persisted ? '. Dati protetti dalla pulizia automatica.' : '.');
-    this.persistBtn.hidden = info.persisted;
+    this.persistBtn.hidden = info.persisted || app;
   }
 
   private async persist(): Promise<void> {

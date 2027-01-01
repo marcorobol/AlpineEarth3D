@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- App Android, uso offline (segnalazione dell'utente, 2027-01-01): prima non salvava nulla pur dicendo di farlo (service worker disattivato). Ora il service worker salva le tessere (`sw.js?app`, senza copiare pagina e codice); testi adatti all'app, senza «Installa l'app» né avviso di nuova versione. Da verificare su un telefono.
 - Tolta la «Simulazione del terreno» (developer mode) dal Menu e il codice relativo (richiesta dell'utente, 2027-01-01).
 
 ## 0.24.0 — 2027-01-01

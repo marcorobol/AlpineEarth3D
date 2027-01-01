@@ -986,8 +986,9 @@ void registerServiceWorker();
 announceRelease(__APP_VERSION__, returning, __APP_REPO__);
 // Alla prima visita, il benvenuto; non a chi apre la diretta di qualcuno o usa l'app Android.
 if (!returning && !liveIdFrom(location.search) && !canRecord()) showWelcome();
-if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
-offerInstall();
+// L'app Android si aggiorna installando un APK nuovo, non da qui, e non si «installa» dal browser.
+if (import.meta.env.PROD && !canRecord()) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
+if (!canRecord()) offerInstall();
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
 const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {
   state.slopePalette = id;
