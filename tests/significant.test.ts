@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASS, snowShare, WEATHER_COLORS, weatherClass, wetBulb } from '../src/weather/significant';
+import { CLASS, snowShare, WEATHER_COLORS, WEATHER_RGBA, weatherClass, wetBulb } from '../src/weather/significant';
 
 const dry = { rain: 0, cloud: 0, snow: NaN, code: NaN };
 
@@ -21,6 +21,8 @@ describe('tempo significativo', () => {
     expect(weatherClass({ ...dry, rain: 2, code: 66 })).toBe(CLASS.ice);
     expect(weatherClass({ ...dry, rain: 9, code: 99 })).toBe(CLASS.storm + 1);
     expect(WEATHER_COLORS).toHaveLength(CLASS.lowCloud + 1);
+    // Sereno trasparente, nuvole a velo, fenomeni quasi pieni.
+    expect([0, 1, 9, CLASS.rain].map((c) => WEATHER_RGBA[c][3])).toEqual([0, 0.16, 0.58, 0.86]);
   });
 });
 

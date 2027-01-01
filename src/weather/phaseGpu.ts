@@ -3,7 +3,7 @@
  * significant.ts e la stessa interpolazione della libreria, ma il cambio d'ora carica solo le griglie del modello.
  * Vale per le griglie regolari in latitudine e longitudine; altrimenti, o senza WebGL2, disegna la CPU.
  */
-import { LOW_CLOUD, STORM_CAPE, WEATHER_COLORS, CLASS, WET_MM, MODERATE_MM, HEAVY_MM } from './significant';
+import { LOW_CLOUD, STORM_CAPE, WEATHER_RGBA, CLASS, WET_MM, MODERATE_MM, HEAVY_MM } from './significant';
 
 export const GPU_FIELDS = ['rain', 'snow', 'snowline', 'cloud', 'low', 'cape', 'code'] as const;
 
@@ -43,7 +43,6 @@ export interface GpuOptions {
   /** Ogni tanti pixel si legge la quota neve. */
   step: number;
   mixM: number;
-  alpha: number;
   /** Nubi basse, nebbia, nebbia gelata. */
   dots: [Dot, Dot, Dot];
 }
@@ -113,7 +112,7 @@ float codeAt(vec2 g) {
 /** Primo passaggio, alla risoluzione delle quote: colore di fondo (paint). */
 const colors = (o: GpuOptions): string => `${common()}
 uniform sampler2D u_height;
-uniform vec3 u_colors[${WEATHER_COLORS.length}];
+uniform vec4 u_colors[${WEATHER_RGBA.length}];
 
 float strength(float mm) { return mm >= ${f(HEAVY_MM)} ? 2.0 : mm >= ${f(MODERATE_MM)} ? 1.0 : 0.0; }
 
@@ -160,7 +159,7 @@ void main() {
   float code = codeAt(g);
   if (code == 45.0 || code == 48.0) code = 0.0;
   float c = weather(rain, linear(u_cloud, u_has[3], g), snow, code, linear(u_cape, u_has[5], g));
-  color = c < 0.0 ? vec4(0.0) : vec4(u_colors[int(c)], 1.0) * ${f(o.alpha / 255)};
+  color = c < 0.0 ? vec4(0.0) : vec4(u_colors[int(c)].rgb, 1.0) * u_colors[int(c)].a;
 }`;
 
 /** Secondo passaggio, sulla tela: il fondo ingrandito e sopra i puntini (paintDots). */
@@ -263,7 +262,7 @@ export function createPhaseGpu(o: GpuOptions): PhaseGpu | null {
   }
   gl.useProgram(first);
   gl.uniform1i(uniforms(first)('u_height'), 7);
-  gl.uniform3fv(uniforms(first)('u_colors'), WEATHER_COLORS.flatMap((c) => c.map((v) => v / 255)));
+  gl.uniform4fv(uniforms(first)('u_colors'), WEATHER_RGBA.flatMap(([r, g, b, a]) => [r / 255, g / 255, b / 255, a]));
   gl.useProgram(second);
   gl.uniform1i(uniforms(second)('u_base'), 8);
   gl.uniform4fv(uniforms(second)('u_fill'), o.dots.flatMap((d) => d.fill));

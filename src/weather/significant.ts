@@ -68,12 +68,18 @@ export function snowShare(t: number, rh: number): number {
 }
 
 type Rgb = [number, number, number];
-/** Sereno bianco, coperto grigio scuro. */
-const CLOUDS: Rgb[] = Array.from({ length: 10 }, (_, i): Rgb => [Math.round(255 - i * 17), Math.round(254 - i * 16.6), Math.round(248 - i * 15.6)]);
+type Rgba = [number, number, number, number];
+/** Copertura nuvolosa (%): velo grigio freddo sul terreno color panna, più coprente dove il cielo è più chiuso; sereno trasparente. */
+export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
+export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
+/** Le dieci fasce di copertura con gli stessi veli di «Pioggia e nuvole»: la prima (sotto il 10%) non si vede. */
+const CLOUDS: Rgba[] = Array.from({ length: 10 }, (_, i): Rgba => (i === 0 ? [104, 122, 148, 0] : CLOUD_COLORS[Math.floor((i - 1) / 2)]));
+/** Opacità dei fenomeni. */
+const PHENOMENA_ALPHA = 0.86;
 
 /** Gruppi della legenda: i colori in ordine di categoria, dal più debole. */
 export const WEATHER_KEY: { label: string; colors: Rgb[] }[] = [
-  { label: 'nuvole', colors: [CLOUDS[0], CLOUDS[4], CLOUDS[9]] },
+  { label: 'nuvole', colors: [[206, 212, 222], [160, 170, 186], [112, 126, 150]] },
   { label: 'nebbia, gelata', colors: [[255, 236, 66], [190, 176, 40]] },
   { label: 'pioggia', colors: [[96, 232, 96], [44, 184, 52], [10, 116, 24]] },
   { label: 'mista', colors: [[255, 196, 138], [255, 145, 46]] },
@@ -84,4 +90,6 @@ export const WEATHER_KEY: { label: string; colors: Rgb[] }[] = [
 ];
 
 /** Colori di tutte le categorie, indice = categoria. */
-export const WEATHER_COLORS: Rgb[] = [...CLOUDS, ...WEATHER_KEY.slice(1).flatMap((g) => g.colors)];
+export const WEATHER_COLORS: Rgb[] = [...CLOUDS.map(([r, g, b]): Rgb => [r, g, b]), ...WEATHER_KEY.slice(1).flatMap((g) => g.colors)];
+/** Come `WEATHER_COLORS`, con l'opacità: le nuvole sono veli, i fenomeni quasi pieni. */
+export const WEATHER_RGBA: Rgba[] = WEATHER_COLORS.map(([r, g, b], i) => [r, g, b, i < CLOUDS.length ? CLOUDS[i][3] : PHENOMENA_ALPHA]);

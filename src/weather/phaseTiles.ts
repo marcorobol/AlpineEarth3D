@@ -8,7 +8,7 @@ import { HD_TILE_SIZE, type HdDem } from '../dem/hdDem';
 import { LruCache } from '../lib/async';
 import { tileBounds3857 } from '../lib/mercator';
 import { createPhaseGpu, type Dot, type PhaseGpu, type PhaseRaster } from './phaseGpu';
-import { LOW_CLOUD, WEATHER_COLORS, weatherClass, WET_MM } from './significant';
+import { LOW_CLOUD, weatherClass, WEATHER_RGBA, WET_MM } from './significant';
 
 export const PHASE_PROTOCOL = 'ae3dphase';
 /** Entro questa distanza dalla quota neve: mista. */
@@ -16,8 +16,6 @@ export const MIX_M = 100;
 /** La quota neve si legge ogni tanti pixel e si sfuma: è liscia, e così il calcolo è rapido. */
 const STEP = 16;
 const R = 6378137;
-/** Opacità del colore di fondo (su 255). */
-const ALPHA = 219;
 
 export type Field = (lat: number, lng: number) => number;
 
@@ -82,7 +80,7 @@ export function registerPhaseProtocol(dem: HdDem): void {
     // Quanto la tessera è ingrandita a schermo (da 1 a 2): le più lontane nelle viste inclinate restano in scala col terreno.
     const scale = 2 ** Math.min(1, Math.max(0, zoom - z));
     if (field?.raster) {
-      gpu ??= createPhaseGpu({ size: n, out: OUT, step: STEP, mixM: MIX_M, alpha: ALPHA, dots: [dot(DOTS.low), dot(DOTS.fog), dot(DOTS.freezing)] });
+      gpu ??= createPhaseGpu({ size: n, out: OUT, step: STEP, mixM: MIX_M, dots: [dot(DOTS.low), dot(DOTS.fog), dot(DOTS.freezing)] });
       const image = gpu?.draw(field.raster, { key: `${z}/${x}/${y}`, heights, bounds: tileBounds3857(z, x, y), originX: x * OUT, originY: y * OUT, scale });
       if (image) return { data: image };
     }
@@ -193,8 +191,8 @@ export function paint(f: PhaseField, heights: Float32Array, b: { minX: number; m
       // Sotto, fenomeni e nuvolosità; nebbia e nubi basse sono puntini sopra (paintDots), così si vedono entrambi.
       const c = weatherClass({ rain, cloud: f.cloud(lat, lng), snow: Number.isNaN(share) ? f.snow(lat, lng) : rain * share, code: code === 45 || code === 48 ? 0 : code, cape: f.cape(lat, lng) });
       if (Number.isNaN(c)) continue;
-      const [r, g, blue] = WEATHER_COLORS[c];
-      out.set([r, g, blue, ALPHA], (j * n + i) * 4);
+      const [r, g, blue, alpha] = WEATHER_RGBA[c];
+      out.set([r, g, blue, Math.round(alpha * 255)], (j * n + i) * 4);
     }
   }
 }

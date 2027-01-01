@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo «Significativo» (richiesta dell'utente, 2027-01-01): il sereno è trasparente e le nuvole sono gli stessi veli di «Pioggia e nuvole», così si vede il terreno; prima il sereno era bianco quasi opaco e si leggeva come nuvole.
 - Misure di prestazione (richiesta dell'utente, 2027-01-01): sul telefono il pannello è allineato a destra; si chiude con la sua «×».
 
 ## 0.20.0 — 2027-01-01

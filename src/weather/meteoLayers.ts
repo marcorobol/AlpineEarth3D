@@ -9,7 +9,7 @@ import { arrowGrid, arrowLines, contains, drawsOnTerrain, fieldUrl, padded, wrap
 import { MeteoMasks } from './masks';
 import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { isView, VIEWS, type View, type ViewMode } from './views';
-import { snowShare, WEATHER_COLORS, WEATHER_VARIABLE, weatherClass } from './significant';
+import { CLOUD_BREAKS, CLOUD_COLORS, snowShare, WEATHER_RGBA, WEATHER_VARIABLE, weatherClass } from './significant';
 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
@@ -35,9 +35,6 @@ export const RAIN_BREAKS = [0.1, 0.5, 1, 2, 4, 8, 15];
 export const RAIN_COLORS: Rgba[] = [[158, 210, 255, 0.55], [104, 175, 250, 0.65], [58, 132, 240, 0.72], [30, 92, 214, 0.78], [22, 60, 170, 0.83], [16, 36, 128, 0.88], [70, 16, 120, 0.9]];
 export const SNOW_COLORS: Rgba[] = [[232, 220, 255, 0.6], [209, 188, 252, 0.7], [184, 154, 245, 0.76], [158, 118, 232, 0.82], [132, 84, 212, 0.86], [106, 54, 184, 0.9], [84, 30, 150, 0.92]];
 
-/** Copertura nuvolosa (%): velo grigio freddo sul terreno color panna, più coprente dove il cielo è più chiuso; sereno trasparente. */
-export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
-export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
 
 /** Dalle variabili del file (tutte sulla stessa griglia) alla categoria di ogni cella. */
 /** La stessa variabile senza il codice del tempo, per i modelli di cui non si usa (anche se il file lo contiene). */
@@ -94,7 +91,7 @@ function load(): Promise<{ lib: Lib; settings: OmProtocolSettings }> {
     // Spessore nei file in metri.
     settings.colorScales.snow_depth = { type: 'breakpoint', unit: 'm', breakpoints: [0, ...DEPTH_CM.map((cm) => cm / 100)], colors: [[255, 255, 255, 0], ...SNOW_SCALE.map(([r, g, b]): Rgba => [r, g, b, 0.88])] };
     // Una categoria per colore: le soglie sono i numeri delle categorie.
-    for (const v of [WEATHER_VARIABLE, NO_CODE_VARIABLE]) settings.colorScales[v] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_COLORS.map((_, i) => i), colors: WEATHER_COLORS.map(([r, g, b]): Rgba => [r, g, b, 0.86]) };
+    for (const v of [WEATHER_VARIABLE, NO_CODE_VARIABLE]) settings.colorScales[v] = { type: 'breakpoint', unit: '', breakpoints: WEATHER_RGBA.map((_, i) => i), colors: WEATHER_RGBA };
     maplibregl.addProtocol('om', async (params, abort) => {
       const done = masks?.track(params.url);
       if (done) abort.signal.addEventListener('abort', done);
