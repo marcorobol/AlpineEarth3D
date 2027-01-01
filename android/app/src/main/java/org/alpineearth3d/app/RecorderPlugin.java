@@ -4,6 +4,7 @@ import android.Manifest;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.BatteryManager;
 import android.os.Build;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.JSArray;
@@ -32,6 +33,12 @@ public class RecorderPlugin extends Plugin {
         return getContext().getSharedPreferences(RecorderService.PREFS, Context.MODE_PRIVATE);
     }
 
+    /** Carica della batteria in percentuale, -1 se il telefono non la dice. */
+    private int battery() {
+        int level = getContext().getSystemService(BatteryManager.class).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);
+        return level >= 0 && level <= 100 ? level : -1;
+    }
+
     @PluginMethod
     public void start(PluginCall call) {
         boolean notify = Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED;
@@ -58,7 +65,7 @@ public class RecorderPlugin extends Plugin {
             // L'uscita precedente resta in un file a parte.
             if (track.exists() && !track.renameTo(new File(getContext().getFilesDir(), "precedente.csv"))) track.delete();
             // Ogni uscita parte senza diretta.
-            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").putBoolean("paused", false).putBoolean("break", false).apply();
+            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").putBoolean("paused", false).putBoolean("break", false).putInt("batteryStart", battery()).apply();
         }
         ContextCompat.startForegroundService(getContext(), new Intent(getContext(), RecorderService.class).setAction(RecorderService.START));
         call.resolve();
@@ -103,6 +110,8 @@ public class RecorderPlugin extends Plugin {
             out.put("recording", prefs().getBoolean("recording", false));
             out.put("paused", prefs().getBoolean("paused", false));
             out.put("sent", prefs().getInt("sent", 0));
+            out.put("battery", battery());
+            out.put("batteryStart", prefs().getInt("batteryStart", -1));
             out.put("points", points);
             call.resolve(out);
         } catch (IOException | org.json.JSONException e) {

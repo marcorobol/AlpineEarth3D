@@ -21,7 +21,7 @@ export interface RecorderPlugin {
   resume(): Promise<void>;
   stop(): Promise<void>;
   live(o: { url: string; key: string }): Promise<void>;
-  status(): Promise<{ recording: boolean; paused: boolean; sent: number; points: LivePoint[] }>;
+  status(): Promise<{ recording: boolean; paused: boolean; sent: number; points: LivePoint[]; battery?: number; batteryStart?: number }>;
 }
 
 const native = registerPlugin<RecorderPlugin>('Recorder');
@@ -62,6 +62,13 @@ export function clockTime(ms: number): string {
 
 const decimal = (v: number, digits = 1): string => v.toFixed(digits).replace('.', ',');
 
+/** Quanta batteria è andata dall'inizio dell'uscita; vuoto se non si sa. */
+export function batteryText(start: number | undefined, now: number | undefined): string {
+  if (start === undefined || now === undefined || start < 0 || now < 0) return '';
+  if (now > start) return `batteria in carica (${now}%)`;
+  return `batteria: ${start - now}% usata (da ${start} a ${now}%)`;
+}
+
 export interface RecorderOptions {
   map: maplibregl.Map;
   workerUrl: string | undefined;
@@ -81,6 +88,7 @@ export class RecorderPanel {
   private recording = false;
   private paused = false;
   private points: LivePoint[] = [];
+  private readonly battery = h('div', { class: 'record-battery' });
   private timer = 0;
   private hold = 0;
   private busy = false;
@@ -119,6 +127,7 @@ export class RecorderPanel {
         stat(this.values.speed, 'km/h media'),
       ]),
       this.chart,
+      this.battery,
       this.startButton,
       this.actions,
       this.status,
@@ -191,6 +200,7 @@ export class RecorderPanel {
     localStorage.removeItem(SESSION);
     this.points = [];
     this.status.textContent = '';
+    this.battery.textContent = '';
     this.list.replaceChildren();
     await this.recorder.start();
   }
@@ -255,6 +265,8 @@ export class RecorderPanel {
     this.recording = s.recording;
     this.paused = s.paused;
     this.points = s.points;
+    // Finita l'uscita resta l'ultimo valore letto mentre registrava.
+    if (this.recording) this.battery.textContent = batteryText(s.batteryStart, s.battery);
     this.describe();
     this.paintButton();
     if (!this.recording) return;

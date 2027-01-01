@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Fascia mista pioggia/neve da ±100 a ±50 m attorno alla quota neve, anche per la neve nuova della vista inverno (richiesta dell'utente, 2027-01-02).
+- Pannello registrazione: batteria usata dall'inizio dell'uscita.
 - Riga delle fonti più corta in tutte le viste (richiesta dell'utente, 2027-01-02): «EOX · Copernicus», «Prov. BZ», «PAT», «Bayern», «Camptocamp», «Petzl»; testi completi e licenze nell'elenco a un tocco.
 - Pannello registrazione: grafico della quota lungo il percorso, con minimo e massimo.
 - Registrazioni conservate complete: dal pannello si esportano in GPX o si caricano su Intervals.icu e Strava (con conferma). Il collegamento Strava chiede anche la scrittura; chi era già collegato deve ricollegarsi.

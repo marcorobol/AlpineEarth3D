@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { snowRamp, totalCm } from '../src/weather/freshSnow';
 
 describe('neve nuova sul terreno', () => {
-  it('sfuma tra 100 m sotto e 100 m sopra la quota neve', () => {
-    expect([800, 900, 1000, 1100, 1500].map((z) => snowRamp(z, 1000))).toEqual([0, 0, 0.5, 1, 1]);
+  it('sfuma tra 50 m sotto e 50 m sopra la quota neve', () => {
+    expect([800, 950, 1000, 1050, 1500].map((z) => snowRamp(z, 1000))).toEqual([0, 0, 0.5, 1, 1]);
   });
 
   it('somma le ore decidendo ognuna con la sua quota neve', () => {

@@ -2499,3 +2499,6 @@ body.record-mode .rail-group .light-btn { display: none; }
 .record-chart span { position: absolute; right: 2px; font-size: 10px; color: var(--notte-2); text-shadow: 0 0 3px var(--calcare-solid); }
 .record-max { top: 0; }
 .record-min { bottom: 0; }
+
+.record-battery { font-size: 11.5px; color: var(--notte-2); text-align: center; }
+.record-battery:empty { display: none; }

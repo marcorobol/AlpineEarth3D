@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ascentM, movingMs, segments, validPoint, type LivePoint } from '../src/live/track';
-import { clockTime, gpx } from '../src/native/recorder';
+import { batteryText, clockTime, gpx } from '../src/native/recorder';
 
 describe('registrazione', () => {
   it('scrive un GPX con quota e ora, a tratti', () => {
@@ -18,6 +18,11 @@ describe('registrazione', () => {
   it('la salita ignora il tremolio del GPS', () => {
     const noisy = [1000, 1003, 999, 1002, 1000, 1012, 1008, 1025].map((alt, i): LivePoint => [i * 1000, 46, 11, alt]);
     expect(ascentM(noisy)).toBe(25);
+  });
+  it('dice quanta batteria è andata', () => {
+    expect(batteryText(85, 82)).toBe('batteria: 3% usata (da 85 a 82%)');
+    expect(batteryText(50, 60)).toBe('batteria in carica (60%)');
+    expect(batteryText(-1, 60)).toBe('');
   });
   it('scrive il tempo con i secondi', () => {
     expect([0, 65_000, 3_723_000].map(clockTime)).toEqual(['0:00:00', '0:01:05', '1:02:03']);

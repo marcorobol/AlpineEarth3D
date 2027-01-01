@@ -12,7 +12,7 @@ import { LOW_CLOUD, weatherClass, WEATHER_RGBA, WET_MM } from './significant';
 
 export const PHASE_PROTOCOL = 'ae3dphase';
 /** Entro questa distanza dalla quota neve: mista. */
-export const MIX_M = 100;
+export const MIX_M = 50;
 /** La quota neve si legge ogni tanti pixel e si sfuma: è liscia, e così il calcolo è rapido. */
 const STEP = 16;
 const R = 6378137;

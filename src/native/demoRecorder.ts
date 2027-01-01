@@ -59,6 +59,6 @@ export function demoRecorder(map: maplibregl.Map): RecorderPlugin {
       paused = false;
       brk = true;
     },
-    status: async () => ({ recording, paused, sent, points: [...points] }),
+    status: async () => ({ recording, paused, sent, points: [...points], batteryStart: 85, battery: 85 - Math.floor(points.length / 10) }),
   };
 }

@@ -1,6 +1,6 @@
 /**
  * Vista inverno: la neve che cadrà nelle prossime 24 ore, decisa sul terreno vero. Per ogni ora la precipitazione del
- * modello (ICON 2I, riquadri del Worker) conta come neve sopra la quota neve di quell'ora, in parte entro 100 m, e non
+ * modello (ICON 2I, riquadri del Worker) conta come neve sopra la quota neve di quell'ora, in parte entro 50 m, e non
  * conta sotto; la somma è disegnata a fasce colorate di centimetri (1 mm d'acqua ≈ 1 cm). Stima: le quantità hanno il
  * dettaglio di circa 2 km, senza accumuli del vento.
  */
@@ -14,6 +14,7 @@ import { h } from '../ui/dom';
 import { cellsFor, decodeField, FIELD_MODEL, fieldPath, GRID, joinGroups, mergePatches, requestsFor, type Patch } from './field';
 import { DATA_URL, padded, runFile, type Latest } from './maps';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
+import { MIX_M } from './phaseTiles';
 import { band, FRESH_HOURS } from './snow';
 
 const PROTOCOL = 'ae3dfresh';
@@ -28,10 +29,10 @@ const KEY = 'ae3d-winter-fresh';
 const PARALLEL = 6;
 
 /**
- * Parte di neve a una quota, data la quota neve: nulla 100 m sotto, tutta 100 m sopra, in mezzo sfumata (senza i
+ * Parte di neve a una quota, data la quota neve: nulla `MIX_M` sotto, tutta `MIX_M` sopra, in mezzo sfumata (senza i
  * gradini, che si vedrebbero lungo le quote).
  */
-export const snowRamp = (elevation: number, snowline: number): number => Math.min(1, Math.max(0, (elevation - snowline + 100) / 200));
+export const snowRamp = (elevation: number, snowline: number): number => Math.min(1, Math.max(0, (elevation - snowline + MIX_M) / (2 * MIX_M)));
 
 /** Un'ora di modello in un punto: pioggia e neve (mm), quota neve (m, NaN se il modello non la dice). */
 export interface Hour {
