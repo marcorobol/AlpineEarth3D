@@ -51,8 +51,6 @@ import { covers, drawnAtZoom, topCoveringSource } from './map/coverage';
 import { drawSetPreview, previewKey } from './map/setPreview';
 import { createHdDem } from './dem/setup';
 import { SWISS_BOUNDS } from './dem/swissDsm';
-import { NO_SIMULATION, type DemSimulation } from './dem/simulate';
-import { DemSimPanel, simulationNote } from './ui/demSimPanel';
 import { DSM_PROTOCOL, HD_PROTOCOL, registerHdProtocol } from './dem/hdProtocol';
 import { ASPECT_MIN_SLOPE, ASPECT_PALETTE, aspectRose } from './dem/aspect';
 import { legendClose } from './ui/legendClose';
@@ -338,8 +336,6 @@ const app = document.getElementById('app')!;
 const notices = new Notices();
 
 // ------------------------------------------------------------------ DEM HD
-/** Simulazione del terreno attiva (Menu in alto a sinistra, solo sessione). */
-let demSim: DemSimulation = NO_SIMULATION;
 const { hd: dtm, dsm, extraAttribution: dtmExtra, dsmExtraAttribution: dsmExtra } = await createHdDem((label, id, err) => {
   console.warn('[dem]', id, err instanceof Error ? err.message : err);
   if (id === MAPTERHORN.id) notices.report('Mapterhorn', 'Il terreno può risultare piatto in quest’area.');
@@ -976,21 +972,6 @@ mapEl.addEventListener('drop', (e) => {
   importMine(files);
 });
 menu.addSection(offline.root);
-// Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
-// quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
-if (import.meta.env.DEV)
-  menu.addSection(
-    new DemSimPanel((sim) => {
-      demSim = sim;
-      dtm.setSimulation(sim);
-      dsm.setSimulation(sim);
-      slopeTiles.clear();
-      shadowTiles.clear();
-      reloadHdSources();
-      applySlopePalette();
-    }).root,
-    true,
-  );
 map.on('moveend', () => offline.viewChanged());
 // Elenco delle fotografie: solo i set con immagini nell'area guardata (impronta vicino al centro: con la
 // camera inclinata i bordi della mappa arrivano all'orizzonte).
@@ -1622,8 +1603,6 @@ async function updateInfo(): Promise<void> {
       terrain = at.layer.id === MAPTERHORN.id
         ? mapterhornAt()
         : { label: at.layer.label, detail: hdTerrainDetail(at.layer) };
-    const note = simulationNote(demSim);
-    if (terrain && note) terrain = { ...terrain, detail: `${terrain.detail} · ${note}` };
   } else {
     terrain = mapterhornAt();
   }

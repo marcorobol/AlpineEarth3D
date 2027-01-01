@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Tolta la «Simulazione del terreno» (developer mode) dal Menu e il codice relativo (richiesta dell'utente, 2027-01-01).
+
 ## 0.24.0 — 2027-01-01
 
 - «Condividi» nella colonna apre una scelta: questa vista, la posizione in diretta (nell'app Android) o l'app. Nell'app Android il link della vista porta al sito pubblico (prima sarebbe stato `https://localhost`).
