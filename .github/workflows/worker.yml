@@ -44,11 +44,4 @@ jobs:
           wranglerVersion: '4.171.0'
           workingDirectory: worker
           command: deploy
-      # Il Worker dei link corti della diretta.
-      - uses: cloudflare/wrangler-action@v3
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: '4.171.0'
-          workingDirectory: worker
-          command: deploy --config segui.toml
+      # Il Worker «segui» (segui.toml) non è qui: il token è limitato al Worker principale. Si pubblica a mano.
