@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- App Android: icona e schermata di avvio con le montagne dell'app, al posto di quelle predefinite di Capacitor.
+
 ## 0.23.0 — 2027-01-01
 
 - Diretta senza codici (richiesta dell'utente, 2027-01-01): dall'app «Condividi in diretta» crea una sessione di 24 ore per quel telefono e condivide un link che apre l'app Android o il sito; limiti a 30 sessioni attive e 5 creazioni l'ora per indirizzo, un punto ogni 15 secondi. Tolti GPSLogger e la chiave nel Menu.

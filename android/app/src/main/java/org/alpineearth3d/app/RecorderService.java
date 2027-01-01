@@ -89,7 +89,7 @@ public class RecorderService extends Service implements LocationListener {
         Notification notification = new Notification.Builder(this, CHANNEL)
             .setContentTitle("Registro la traccia")
             .setContentText("Tocca per aprire Alpine Earth 3D")
-            .setSmallIcon(R.mipmap.ic_launcher)
+            .setSmallIcon(R.drawable.ic_stat_mountain)
             .setContentIntent(open)
             .setOngoing(true)
             .build();
