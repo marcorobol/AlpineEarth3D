@@ -5,8 +5,9 @@ import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTi
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
-import { arrowGrid, arrowLines, contains, drawsOnTerrain, fieldUrl, padded, wrapLng, type Model } from './maps';
+import { arrowGrid, contains, drawsOnTerrain, fieldUrl, padded, wrapLng, type Model } from './maps';
 import { MeteoMasks } from './masks';
+import { WindFlow, type WindSample } from './windFlow';
 import { DEPTH_CM, FRESH_CM, paintBox, SNOW_SCALE } from './snow';
 import { isView, VIEWS, type View, type ViewMode } from './views';
 import { CLOUD_BREAKS, CLOUD_COLORS, snowShare, WEATHER_RGBA, WEATHER_VARIABLE, weatherClass } from './significant';
@@ -14,7 +15,6 @@ import { CLOUD_BREAKS, CLOUD_COLORS, snowShare, WEATHER_RGBA, WEATHER_VARIABLE, 
 const CLOUD = 'meteo-cloud';
 const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
-const WIND = 'meteo-wind';
 /** Tempo significativo: il campo unico che, quando è scelto, prende il posto di nuvole, pioggia e neve. */
 const SIG = 'meteo-sig';
 /** Le viste a una sola variabile (views.ts e spessore della neve). */
@@ -25,7 +25,7 @@ const FRESH = 'meteo-fresh';
 export type MeteoMode = 'forecast' | 'significant' | ViewMode | 'depth' | 'fresh';
 /** Attesa massima di un riquadro preparato dal Worker (di norma 2–3 s la prima volta). */
 const FIELD_TIMEOUT_MS = 8_000;
-/** Passo (pixel) tra le frecce del vento. */
+/** Passo (pixel) tra i punti in cui si cerca pioggia attorno al centro. */
 const ARROW_PX = 24;
 
 type Lib = typeof import('@openmeteo/weather-map-layer');
@@ -127,6 +127,10 @@ export class MeteoLayers {
   /** Avanzamento della somma (ore lette, totale). */
   onFreshProgress: (done: number, total: number) => void = () => undefined;
   private request = 0;
+  private readonly flow: WindFlow;
+  private windSample?: WindSample;
+  /** I dati del vento sono cambiati, o il centro della vista. */
+  onWind: () => void = () => undefined;
   private drawing: Promise<void> = Promise.resolve();
   /** La libreria, appena caricata (per cambiare finestra subito, senza attese). */
   private lib?: Lib;
@@ -139,11 +143,12 @@ export class MeteoLayers {
     private readonly notify: (text: string) => void,
   ) {
     masks = new MeteoMasks(map, beforeLayer);
+    this.flow = new WindFlow(map);
     // Usciti dalla zona scaricata si ricarica tutto, altrimenti bastano le frecce.
     map.on('moveend', () => {
       // La neve fresca si ridisegna solo se si esce dalla zona, come il resto.
       if (this.frame()) this.drawing = this.draw();
-      else void this.drawWind();
+      else this.onWind();
       // I puntini hanno una misura fissa a schermo: cambiando zoom si ridisegnano.
       if (this.on && this.isPhase() && Math.abs(this.map.getZoom() - this.paintedZoom) > 0.3) (this.map.getSource(SIG) as maplibregl.RasterTileSource).setTiles(this.phaseUrls());
     });
@@ -202,7 +207,7 @@ export class MeteoLayers {
   setMode(mode: MeteoMode): void {
     this.mode = mode;
     if (mode !== 'fresh') this.stopFresh();
-    if (mode !== 'wind') this.removeWind();
+    if (mode !== 'wind' && mode !== 'gusts') this.removeWind();
     if (this.on) this.drawing = this.draw();
   }
 
@@ -295,8 +300,8 @@ export class MeteoLayers {
 
   private removeWind(): void {
     this.request++;
-    if (this.map.getLayer(WIND)) this.map.removeLayer(WIND);
-    if (this.map.getSource(WIND)) this.map.removeSource(WIND);
+    this.windSample = undefined;
+    this.flow.hide();
   }
 
   hide(): void {
@@ -352,8 +357,10 @@ export class MeteoLayers {
         }
       }
       else if (mode === 'fresh') await this.fresh();
+      // Vento e raffiche non hanno fondo: solo le scie.
+      else if (mode === 'wind' || mode === 'gusts') this.removeRaster(VIEW);
       else this.raster(VIEW, mode === 'depth' ? 'snow_depth' : VIEWS[mode].variable);
-      if (mode === 'wind') await this.drawWind();
+      if (mode === 'wind' || mode === 'gusts') await this.drawWind();
     } catch (e) {
       this.notify(`Mappe meteo non disponibili (${e instanceof Error ? e.message : String(e)}).`);
     }
@@ -389,7 +396,7 @@ export class MeteoLayers {
     await l.omProtocol({ url: `om://${url}&tile_size=64/${z}/${x}/${y}`, type: 'arrayBuffer' }, new AbortController(), settings);
   }
 
-  /** Punti delle frecce attorno al centro della vista; largo per le viste inclinate. */
+  /** Punti attorno al centro della vista; largo per le viste inclinate. */
   private grid(): ReturnType<typeof arrowGrid> {
     return arrowGrid(this.map.getCenter(), this.map.getZoom(), ARROW_PX, 23);
   }
@@ -403,6 +410,7 @@ export class MeteoLayers {
   private variables(): string[] {
     const snow = this.model?.snow ? ['snowfall_water_equivalent'] : [];
     const air = ['temperature_2m', 'relative_humidity_2m'];
+    if (this.mode === 'gusts') return [VIEWS.gusts.variable, VIEWS.wind.variable];
     if (isView(this.mode)) return [VIEWS[this.mode].variable];
     switch (this.mode) {
       case 'significant':
@@ -537,35 +545,45 @@ export class MeteoLayers {
     }
   }
 
-  /** Velocità e direzione lette dai dati su una griglia attorno al centro della vista. */
+  /** Velocità e direzione dai file, date alle scie (windFlow.ts); per le raffiche la direzione è del vento medio. */
   private async drawWind(): Promise<void> {
-    if (!this.on || this.mode !== 'wind' || !this.model) return;
+    const mode = this.mode;
+    if (!this.on || (mode !== 'wind' && mode !== 'gusts')) return;
     const req = ++this.request;
-    const { lib: l } = await load();
-    const url = fieldUrl(this.base, 'wind_speed_10m');
-    try {
-      await this.fetchData(url);
-      const points = this.grid();
-      const values = await Promise.all(points.map(({ at: [lng, lat] }) => l.getValueFromLatLong(lat, wrapLng(lng), `om://${url}`).catch(() => null)));
-      if (req !== this.request || !this.on) return;
-      const data: GeoJSON.FeatureCollection = {
-        type: 'FeatureCollection',
-        features: values.flatMap((v, k) => {
-          if (!v || !Number.isFinite(v.value) || v.direction === undefined) return [];
-          const kmh = v.value * 3.6;
-          return [{ type: 'Feature' as const, properties: { kmh }, geometry: { type: 'MultiLineString' as const, coordinates: arrowLines(points[k].at[0], points[k].at[1], kmh, v.direction, points[k].spacingM) } }];
-        }),
-      };
-      const src = this.map.getSource(WIND) as maplibregl.GeoJSONSource | undefined;
-      if (src) src.setData(data);
-      else this.map.addSource(WIND, { type: 'geojson', data });
-      if (!this.map.getLayer(WIND)) {
-        const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
-        const width: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['get', 'kmh'], 0, 0.7, 25, 1.1, 50, 1.8, 100, 3.2];
-        this.map.addLayer({ id: WIND, type: 'line', source: WIND, layout, paint: { 'line-color': '#14181f', 'line-width': width } }, this.map.getLayer('label-anchor') ? 'label-anchor' : undefined);
-      }
-    } catch (e) {
-      if (req === this.request) this.notify(`Vento non disponibile (${e instanceof Error ? e.message : String(e)}).`);
+    const { lib: l, settings } = await load();
+    const model = this.model;
+    const domain = settings.domainOptions.find((d) => d.value === model?.id);
+    if (!model || !domain || !this.area) return;
+    const reader = l.getProtocolInstance(settings).omFileReader;
+    const ranges = l.getRanges(domain.grid, l.currentBounds);
+    const read = (variable: string) => reader.readVariable(this.file, variable, ranges, undefined, { deltaTimeHours: 1, domain });
+    const [wind, gusts] = await Promise.all([read('wind_speed_10m'), mode === 'gusts' ? read('wind_gusts_10m') : undefined]);
+    if (req !== this.request || !this.on || this.mode !== mode || !wind.values || !wind.directions) return;
+    // La direzione è quella da cui viene; si sfumano le componenti, non gli angoli.
+    const u = new Float32Array(wind.values.length);
+    const v = new Float32Array(wind.values.length);
+    for (let i = 0; i < u.length; i++) {
+      const from = (wind.directions[i] * Math.PI) / 180;
+      u[i] = -wind.values[i] * Math.sin(from);
+      v[i] = -wind.values[i] * Math.cos(from);
     }
+    const grid = l.GridFactory.create(domain.grid, ranges);
+    const speed = gusts?.values ?? wind.values;
+    this.windSample = (lat, lng) => {
+      const at = (data: Float32Array): number => grid.getInterpolatedValue(data, lat, wrapLng(lng), 'linear');
+      const out = { u: at(u), v: at(v), kmh: at(speed) * 3.6 };
+      return Number.isFinite(out.u) && Number.isFinite(out.v) && Number.isFinite(out.kmh) ? out : null;
+    };
+    const view = VIEWS[mode];
+    this.flow.show(this.windSample, view.breaks, view.colors);
+    // Nessuna tessera dei file del modello: la rotella non le aspetti.
+    masks?.loaded();
+    this.onWind();
+  }
+
+  /** Vento o raffica (km/h) nel punto, con la direzione da cui viene; null senza dati. */
+  windAt(lng: number, lat: number): { kmh: number; from: number } | null {
+    const w = this.windSample?.(lat, lng);
+    return w ? { kmh: w.kmh, from: (((Math.atan2(-w.u, -w.v) * 180) / Math.PI) + 360) % 360 } : null;
   }
 }

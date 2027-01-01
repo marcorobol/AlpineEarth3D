@@ -20,13 +20,14 @@ export interface View {
   in(model: Model): boolean;
 }
 
-const WIND: Rgb[] = [[240, 244, 246], [190, 230, 196], [255, 236, 130], [255, 180, 70], [240, 96, 56], [190, 40, 100], [110, 24, 140]];
+/** Colori delle scie del vento: senza fondo, devono leggersi sulla base chiara. */
+const WIND: Rgb[] = [[104, 128, 150], [30, 140, 88], [184, 140, 0], [226, 104, 8], [212, 40, 32], [166, 16, 108], [98, 8, 138]];
 const HEIGHT: Rgb[] = [[120, 60, 170], [70, 100, 210], [86, 170, 230], [170, 226, 236], [196, 232, 160], [244, 232, 120], [248, 170, 70], [216, 80, 52]];
 const HEIGHT_M = [0, 500, 1000, 1500, 2000, 2500, 3000, 3500];
 
 export const VIEWS = {
-  wind: { variable: 'wind_speed_10m', breaks: [0, 10, 20, 30, 50, 70, 100], colors: WIND, toFile: 1 / 3.6, clearBelow: false, note: 'Vento medio a 10 m in km/h; le frecce indicano dove va.', in: () => true },
-  gusts: { variable: 'wind_gusts_10m', breaks: [0, 20, 40, 60, 80, 100, 130], colors: WIND, toFile: 1 / 3.6, clearBelow: false, note: 'Raffiche massime a 10 m in km/h. In cresta e nelle gole possono essere molto più forti.', in: () => true },
+  wind: { variable: 'wind_speed_10m', breaks: [0, 10, 20, 30, 50, 70, 100], colors: WIND, toFile: 1 / 3.6, clearBelow: false, note: 'Vento medio a 10 m in km/h: le scie vanno dove va il vento, molto accelerate. Il modello ha una maglia di 1–2 km: non distingue valli strette e creste.', in: () => true },
+  gusts: { variable: 'wind_gusts_10m', breaks: [0, 20, 40, 60, 80, 100, 130], colors: WIND, toFile: 1 / 3.6, clearBelow: false, note: 'Raffiche massime a 10 m in km/h: il colore è la raffica, il movimento segue la direzione del vento medio. In cresta e nelle gole possono essere molto più forti.', in: () => true },
   temperature: {
     variable: 'temperature_2m',
     breaks: [-30, -15, -10, -5, 0, 5, 10, 15, 20, 25, 30],

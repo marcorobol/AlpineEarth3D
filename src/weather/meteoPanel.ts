@@ -140,6 +140,9 @@ export class MeteoPanel {
     ]);
     this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), this.status, this.legend, this.detail]);
     this.drag(head, grip);
+    o.layers.onWind = () => {
+      if (this.open_ && !this.loading && (this.mode === 'wind' || this.mode === 'gusts')) this.status.textContent = this.windText();
+    };
     o.layers.onFreshProgress = (done, total) => {
       if (this.loading) this.status.textContent = `Sommo la neve: ${done} di ${total} ore…`;
     };
@@ -552,6 +555,16 @@ export class MeteoPanel {
     void this.follow();
   }
 
+  /** Il numero al centro della vista: dal solo movimento delle scie la velocità si stima male. */
+  private windText(): string {
+    if (this.mode !== 'wind' && this.mode !== 'gusts') return '';
+    const c = this.o.map.getCenter();
+    const w = this.o.layers.windAt(c.lng, c.lat);
+    if (!w) return '';
+    const side = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(w.from / 45) % 8];
+    return `${this.mode === 'wind' ? 'Vento' : 'Raffiche'} al centro: ${Math.round(w.kmh)} km/h, da ${side}`;
+  }
+
   /** Dice se l'ora scelta è ancora in arrivo, poi scarica e prepara le successive. */
   private async follow(): Promise<void> {
     const mine = ++this.shown;
@@ -560,7 +573,7 @@ export class MeteoPanel {
     this.loading = true;
     await this.o.layers.ready();
     const c = this.o.map.getCenter();
-    let text = '';
+    let text = this.windText();
     if (this.mode === 'forecast' && (await this.o.layers.wet()) === false) text = 'Nessuna pioggia né neve attorno al centro della vista';
     if (this.mode === 'depth' || this.mode === 'fresh') {
       const cm = await this.o.layers.snowAt(c.lng, c.lat);

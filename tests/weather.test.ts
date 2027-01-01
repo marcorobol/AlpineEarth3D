@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrowGrid, arrowLines, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay, wrapLng } from '../src/weather/maps';
+import { arrowGrid, contains, modelsAt, padded, runFile, runsOfDay, stepsByDay, wrapLng } from '../src/weather/maps';
 import { byDay, forecastUrl, parseForecast, POINT_VARS, rateLimit, weatherSymbol } from '../src/weather/openMeteo';
 import { tileRule } from '../src/sw/policy';
 
@@ -63,16 +63,6 @@ describe('mappe meteo', () => {
     expect((await runsOfDay('m', new Date('2026-12-24T05:00Z'), fetchFn)).map((d) => d.toISOString())).toEqual(['2026-12-24T00:00:00.000Z', '2026-12-24T12:00:00.000Z']);
   });
 
-  it('freccia lunga in proporzione alla velocità e rivolta dove va il vento', () => {
-    // Vento da ovest (270°): va verso est.
-    const [shaft] = arrowLines(11, 46, 50, 270, 1000);
-    expect(shaft[1][0]).toBeGreaterThan(shaft[0][0]);
-    expect(shaft[1][1]).toBeCloseTo(shaft[0][1], 6);
-    const len = (l: [number, number][]): number => (l[1][0] - l[0][0]) * 111_320 * Math.cos((46 * Math.PI) / 180);
-    expect(len(shaft)).toBeCloseTo(1325, 0);
-    expect(len(arrowLines(11, 46, 200, 270, 1000)[0])).toBeCloseTo(2300, 0);
-    expect(len(arrowLines(11, 46, 0, 270, 1000)[0])).toBeCloseTo(350, 0);
-  });
 });
 
 describe('zona dei dati', () => {

@@ -2407,3 +2407,11 @@ body.meteo-mode .meteo-cross { display: block; }
 .meteo-tl-now { position: absolute; top: 0; width: 2px; height: 34px; margin-left: -1px; background: #e0203f; pointer-events: none; }
 .meteo-tl-now[hidden] { display: none; }
 .meteo-tl-now span { position: absolute; left: 4px; bottom: 3px; padding: 0 3px; border-radius: 3px; background: #e0203f; color: #fff; font-size: 8.5px; font-style: normal; font-weight: 700; line-height: 11px; }
+
+/* Scie del vento: sopra la mappa, sotto i comandi, senza intercettare i tocchi. */
+.wind-flow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}

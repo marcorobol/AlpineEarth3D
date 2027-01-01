@@ -125,30 +125,6 @@ export function stepsByDay(model: string, latest: Latest, runs: Date[], now: num
   return out.slice(0, MAX_DAYS + 1);
 }
 
-/** Velocità (km/h) a cui la freccia è più lunga (un passo di griglia e mezzo: con frecce fitte resta leggibile la differenza). */
-export const FULL_ARROW_KMH = 100;
-export const FULL_ARROW_STEPS = 2.3;
-/** Lunghezza (passi di griglia) con vento quasi nullo: più corta, la freccia sembra una macchia. */
-export const MIN_ARROW_STEPS = 0.35;
-
-/**
- * Freccia del vento come linee: lunghezza proporzionale alla velocità (0–100 km/h su un passo di griglia), punta verso
- * dove va il vento (`from` è la direzione di provenienza, gradi da nord).
- */
-export function arrowLines(lng: number, lat: number, kmh: number, from: number, spacingM: number): [number, number][][] {
-  const length = spacingM * (MIN_ARROW_STEPS + (Math.min(kmh, FULL_ARROW_KMH) / FULL_ARROW_KMH) * (FULL_ARROW_STEPS - MIN_ARROW_STEPS));
-  const to = ((from + 180) * Math.PI) / 180;
-  const mLat = 1 / 111_320;
-  const mLng = 1 / (111_320 * Math.cos((lat * Math.PI) / 180));
-  const at = (dist: number, angle: number, x: number, y: number): [number, number] => [x + Math.sin(angle) * dist * mLng, y + Math.cos(angle) * dist * mLat];
-  const tail = at(-length / 2, to, lng, lat);
-  const tip = at(length / 2, to, lng, lat);
-  const head = Math.min(length * 0.35, spacingM * 0.32);
-  return [
-    [tail, tip],
-    [at(head, to + (150 * Math.PI) / 180, tip[0], tip[1]), tip, at(head, to - (150 * Math.PI) / 180, tip[0], tip[1])],
-  ];
-}
 
 /**
  * Reticolo di punti a passo costante **sullo schermo** (coordinate Mercatore) attorno a `center`, fisso rispetto al
