@@ -9,6 +9,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.24.0',
+    items: [
+      '«Condividi» ora chiede che cosa: questa vista, la posizione in diretta o l’app.',
+      'App Android: tasto di registrazione nella colonna, con tempo, distanza, salita e pausa. Aggiornala dal Menu del sito.',
+    ],
+  },
+  {
     version: '0.23.1',
     items: ['Link della diretta più corto e riconoscibile.', 'App Android: icona con le montagne di Alpine Earth (aggiornala dal Menu del sito, «Scarica l’app Android»).'],
   },
