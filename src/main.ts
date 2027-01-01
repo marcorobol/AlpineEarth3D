@@ -1723,6 +1723,18 @@ const startRecorder = (plugin?: RecorderPlugin): void => {
     workerUrl: WORKER_URL,
     button: rail.addRecord(),
     save: (file) => void importMine([file]),
+    upload: {
+      intervals: async (file, r) => {
+        if (!intervals.canUpload) return 'Collega Intervals.icu dal Menu, con il permesso di caricare.';
+        await intervals.offerUpload([file], [{ file: 0, startMs: r.id, name: r.name }]);
+        return 'L’esito è nel Menu, sotto Intervals.icu.';
+      },
+      strava: async (file, r) => {
+        if (!strava.canUpload) return 'Collega Strava dal Menu (di nuovo, se era già collegato), lasciando il permesso di caricare.';
+        const ok = await confirmDialog({ title: 'Caricare su Strava?', body: [`«${r.name}» diventa un’attività del tuo profilo Strava, con la visibilità che hai lì. Per toglierla devi eliminarla su Strava.`], confirm: 'Carica' });
+        return ok ? strava.upload(file, r.name, `alpine-earth-${r.id}`) : '';
+      },
+    },
     onOpen: () => {
       closeSheets();
       meteo.close();

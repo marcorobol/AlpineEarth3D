@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Registrazioni conservate complete: dal pannello si esportano in GPX o si caricano su Intervals.icu e Strava (con conferma). Il collegamento Strava chiede anche la scrittura; chi era già collegato deve ricollegarsi.
 - Registrazione (richiesta dell'utente, 2027-01-02): il tasto apre il pannello senza avviare («Avvia» dentro); mentre registra è un punto rosso che lampeggia piano; sul telefono il pannello copre le fonti, come Menu e Livelli.
 
 ## 0.24.3 — 2027-01-01

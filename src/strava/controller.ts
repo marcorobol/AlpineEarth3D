@@ -5,7 +5,7 @@ import type * as maplibregl from 'maplibre-gl';
 import type { StravaPanel, StravaView } from '../ui/stravaPanel';
 import { TrackOverlay } from '../activities/overlay';
 import { filterByCategory, type SportCategory, type StravaActivity } from './activities';
-import { cleanReturnUrl, parseOAuthReturn, StravaClient, StravaError, type StravaConfig } from './api';
+import { canUploadScope, cleanReturnUrl, parseOAuthReturn, StravaClient, StravaError, type StravaConfig } from './api';
 import { STRAVA_ATTRIBUTION, STRAVA_IDS } from './layers';
 import { cacheIsStale, canReadActivities, clearAll, loadCache, saveCache, type ActivityCache, type KeyValueStore } from './store';
 
@@ -75,6 +75,20 @@ export class StravaController {
     } catch (e) {
       this.render({ kind: 'disconnected', message: `Collegamento non riuscito: ${e instanceof Error ? e.message : e}.` });
     }
+  }
+
+  /** Collegato con il permesso di scrivere. */
+  get canUpload(): boolean {
+    const auth = this.o.client.auth;
+    return Boolean(auth && canUploadScope(auth.scope));
+  }
+
+  /** Carica un GPX e dice com'è andata. */
+  async upload(gpx: Blob, name: string, externalId: string): Promise<string> {
+    const outcome = await this.o.client.upload(gpx, name, externalId);
+    if (outcome === 'doppione') return 'Su Strava c’è già.';
+    if (outcome === 'caricata') void this.sync();
+    return outcome === 'caricata' ? 'Caricata su Strava.' : 'Inviata: Strava la sta ancora elaborando.';
   }
 
   connect(): void {

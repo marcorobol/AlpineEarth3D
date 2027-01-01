@@ -8,8 +8,11 @@ import { Share } from '@capacitor/share';
 import type * as maplibregl from 'maplibre-gl';
 import { drawTrack } from '../live/draw';
 import { ascentM, lengthKm, movingMs, segments, type LivePoint } from '../live/track';
+import { confirmDialog } from '../ui/confirmDialog';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
+import { exportFile } from './exportFile';
+import { deleteRecording, fileName, listRecordings, saveRecording, type Recording } from './recordings';
 
 export interface RecorderPlugin {
   start(): Promise<void>;
@@ -67,6 +70,8 @@ export interface RecorderOptions {
   /** Il pannello si apre: gli altri pannelli si chiudono. */
   onOpen(): void;
   plugin?: RecorderPlugin;
+  /** Carica una registrazione su un servizio collegato e dice com'è andata. */
+  upload: { intervals(file: File, r: Recording): Promise<string>; strava(file: File, r: Recording): Promise<string> };
 }
 
 export class RecorderPanel {
@@ -87,6 +92,7 @@ export class RecorderPanel {
   private readonly stopLive: HTMLButtonElement;
   private readonly startButton: HTMLButtonElement;
   private readonly actions: HTMLElement;
+  private readonly list = h('div', { class: 'record-list' });
 
   constructor(private readonly o: RecorderOptions) {
     this.recorder = o.plugin ?? native;
@@ -114,6 +120,7 @@ export class RecorderPanel {
       this.actions,
       this.status,
       this.stopLive,
+      this.list,
     ]);
     o.button.addEventListener('click', () => this.setOpen(true));
     new ResizeObserver(() => {
@@ -136,7 +143,35 @@ export class RecorderPanel {
     if (open) this.o.onOpen();
     this.root.hidden = !open;
     document.body.classList.toggle('record-mode', open);
-    if (open) void this.refresh();
+    if (open) {
+      void this.refresh();
+      void this.paintList();
+    }
+  }
+
+  /** Le registrazioni fatte: si esportano o si caricano più tardi. Non durante una registrazione. */
+  private async paintList(): Promise<void> {
+    const all = this.recording ? [] : await listRecordings().catch(() => []);
+    const row = (r: Recording): HTMLElement => {
+      const file = (): File => new File([r.gpx], fileName(r.name), { type: 'application/gpx+xml' });
+      const small = (label: string, onclick: () => void): HTMLElement => h('button', { type: 'button', class: 'record-small', onclick }, [label]);
+      const remove = async (): Promise<void> => {
+        const ok = await confirmDialog({ title: 'Eliminare la registrazione?', body: [`«${r.name}» non si potrà più esportare né caricare. La traccia in «Le mie attività» resta.`], confirm: 'Elimina' });
+        if (!ok) return;
+        await deleteRecording(r.id);
+        await this.paintList();
+      };
+      return h('div', { class: 'record-item' }, [
+        h('strong', {}, [`${r.name} · ${decimal(r.km)} km`]),
+        h('div', {}, [
+          small('Esporta GPX', () => void this.act(() => exportFile(file().name, r.gpx, 'application/gpx+xml'))),
+          small('Intervals.icu', () => void this.act(async () => void (this.status.textContent = await this.o.upload.intervals(file(), r)))),
+          small('Strava', () => void this.act(async () => void (this.status.textContent = await this.o.upload.strava(file(), r)))),
+          small('Elimina', () => void remove()),
+        ]),
+      ]);
+    };
+    this.list.replaceChildren(...(all.length ? [h('h3', {}, ['Le tue registrazioni']), ...all.map(row)] : []));
   }
 
   /** La diretta da «Condividi»: se non si sta registrando, comincia. */
@@ -153,6 +188,7 @@ export class RecorderPanel {
     localStorage.removeItem(SESSION);
     this.points = [];
     this.status.textContent = '';
+    this.list.replaceChildren();
     await this.recorder.start();
   }
 
@@ -160,8 +196,17 @@ export class RecorderPanel {
     await this.recorder.stop();
     const { points } = await this.recorder.status();
     const name = `Uscita del ${new Date().toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`;
-    if (points.length > 1) this.o.save(new File([gpx(points, name)], `${name}.gpx`, { type: 'application/gpx+xml' }));
-    this.status.textContent = points.length > 1 ? 'Salvata in «Le mie attività».' : 'Nessun punto registrato.';
+    if (points.length <= 1) {
+      this.status.textContent = 'Nessun punto registrato.';
+      return;
+    }
+    const text = gpx(points, name);
+    // Prima la copia completa: le domande dell'importazione (caricare su Intervals.icu?) vengono dopo.
+    await saveRecording({ id: points[0][0], name, km: lengthKm(points), gpx: text }).catch((e: unknown) => console.warn('[registrazioni]', e));
+    this.o.save(new File([text], fileName(name), { type: 'application/gpx+xml' }));
+    this.status.textContent = 'Salvata in «Le mie attività».';
+    this.recording = false;
+    await this.paintList();
   }
 
   /** «Fine» va tenuto premuto; da tastiera basta il tasto. */

@@ -13,8 +13,15 @@ import { clearAll, loadAuth, saveAuth, type KeyValueStore, type StravaAuth } fro
 
 export const STRAVA_API = 'https://www.strava.com/api/v3';
 export const STRAVA_AUTHORIZE = 'https://www.strava.com/oauth/authorize';
-/** Tutte le proprie attività, anche "Solo io" e dentro le zone private: le vede solo chi le possiede. */
-export const STRAVA_SCOPE = 'activity:read_all';
+/**
+ * Lettura di tutte le proprie attività (anche "Solo io" e dentro le zone private: le vede solo chi le possiede) e
+ * scrittura, per caricare le uscite registrate con l'app. Si può togliere la spunta alla scrittura.
+ */
+export const STRAVA_SCOPE = 'activity:read_all,activity:write';
+export const canUploadScope = (scope: string): boolean => scope.split(/[\s,]+/).includes('activity:write');
+/** Ogni quanto e quante volte si chiede l'esito di un caricamento (Strava: al più una volta al secondo). */
+const UPLOAD_POLL_MS = 1500;
+const UPLOAD_POLLS = 20;
 export const PER_PAGE = 200;
 /** Al più 20 pagine per scaricamento (4.000 attività): un quinto delle letture di 15 minuti dell'applicazione. */
 export const MAX_PAGES = 20;
@@ -152,10 +159,37 @@ export class StravaClient {
     return (await this.tokenFrom(res, a.scope, a)).accessToken;
   }
 
-  private async api(path: string, signal?: AbortSignal): Promise<Response> {
+  /**
+   * Carica un GPX come nuova attività. Strava lo elabora dopo: si aspetta l'esito. Rende 'caricata', 'doppione' se là
+   * c'è già, o 'in elaborazione' se tarda.
+   */
+  async upload(gpx: Blob, name: string, externalId: string, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<'caricata' | 'doppione' | 'in elaborazione'> {
+    const form = new FormData();
+    form.set('file', gpx, `${externalId}.gpx`);
+    form.set('data_type', 'gpx');
+    form.set('name', name);
+    form.set('external_id', externalId);
+    let res = await this.api('/uploads', undefined, { method: 'POST', body: form });
+    for (let i = 0; ; i++) {
+      if (res.status === 429) throw new StravaError('troppe richieste a Strava, riprova tra 15 minuti', 'rate');
+      if (res.status === 401 || res.status === 403) throw new StravaError('manca il permesso di caricare: scollega e ricollega Strava', 'auth');
+      const j = (await res.json()) as { id_str?: string; id?: number; error?: string | null; activity_id?: number | null };
+      if (j.error) {
+        if (/duplicate/i.test(j.error)) return 'doppione';
+        throw new StravaError(j.error.replace(/<[^>]*>/g, ''), 'network');
+      }
+      if (!res.ok) throw new StravaError(`Strava ha risposto ${res.status}`, 'network');
+      if (j.activity_id) return 'caricata';
+      if (i >= UPLOAD_POLLS) return 'in elaborazione';
+      await sleep(UPLOAD_POLL_MS);
+      res = await this.api(`/uploads/${j.id_str ?? j.id}`);
+    }
+  }
+
+  private async api(path: string, signal?: AbortSignal, init: RequestInit = {}): Promise<Response> {
     const call = async (token: string) => {
       try {
-        return await this.fetchFn(`${STRAVA_API}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal });
+        return await this.fetchFn(`${STRAVA_API}${path}`, { ...init, headers: { Authorization: `Bearer ${token}` }, signal });
       } catch (e) {
         if (signal?.aborted) throw e;
         throw new StravaError('Strava non raggiungibile', 'network');

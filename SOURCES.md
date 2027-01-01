@@ -382,6 +382,8 @@ Neve al suolo nell'app (2027-01-01): stazioni di valanghe.report (`/stations`) e
 
 Collegamenti dall'app Android (2027-01-01): MISURATO con `Origin: https://localhost`: API e token di Intervals.icu e API di Strava rispondono con CORS. Il ritorno usa l'indirizzo del sito già registrato, che riapre l'app con lo schema `org.alpineearth3d.app://oauth`.
 
+Caricamento su Strava (2027-01-02): FATTO (https://developers.strava.com/docs/uploads/): `POST /api/v3/uploads`, permesso `activity:write`, esito da `GET /uploads/:id`; API Agreement 2026 §7.1 ammette il caricamento. MISURATO: preflight CORS accettato. FATTO (docs/rate-limits): un'app nuova ammette 1 atleta (10 dopo richiesta dalle impostazioni). NON provato con un account vero.
+
 ## Stazioni meteo in quota (verificato 2026-12-30, usate dallo strato «Stazioni»)
 - MISURATO: `https://valanghe.report/eaws_weather_stations/linea.geojson` (1,8 MB, ~160 KB compresso, senza `Access-Control-Allow-Origin`): 1.891 stazioni con ultimo dato. LWD Bozen 98 (neve 25, temperatura 97, vento 85), LWD Tirol 140 (neve 66, temperatura 139, vento 77), Meteotrentino 113 senza valori nel file. Ogni voce può avere `operatorLicense` (Meteotrentino e ARPAV: CC BY 4.0); le stazioni dei Servizi valanghe sono CC BY 4.0 (pagina Open Data).
 - MISURATO: `https://dati.meteotrentino.it/service.asmx/getListOfMeteoStations` e `getLastDataOfMeteoStation?codice=…` rispondono senza chiave con `Access-Control-Allow-Origin: *` (XML). Licenza CC BY 4.0 come dichiarata nel file di valanghe.report; NON VERIFICATA sul sito di Meteotrentino.

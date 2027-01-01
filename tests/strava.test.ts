@@ -202,7 +202,7 @@ describe('store', () => {
 });
 
 describe('OAuth helpers', () => {
-  it('builds the authorize URL with read_all activities scope', () => {
+  it('builds the authorize URL with read_all and write activities scope', () => {
     const u = new URL(authorizeUrl('12345', 'https://marcorobol.github.io/AlpineEarth3D/', 'abc'));
     expect(u.origin + u.pathname).toBe('https://www.strava.com/oauth/authorize');
     expect(Object.fromEntries(u.searchParams)).toEqual({
@@ -210,7 +210,7 @@ describe('OAuth helpers', () => {
       redirect_uri: 'https://marcorobol.github.io/AlpineEarth3D/',
       response_type: 'code',
       approval_prompt: 'auto',
-      scope: 'activity:read_all',
+      scope: 'activity:read_all,activity:write',
       state: 'abc',
     });
   });
@@ -255,6 +255,27 @@ describe('StravaClient', () => {
     });
     return { store, f, client: new StravaClient({ workerUrl: WORKER, store, fetch: f as typeof fetch, now: () => NOW }) };
   }
+
+  it('carica un GPX, aspetta l’esito e riconosce i doppioni', async () => {
+    const store = new MemStore();
+    saveAuth(store, { accessToken: 'a', refreshToken: 'r', expiresAt: NOW / 1000 + 3600, scope: 'activity:write', athleteId: 1, firstname: 'M' });
+    const answers = [
+      { status: 201, body: { id_str: '9', activity_id: null } },
+      { status: 200, body: { id_str: '9', activity_id: 77 } },
+      { status: 201, body: { error: 'x.gpx duplicate of activity 5' } },
+    ];
+    const urls: string[] = [];
+    const f = vi.fn(async (url: string | URL | Request) => {
+      urls.push(String(url).replace(STRAVA_API, ''));
+      const a = answers.shift()!;
+      return Response.json(a.body, { status: a.status });
+    });
+    const client = new StravaClient({ store, fetch: f as typeof fetch, now: () => NOW });
+    const file = new Blob(['<gpx/>']);
+    expect(await client.upload(file, 'Uscita', 'u1', async () => undefined)).toBe('caricata');
+    expect(await client.upload(file, 'Uscita', 'u1', async () => undefined)).toBe('doppione');
+    expect(urls).toEqual(['/uploads', '/uploads/9', '/uploads']);
+  });
 
   it('reads the config; without Worker says not configured', async () => {
     expect(await setup().client.config()).toEqual({ configured: true, clientId: '12345' });
