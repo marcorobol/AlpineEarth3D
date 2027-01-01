@@ -2359,8 +2359,8 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-cross::before, .meteo-cross::after { content: ''; position: absolute; background: #111827; }
 .meteo-cross::before { left: 12px; top: 0; width: 2px; height: 26px; }
 .meteo-cross::after { top: 12px; left: 0; height: 2px; width: 26px; }
-body.winter-mode .meteo-cross,
-body.meteo-mode .meteo-cross { display: block; }
+body.winter-mode .winter-cross,
+body.meteo-mode .meteo-cross:not(.winter-cross) { display: block; }
 .meteo-cross[hidden] { display: none !important; }
 
 /* Nuova versione (src/offline/update.ts): sopra tutto, in alto. */

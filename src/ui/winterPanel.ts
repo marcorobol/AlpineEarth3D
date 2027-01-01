@@ -76,7 +76,7 @@ export class WinterPanel {
     ]);
     this.root = h('section', { class: 'meteo-panel winter-panel', 'aria-label': 'Inverno', hidden: true }, [head, o.depth, o.fresh, h('div', { class: 'winter-section winter-row' }, [toggle('snow', 'Satellite'), slot(o.snowLegend)]), this.more]);
     this.drag(head);
-    this.cross = h('div', { class: 'meteo-cross', 'aria-hidden': 'true', hidden: true });
+    this.cross = h('div', { class: 'meteo-cross winter-cross', 'aria-hidden': 'true', hidden: true });
     o.map.getContainer().append(this.cross);
     new ResizeObserver(() => {
       if (!this.open_) return;
