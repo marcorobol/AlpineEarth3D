@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.24.3 — 2027-01-01
 
 - App Android: «Collega» Intervals.icu e Strava ora funziona (segnalazione dell'utente, 2027-01-01): il login torna al sito pubblico, che riapre l'app. Da verificare su un telefono con un account vero.
 

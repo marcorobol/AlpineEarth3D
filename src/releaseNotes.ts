@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.24.3',
+    items: ['App Android: ora si possono collegare Intervals.icu e Strava.'],
+  },
+  {
     version: '0.24.2',
     items: ['L’app Android si scarica con la versione nel nome del file.'],
   },

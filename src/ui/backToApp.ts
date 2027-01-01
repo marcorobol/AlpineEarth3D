@@ -10,5 +10,6 @@ export function showBackToApp(url: string): void {
   document.body.append(dialog);
   dialog.showModal();
   // Il browser può non seguire il collegamento senza un tocco: resta il tasto.
-  location.assign(url);
+  // A pagina caricata: durante il caricamento il salto a un'altra app può bloccarlo.
+  window.setTimeout(() => location.assign(url), 500);
 }
