@@ -1,5 +1,6 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
+import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
 import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type LinkedId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
@@ -1694,9 +1695,12 @@ window.addEventListener('keydown', (e) => {
 const snowLayers: SnowLayers = new SnowLayers(
   map,
   WORKER_URL,
-  () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
+  () => (map.getLayer(FRESH_LAYER_ID) ? FRESH_LAYER_ID : map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
   (kind) => sheet.switchOff(kind === 'snow' ? 'snow' : 'wet-snow'),
 );
+// Vista inverno: linee della neve prevista nelle prossime 24 ore.
+const freshSnow = new FreshSnow(map, WORKER_URL, dtm, (lng, lat) => elevationAt(dtm, lng, lat), () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined));
+document.querySelector('.bottom-tools')!.append(freshSnow.legend);
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
@@ -1737,6 +1741,7 @@ const cardOn = (card: string, on: boolean): void => {
 function setWinter(on: boolean): void {
   winterButton.setAttribute('aria-pressed', String(on));
   if (on === Boolean(winterWas)) return;
+  freshSnow.setOn(on);
   if (on) {
     meteo.close();
     winterWas = { imagerySet: state.imagerySet, snow: state.snow, ski: state.ski, alpine: state.alpine, bike: state.sport === 'mtb' && state.trails };

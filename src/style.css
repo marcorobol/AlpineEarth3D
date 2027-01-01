@@ -2221,6 +2221,7 @@ body:has(.sheet:not([hidden])) .route-card {
 .snow-legend div + div:not(:empty) { margin-top: 6px; }
 .snow-legend strong { display: block; font-size: 12px; }
 .snow-detail { display: block; color: var(--notte-2); }
+.fresh-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .snow-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
 .snow-key i { width: 10px; height: 10px; border-radius: 2px; }
 .legend-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: rgba(29, 42, 54, 0.08); }
