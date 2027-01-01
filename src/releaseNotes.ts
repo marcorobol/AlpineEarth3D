@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.23.1',
+    items: ['Link della diretta più corto e riconoscibile.', 'App Android: icona con le montagne di Alpine Earth (aggiornala dal Menu del sito, «Scarica l’app Android»).'],
+  },
+  {
     version: '0.23.0',
     items: [
       'App Android (dal Menu, «Scarica l’app Android»): registra la traccia a schermo spento e la condivide in diretta con un link.',
