@@ -13,6 +13,9 @@ import { validPoint, type LivePoint } from '../src/live/track';
 import { corsHeaders, type Env as CorsEnv } from './patProxy';
 
 export const SESSION_MS = 24 * 3_600_000;
+/** Il codice nel link: 12 caratteri (o i 32 esadecimali della prima versione dell'app). */
+export const CODE = '[A-Za-z0-9]{12}|[0-9a-f]{32}';
+const ALPHABET = '0123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
 export const MAX_SESSIONS = 30;
 const MAX_PER_HOUR = 5;
 const MAX_POINTS = 20_000;
@@ -27,12 +30,23 @@ export type Env = CorsEnv & {
   APP_URL?: string;
   /** Impronta SHA-256 del certificato con cui è firmata l'app Android. */
   APP_CERT_SHA256?: string;
+  /** Indirizzo del Worker dei link corti (segui.ts), senza barra finale. */
+  LINK_BASE?: string;
   LIVE?: { idFromName(name: string): unknown; get(id: unknown): { fetch(req: Request): Promise<Response> } };
 };
 
 const json = (body: unknown, status = 200): Response => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
 const hex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Codice casuale di 12 caratteri leggibili (circa 70 bit); i byte che sbilancerebbero le lettere si scartano. */
+export function shortCode(): string {
+  let out = '';
+  while (out.length < 12) {
+    for (const b of crypto.getRandomValues(new Uint8Array(16))) if (b < ALPHABET.length * Math.floor(256 / ALPHABET.length) && out.length < 12) out += ALPHABET[b % ALPHABET.length];
+  }
+  return out;
+}
 
 /** Confronto che non si ferma al primo carattere diverso. */
 function same(a: string, b: string): boolean {
@@ -48,7 +62,7 @@ export function clean(sql: Sql, now: number): void {
 }
 
 /** La logica, separata dall'oggetto di Cloudflare per poterla provare. */
-export function serve(req: Request, sql: Sql, now: number, body?: unknown, recent: number[] = []): Response {
+export function serve(req: Request, sql: Sql, now: number, body?: unknown, recent: number[] = [], linkBase?: string): Response {
   const path = new URL(req.url).pathname;
   if (path === '/live/session' && req.method === 'POST') {
     clean(sql, now);
@@ -56,13 +70,13 @@ export function serve(req: Request, sql: Sql, now: number, body?: unknown, recen
     const [{ n }] = sql.exec('SELECT COUNT(*) AS n FROM sessions').toArray();
     if (hour.length >= MAX_PER_HOUR || Number(n) >= MAX_SESSIONS) return json({ errore: 'troppe dirette in corso: riprova più tardi' }, 429);
     recent.splice(0, recent.length, ...hour, now);
-    const id = hex(16);
+    const id = shortCode();
     const token = hex(24);
     const until = now + SESSION_MS;
     sql.exec('INSERT INTO sessions (id, token, until) VALUES (?, ?, ?)', id, token, until);
-    return json({ id, token, until });
+    return json({ id, token, until, link: linkBase ? `${linkBase}/${id}` : undefined });
   }
-  const m = /^\/live\/(session|view)\/([0-9a-f]{32})(\/points)?$/.exec(path);
+  const m = new RegExp(`^/live/(session|view)/(${CODE})(/points)?$`).exec(path);
   if (!m) return json({ errore: 'richiesta non ammessa' }, 404);
   const [, kind, id, points] = m;
   const [row] = sql.exec('SELECT token, until FROM sessions WHERE id = ? AND until >= ?', id, now).toArray();
@@ -99,7 +113,10 @@ export class LiveTracks {
   /** Creazioni recenti per indirizzo, solo in memoria (non si conservano indirizzi). */
   private readonly created = new Map<string, number[]>();
 
-  constructor(private readonly state: State) {
+  constructor(
+    private readonly state: State,
+    private readonly env: Env = {},
+  ) {
     this.sql = state.storage.sql;
     // Le tabelle del primo prototipo (una sola chiave) non servono più.
     this.sql.exec('DROP TABLE IF EXISTS points');
@@ -113,7 +130,7 @@ export class LiveTracks {
     const address = req.headers.get('CF-Connecting-IP') ?? '';
     const recent = this.created.get(address) ?? [];
     this.created.set(address, recent);
-    const res = serve(req, this.sql, Date.now(), body, recent);
+    const res = serve(req, this.sql, Date.now(), body, recent, this.env.LINK_BASE);
     // La sveglia cancella i punti alla scadenza anche se nessuno chiama più.
     if (new URL(req.url).pathname === '/live/session' && res.status === 200) await this.state.storage.setAlarm(Date.now() + SESSION_MS + 60_000);
     return res;
@@ -134,13 +151,15 @@ export function linkPage(id: string, app: string): Response {
   return new Response(html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
 }
 
+export function assetLinks(certificate: string | undefined): Response {
+  if (!certificate) return json([], 404);
+  return json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'org.alpineearth3d.app', sha256_cert_fingerprints: [certificate] } }]);
+}
+
 export async function handleLive(req: Request, env: Env): Promise<Response> {
   const path = new URL(req.url).pathname;
-  if (path === '/.well-known/assetlinks.json') {
-    if (!env.APP_CERT_SHA256) return json([], 404);
-    return json([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'org.alpineearth3d.app', sha256_cert_fingerprints: [env.APP_CERT_SHA256] } }]);
-  }
-  const link = /^\/l\/([0-9a-f]{32})$/.exec(path);
+  if (path === '/.well-known/assetlinks.json') return assetLinks(env.APP_CERT_SHA256);
+  const link = new RegExp(`^/l/(${CODE})$`).exec(path);
   if (link) return env.APP_URL ? linkPage(link[1], env.APP_URL) : json({ errore: 'non configurato' }, 503);
   const cors: Record<string, string> = corsHeaders(req.headers.get('Origin'), env);
   if (cors['Access-Control-Allow-Origin']) {

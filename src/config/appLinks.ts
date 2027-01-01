@@ -2,7 +2,7 @@
 export const PUBLIC_APP_URL = 'https://marcorobol.github.io/AlpineEarth3D/';
 export const APK_URL = 'https://github.com/marcorobol/AlpineEarth3D/releases/latest/download/alpine-earth-3d.apk';
 
-/** L'identificativo di una diretta da un link condiviso (`…/l/<id>` del Worker o `?live=<id>`). */
+/** L'identificativo di una diretta da un link condiviso (`segui.…/<codice>`, `…/l/<codice>` o `?live=<codice>`). */
 export function liveIdFrom(url: string): string | null {
-  return /(?:\/l\/|[?&]live=)([0-9a-f]{32})(?![0-9a-f])/.exec(url)?.[1] ?? null;
+  return /(?:\/\/segui\.[^/]+\/|\/l\/|[?&]live=)([0-9a-f]{32}|[A-Za-z0-9]{12})(?![A-Za-z0-9])/.exec(url)?.[1] ?? null;
 }

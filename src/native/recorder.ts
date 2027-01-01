@@ -23,6 +23,8 @@ interface Session {
   id: string;
   token: string;
   until: number;
+  /** Il link corto da mandare. */
+  link?: string;
 }
 
 const session = (): Session | null => {
@@ -98,7 +100,7 @@ export function recorderCard(map: maplibregl.Map, workerUrl: string | undefined,
       await Recorder.live({ url: `${workerUrl}/live/session/${s.id}/points`, key: s.token });
     }
     // Chiudere il foglio di condivisione non è un errore.
-    await Share.share({ title: 'Seguimi in diretta', url: `${workerUrl}/l/${s.id}` }).catch(() => undefined);
+    await Share.share({ title: 'Seguimi in diretta', url: s.link ?? `${workerUrl}/l/${s.id}` }).catch(() => undefined);
   };
   const end = async (): Promise<void> => {
     const s = session();

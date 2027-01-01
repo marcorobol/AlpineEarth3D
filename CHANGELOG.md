@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Link della diretta più corto e riconoscibile: Worker «segui» e codice di 12 caratteri (richiesta dell'utente, 2027-01-01); i link precedenti restano validi.
 - App Android: icona e schermata di avvio con le montagne dell'app, al posto di quelle predefinite di Capacitor.
 
 ## 0.23.0 — 2027-01-01

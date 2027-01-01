@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { lengthKm, segments, validPoint, type LivePoint } from '../src/live/track';
-import { handleLive, linkPage, MAX_SESSIONS, serve } from '../worker/live';
+import { liveIdFrom } from '../src/config/appLinks';
+import { handleLive, linkPage, MAX_SESSIONS, serve, shortCode } from '../worker/live';
+import segui from '../worker/segui';
 
 const NOW = Date.parse('2027-01-02T10:00:00Z');
 
@@ -68,6 +70,18 @@ describe('/live', () => {
     for (let i = sql.sessions.length; i < MAX_SESSIONS; i++) create(NOW, []);
     expect(create(NOW, [])).toBe(429);
     expect(create(NOW + 25 * 3_600_000, [])).toBe(200);
+  });
+  it('crea codici corti che app e sito riconoscono', () => {
+    const code = shortCode();
+    expect(code).toMatch(/^[A-Za-z0-9]{12}$/);
+    for (const url of [`https://segui.x.workers.dev/${code}`, `https://w.example/l/${code}`, `https://app.example/?live=${code}`]) expect(liveIdFrom(url)).toBe(code);
+    expect(liveIdFrom(`https://w.example/l/${'a'.repeat(32)}`)).toBe('a'.repeat(32));
+    expect(liveIdFrom('https://app.example/?live=abc')).toBeNull();
+  });
+  it('il Worker «segui» serve il link e rimanda al sito il resto', async () => {
+    const env = { APP_URL: 'https://app.example/', APP_CERT_SHA256: 'AA' };
+    expect(await segui.fetch(new Request(`https://segui.example/${'Ab3'.repeat(4)}`), env).text()).toContain('?live=Ab3Ab3Ab3Ab3');
+    expect(segui.fetch(new Request('https://segui.example/'), env).status).toBe(302);
   });
   it('il link condiviso ha l’anteprima e porta al sito; Android lo riconosce', async () => {
     const page = await linkPage('a'.repeat(32), 'https://app.example/x/').text();
