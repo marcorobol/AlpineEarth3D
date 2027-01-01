@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- «Condividi» nella colonna apre una scelta: questa vista, la posizione in diretta (nell'app Android) o l'app. Nell'app Android il link della vista porta al sito pubblico (prima sarebbe stato `https://localhost`).
 - Registrazione ridisegnata (richiesta dell'utente, 2027-01-01): tasto quadrato tra posizione e condividi, che diventa «pausa» e riapre il pannello; tempo, km, salita, quota, velocità; pausa; «Fine» da tenere premuto. Nel server di sviluppo `?registra` la prova con un percorso finto.
 
 ## 0.23.1 — 2027-01-01

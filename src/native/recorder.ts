@@ -137,6 +137,15 @@ export class RecorderPanel {
     if (open) void this.refresh();
   }
 
+  /** La diretta da «Condividi»: se non si sta registrando, comincia. */
+  shareLive(): void {
+    this.setOpen(true);
+    void this.act(async () => {
+      if (!this.recording) await this.begin();
+      await this.goLive();
+    });
+  }
+
   private async begin(): Promise<void> {
     // Ogni uscita ha la sua diretta, solo se la si chiede.
     localStorage.removeItem(SESSION);

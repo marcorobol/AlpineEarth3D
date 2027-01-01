@@ -6,6 +6,9 @@ import { LiveView } from './live/panel';
 import { liveIdFrom } from './config/appLinks';
 import { showWelcome } from './ui/invite';
 import { canRecord, RecorderPanel, type RecorderPlugin } from './native/recorder';
+import { showShareChooser } from './ui/shareChooser';
+import { Share } from '@capacitor/share';
+import { PUBLIC_APP_URL } from './config/appLinks';
 import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
@@ -446,7 +449,7 @@ const rail = new ControlRail(
   {
     resetNorth: () => map.easeTo({ bearing: 0, duration: 500 }),
     locate: () => myLocation.toggle(),
-    share: () => shareView(),
+    share: () => showShareChooser({ view: () => shareView(), live: recorder ? () => recorder?.shareLive() : undefined }),
   },
 );
 
@@ -1156,7 +1159,7 @@ const sharedTrack = new SharedTrack(map, () => LABEL_LAYER_IDS.find((id) => map.
 /** Link con inquadratura, terreno, strati e la traccia o l'itinerario della scheda aperta. */
 function shareView(): void {
   const mine = sharedTrack.track ? { name: sharedTrack.name, coords: sharedTrack.track } : (myActivities.selectedTrack() ?? strava.selectedTrack() ?? intervals.selectedTrack());
-  const url = buildShareUrl(`${location.origin}${location.pathname}`, location.hash, {
+  const url = buildShareUrl(canRecord() ? PUBLIC_APP_URL : `${location.origin}${location.pathname}`, location.hash, {
     set: state.imagerySet,
     flags: { ...state, terrainDsm: state.terrain === 'dsm', contours: state.contours === 'on' },
     sport: state.sport,
@@ -1172,6 +1175,8 @@ function shareView(): void {
   const what = mine ? 'Link copiato: contiene anche la traccia.' : routeCard.selected ? 'Link copiato, con l’itinerario scelto.' : 'Link della vista copiato.';
   const credit = document.querySelector<HTMLElement>('.maplibregl-ctrl-attrib .credits-owners')?.textContent ?? '© OpenStreetMap';
   const data = { title: `${mine?.name ?? (title.placeName || 'Alpine Earth 3D')} · Alpine Earth 3D`, url };
+  // Nell'app la pagina non può aprire il menu di sistema: si usa quello di Android (chiuderlo non è un errore).
+  if (canRecord()) return void Share.share({ title: data.title, url }).catch(() => undefined);
   // Con l'immagine allegata il telefono offre «copia immagine»: il link si copia anche negli appunti (subito, finché il
   // tocco vale).
   const copied = navigator.clipboard?.writeText(url).then(() => true, () => false) ?? Promise.resolve(false);
