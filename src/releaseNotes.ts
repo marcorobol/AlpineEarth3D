@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.23.0',
+    items: [
+      'App Android (dal Menu, «Scarica l’app Android»): registra la traccia a schermo spento e la condivide in diretta con un link.',
+      'Chi riceve il link segue la traccia anche dal browser, senza installare nulla.',
+      '«Condividi con un amico», con codice QR.',
+    ],
+  },
+  {
     version: '0.22.0',
     items: [
       'Vista «Inverno»: altezza della neve al suolo, stimata da stazioni e modello dove il satellite la vede.',
