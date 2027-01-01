@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.21.0 — 2027-01-01
 
 - Vista inverno, pannello compatto e fonti abbreviate su una riga (l'elenco completo resta a un tocco), 2027-01-01.
 - Vista inverno, pannello (richiesta dell'utente, 2027-01-01): come quello del meteo; ridotto mostra neve nuova e neve dal satellite, alzato anche neve bagnata, scialpinismo, valanghe, stazioni e giorno della foto. La neve nuova è a fasce colorate (lilla → porpora) invece che a linee.

@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.21.0',
+    items: [
+      'Nuova vista «Inverno» (bottone con il fiocco): foto recente, neve vista dal satellite e neve prevista nelle prossime 24 ore.',
+      'Vento e raffiche a scie che scorrono; si possono aggiungere al meteo «Significativo».',
+      'Meteo: sereno trasparente e mappa più chiara, con mare e laghi azzurri.',
+    ],
+  },
+  {
     version: '0.20.0',
     items: [
       'Intervals.icu: collegalo dal Menu per vedere le attività in «Le mie attività» e caricarci i file importati.',
