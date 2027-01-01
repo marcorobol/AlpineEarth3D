@@ -580,7 +580,7 @@ export class MeteoPanel {
     const w = this.o.layers.windAt(c.lng, c.lat);
     if (!w) return '';
     const side = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(w.from / 45) % 8];
-    return `${this.mode === 'gusts' ? 'Raffiche' : 'Vento'} al centro: ${Math.round(w.kmh)} km/h (${knots(w.kmh)} nodi), da ${side}`;
+    return `${this.mode === 'gusts' ? 'Raffiche' : 'Vento'} al centro: ${Math.round(w.kmh)} km/h (${knots(w.kmh)} ${knots(w.kmh) === 1 ? 'nodo' : 'nodi'}), da ${side}`;
   }
 
   /** Dice se l'ora scelta è ancora in arrivo, poi scarica e prepara le successive. */
