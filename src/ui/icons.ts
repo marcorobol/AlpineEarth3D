@@ -19,6 +19,7 @@ export const ICON = {
   search: s('<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>'),
   /** Condividi: tre nodi collegati. */
   app: s('<path d="M3 19l6-10 3.5 5.5L15 11l6 8z"/>'),
+  recording: s('<circle cx="12" cy="12" r="9"/><circle class="rec-dot" cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>'),
   record: s('<rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>'),
   share: s('<circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="m8.2 10.8 7.6-4.1M8.2 13.2l7.6 4.1"/>'),
   locate: s('<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>'),

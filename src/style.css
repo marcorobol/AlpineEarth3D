@@ -2444,15 +2444,22 @@ body:has(.route-card:not([hidden])) .winter-panel { display: none; }
 
 /* Registrazione (solo app Android): tasto nella colonna e pannello. */
 .record-rail-btn { color: #d2186b; }
-.record-rail-btn[data-state='recording'] { background: #d2186b; color: #fff; }
+.record-rail-btn[data-state='recording'] { background: rgba(210, 24, 107, 0.15); }
+.record-rail-btn .rec-dot { animation: rec-blink 2s ease-in-out infinite; }
+@keyframes rec-blink { 50% { opacity: 0.15; } }
+@media (prefers-reduced-motion: reduce) { .record-rail-btn .rec-dot { animation: none; } }
 .record-rail-btn[data-state='paused'] { background: rgba(210, 24, 107, 0.15); }
 body.record-mode .bottom-tools,
 body.record-mode .rail-group:has(.toggle-btn):not(:has(.compass)),
 body.record-mode .rail-group .light-btn { display: none; }
-@media (max-width: 760px) {
-  body.record-mode .rail { bottom: calc(var(--meteo-h, 0px) + var(--attrib-h, 44px)); }
-}
 .record-panel { gap: 8px; padding-top: 10px; }
+.record-action.record-start { min-height: 52px; border-color: #d2186b; background: #d2186b; color: #fff; font-size: 16px; }
+.record-start[hidden], .record-actions[hidden] { display: none; }
+/* Sul telefono il pannello arriva in fondo, sopra le fonti, come Menu e Livelli. */
+@media (max-width: 760px) {
+  body.record-mode .rail { bottom: calc(var(--meteo-h, 0px) + 8px); }
+  .meteo-panel.record-panel { bottom: 0; z-index: 6; margin-bottom: 0; padding-bottom: calc(10px + env(safe-area-inset-bottom)); background: var(--calcare-solid); }
+}
 .record-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px 4px; text-align: center; }
 .record-stat b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
 .record-stat span { font-size: 10.5px; color: var(--notte-2); }

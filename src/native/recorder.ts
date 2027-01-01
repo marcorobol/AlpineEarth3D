@@ -1,7 +1,7 @@
 /**
  * Registrazione della traccia nell'app Android (android/…/RecorderService.java): un tasto nella colonna dei comandi
- * avvia e apre il pannello con tempo, distanza e dislivello; chiuso il pannello la registrazione continua e lo stesso
- * tasto, ora «pausa», lo riapre. Nel browser non compare (se non in sviluppo, con una registrazione finta).
+ * apre il pannello, da cui si avvia; chiuso il pannello la registrazione continua e lo stesso tasto, ora un punto rosso
+ * che lampeggia, lo riapre. Nel browser non compare (se non in sviluppo, con una registrazione finta).
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Share } from '@capacitor/share';
@@ -85,6 +85,8 @@ export class RecorderPanel {
   private readonly shareButton: HTMLButtonElement;
   private readonly endButton: HTMLButtonElement;
   private readonly stopLive: HTMLButtonElement;
+  private readonly startButton: HTMLButtonElement;
+  private readonly actions: HTMLElement;
 
   constructor(private readonly o: RecorderOptions) {
     this.recorder = o.plugin ?? native;
@@ -97,6 +99,8 @@ export class RecorderPanel {
     this.endButton = action('record-action record-end', 'Fine');
     this.stopLive = action('record-stop-live', 'Interrompi la diretta', () => void this.act(() => this.endLive()));
     this.holdToEnd();
+    this.startButton = action('record-action record-start', 'Avvia', () => void this.act(() => this.begin()));
+    this.actions = h('div', { class: 'record-actions' }, [this.pauseButton, this.shareButton, this.endButton]);
     this.root = h('section', { class: 'meteo-panel record-panel', 'aria-label': 'Registrazione', hidden: true }, [
       h('div', { class: 'meteo-head' }, [this.title, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il pannello', onclick: () => this.setOpen(false) }, [svg(ICON.close)])]),
       h('div', { class: 'record-stats' }, [
@@ -106,14 +110,12 @@ export class RecorderPanel {
         stat(this.values.alt, 'm di quota'),
         stat(this.values.speed, 'km/h media'),
       ]),
-      h('div', { class: 'record-actions' }, [this.pauseButton, this.shareButton, this.endButton]),
+      this.startButton,
+      this.actions,
       this.status,
       this.stopLive,
     ]);
-    o.button.addEventListener('click', () => {
-      this.setOpen(true);
-      if (!this.recording) void this.act(() => this.begin());
-    });
+    o.button.addEventListener('click', () => this.setOpen(true));
     new ResizeObserver(() => {
       if (!this.root.hidden) document.body.style.setProperty('--meteo-h', `${this.root.offsetHeight}px`);
     }).observe(this.root);
@@ -225,9 +227,10 @@ export class RecorderPanel {
     this.values.alt.textContent = last && last[3] !== null ? last[3].toLocaleString('it-IT') : '–';
     this.values.speed.textContent = moving > 30_000 ? decimal(km / (moving / 3_600_000)) : '–';
     const live = this.recording && session() !== null;
-    this.title.textContent = !this.recording ? 'Registrazione finita' : this.paused ? 'In pausa' : live ? 'Registro · in diretta' : 'Registro';
+    this.title.textContent = !this.recording ? (points.length ? 'Ultima registrazione' : 'Registrazione') : this.paused ? 'In pausa' : live ? 'Registro · in diretta' : 'Registro';
+    this.startButton.hidden = this.recording;
+    this.actions.hidden = !this.recording;
     this.pauseButton.textContent = this.paused ? 'Riprendi' : 'Pausa';
-    for (const b of [this.pauseButton, this.shareButton, this.endButton]) b.disabled = !this.recording;
     this.stopLive.hidden = !live;
     if (this.recording && !last && !this.status.textContent) this.status.textContent = 'Aspetto il GPS…';
     else if (last && this.status.textContent === 'Aspetto il GPS…') this.status.textContent = '';
@@ -241,7 +244,7 @@ export class RecorderPanel {
     b.dataset.state = state;
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.replaceChildren(svg(state === 'idle' ? ICON.record : ICON.pause));
+    b.replaceChildren(svg(state === 'idle' ? ICON.record : state === 'paused' ? ICON.pause : ICON.recording));
   }
 
   private draw(): void {
