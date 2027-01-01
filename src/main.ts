@@ -4,6 +4,8 @@ import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
 import { App as NativeApp } from '@capacitor/app';
 import { LiveView } from './live/panel';
 import { liveIdFrom } from './config/appLinks';
+import { appReturnUrl, isAppReturn, returnSearch } from './native/oauthReturn';
+import { showBackToApp } from './ui/backToApp';
 import { showWelcome } from './ui/invite';
 import { canRecord, RecorderPanel, type RecorderPlugin } from './native/recorder';
 import { showShareChooser } from './ui/shareChooser';
@@ -265,6 +267,13 @@ const state: AppState = (() => {
 window.addEventListener('hashchange', () => {
   if (location.hash.includes('&')) location.reload();
 });
+// Nel sito, ritorno da un collegamento avviato dall'app: i parametri sono suoi, si tolgono subito e si riapre l'app.
+const forApp = !canRecord() && isAppReturn(location.search);
+if (forApp) {
+  const back = appReturnUrl(location.search);
+  history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
+  showBackToApp(back);
+}
 const shared = parseShareHash(location.hash);
 if (shared.extra) {
   history.replaceState(history.state, '', `${location.pathname}${location.search}${shared.view}`);
@@ -844,12 +853,14 @@ const stravaPanel = new StravaPanel({
   disconnect: () => void strava.disconnect(),
 });
 menu.addSection(stravaPanel.root);
+// Nell'app il login passa dal browser del telefono e l'app può essere chiusa nel frattempo: lo stato va conservato.
+const loginStore = canRecord() ? localStorage : sessionStorage;
 const strava: StravaController = new StravaController({
   map,
   panel: stravaPanel,
   client: new StravaClient({ workerUrl: WORKER_URL, store: localStorage }),
   store: localStorage,
-  session: sessionStorage,
+  session: loginStore,
   show: { tracks: state.myTracks && state.sourceStrava, heat: state.myHeat && state.sourceStrava },
   // Sopra foto e sentieri, sotto i nomi.
   beforeLayer: () => LABEL_LAYER_IDS.find((id) => map.getLayer(id)),
@@ -875,7 +886,7 @@ menu.addSection(intervalsPanel.root);
 const intervals: IntervalsController = new IntervalsController({
   map,
   panel: intervalsPanel,
-  client: new IntervalsClient({ store: localStorage, session: sessionStorage }),
+  client: new IntervalsClient({ store: localStorage, session: loginStore }),
   store: typeof indexedDB === 'undefined' ? new MemoryActivityStore<IntervalsActivity>() : new IdbActivityStore<IntervalsActivity>(indexedDB, INTERVALS_DB),
   settings: localStorage,
   show: { tracks: state.myTracks && state.sourceIntervals, heat: state.myHeat && state.sourceIntervals },
@@ -985,7 +996,7 @@ updateSheetView();
 void registerServiceWorker();
 announceRelease(__APP_VERSION__, returning, __APP_REPO__);
 // Alla prima visita, il benvenuto; non a chi apre la diretta di qualcuno o usa l'app Android.
-if (!returning && !liveIdFrom(location.search) && !canRecord()) showWelcome();
+if (!returning && !liveIdFrom(location.search) && !canRecord() && !forApp) showWelcome();
 // L'app Android si aggiorna installando un APK nuovo, non da qui, e non si «installa» dal browser.
 if (canRecord()) watchApkUpdates(__APP_VERSION__);
 else if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
@@ -1734,8 +1745,19 @@ if (canRecord()) {
     const id = url ? liveIdFrom(url) : null;
     if (id) liveView.open(id);
   };
-  void NativeApp.addListener('appUrlOpen', (e) => follow(e.url));
-  map.once('load', () => void NativeApp.getLaunchUrl().then((l) => follow(l?.url)));
+  // Ritorno dal collegamento di Intervals.icu o Strava: la pagina si ricarica con i parametri, come nel sito.
+  const finishLogin = (url?: string): boolean => {
+    const search = url ? returnSearch(url) : null;
+    if (!search) return false;
+    // L'indirizzo di avvio resta lo stesso dopo la ricarica: si usa una volta sola.
+    if (sessionStorage.getItem('ae3d-oauth-done') !== search) {
+      sessionStorage.setItem('ae3d-oauth-done', search);
+      location.replace(`${location.pathname}${search}${location.hash}`);
+    }
+    return true;
+  };
+  void NativeApp.addListener('appUrlOpen', (e) => void (finishLogin(e.url) || follow(e.url)));
+  map.once('load', () => void NativeApp.getLaunchUrl().then((l) => void (finishLogin(l?.url) || follow(l?.url))));
 }
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);

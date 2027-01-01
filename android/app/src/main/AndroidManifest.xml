@@ -35,6 +35,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="${linkHost}" />
             </intent-filter>
+            <!-- Ritorno dal collegamento di Intervals.icu e Strava (il sito pubblico riapre l'app). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="org.alpineearth3d.app" android:host="oauth" />
+            </intent-filter>
 
         </activity>
 

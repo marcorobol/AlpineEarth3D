@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { PUBLIC_APP_URL } from '../config/appLinks';
+import { APP_MARK } from '../native/oauthReturn';
 import type * as maplibregl from 'maplibre-gl';
 import type { ImportedActivity, UploadCandidate } from '../activities/importer';
 import { originalReader } from '../activities/importer';
@@ -169,7 +172,9 @@ export class IntervalsController {
 
   async connect(upload: boolean): Promise<void> {
     try {
-      location.assign(await this.o.client.beginLogin(redirectUri(location), location.hash, upload));
+      // Nell'app il ritorno passa dal sito pubblico, che la riapre (native/oauthReturn.ts).
+      const app = Capacitor.isNativePlatform();
+      location.assign(await this.o.client.beginLogin(app ? PUBLIC_APP_URL : redirectUri(location), location.hash, upload, app ? APP_MARK : ''));
     } catch (e) {
       this.message = `Collegamento non riuscito: ${text(e)}.`;
       this.render();

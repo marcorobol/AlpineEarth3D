@@ -94,9 +94,9 @@ export class StravaClient {
   }
 
   /** Prepara lo stato anti-CSRF (sessionStorage) e restituisce l'URL di autorizzazione. */
-  beginLogin(clientId: string, redirectUri: string, session: KeyValueStore, hash: string): string {
+  beginLogin(clientId: string, redirectUri: string, session: KeyValueStore, hash: string, mark = ''): string {
     const bytes = crypto.getRandomValues(new Uint8Array(16));
-    const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    const state = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') + mark;
     session.setItem(STATE_KEY, JSON.stringify({ state, hash }));
     return authorizeUrl(clientId, redirectUri, state);
   }

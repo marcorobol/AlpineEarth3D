@@ -95,8 +95,8 @@ export class IntervalsClient {
   }
 
   /** Prepara stato e verifica PKCE (sessionStorage) e restituisce la pagina di autorizzazione. */
-  async beginLogin(redirect: string, hash: string, upload: boolean): Promise<string> {
-    const state = STATE_PREFIX + base64url(crypto.getRandomValues(new Uint8Array(16)));
+  async beginLogin(redirect: string, hash: string, upload: boolean, mark = ''): Promise<string> {
+    const state = STATE_PREFIX + base64url(crypto.getRandomValues(new Uint8Array(16))) + mark;
     const verifier = base64url(crypto.getRandomValues(new Uint8Array(48)));
     const login: LoginState = { state, verifier, redirect, hash };
     this.deps.session.setItem(LOGIN_KEY, JSON.stringify(login));

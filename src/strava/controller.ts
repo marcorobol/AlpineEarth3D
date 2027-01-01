@@ -1,3 +1,6 @@
+import { Capacitor } from '@capacitor/core';
+import { PUBLIC_APP_URL } from '../config/appLinks';
+import { APP_MARK } from '../native/oauthReturn';
 import type * as maplibregl from 'maplibre-gl';
 import type { StravaPanel, StravaView } from '../ui/stravaPanel';
 import { TrackOverlay } from '../activities/overlay';
@@ -76,8 +79,9 @@ export class StravaController {
 
   connect(): void {
     if (!this.config?.configured) return;
-    const redirect = `${location.origin}${location.pathname}`;
-    location.assign(this.o.client.beginLogin(this.config.clientId, redirect, this.o.session, location.hash));
+    const app = Capacitor.isNativePlatform();
+    const redirect = app ? PUBLIC_APP_URL : `${location.origin}${location.pathname}`;
+    location.assign(this.o.client.beginLogin(this.config.clientId, redirect, this.o.session, location.hash, app ? APP_MARK : ''));
   }
 
   async sync(): Promise<void> {
