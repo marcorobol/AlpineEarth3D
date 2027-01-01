@@ -31,6 +31,14 @@ describe('/live', () => {
   it('non risponde se non è configurata', async () => {
     expect((await handleLive(req('/live/point'), { ALLOWED_ORIGINS: '' })).status).toBe(503);
   });
+  it('registra i punti a blocchi, scartando quelli non validi', async () => {
+    const written: unknown[] = [];
+    const sql = { exec: (q: string, ...v: unknown[]) => (q.startsWith('INSERT') && written.push(v), { toArray: () => [] }) };
+    const res = serve(req('/live/points', { method: 'POST' }), sql, NOW, [[NOW - 1000, 46, 11, 1500], ['x'], [NOW, 99, 11, null]]);
+    expect(await res.json()).toEqual({ ok: true, presi: 1 });
+    expect(written).toEqual([[NOW - 1000, 46, 11, 1500]]);
+    expect(serve(req('/live/points', { method: 'POST' }), sql, NOW, 'no').status).toBe(400);
+  });
   it('un link inesistente o un percorso sbagliato danno 404', () => {
     const sql = { exec: () => ({ toArray: () => [] }) };
     expect(serve(req(`/live/view/${'a'.repeat(32)}`), sql, NOW).status).toBe(404);

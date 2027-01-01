@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 /**
  * Lato pagina dell'uso offline: registrazione del service worker (solo nella build) e
  * informazioni sullo spazio usato. Il nome della cache delle tessere è ripetuto qui apposta
@@ -14,6 +15,8 @@ export function offlineSupport(): OfflineSupport {
 }
 
 export async function registerServiceWorker(): Promise<void> {
+  // Nell'app Android i file sono già nel pacchetto: niente service worker.
+  if (Capacitor.isNativePlatform()) return;
   if (offlineSupport() !== 'attivo') return;
   const base = import.meta.env.BASE_URL;
   try {

@@ -7,12 +7,13 @@
  *   DELETE /live/share/<id>                   Authorization
  *   GET    /live/view/<id>?da=<ms>            → { until, points }
  */
-import { parsePoint, type LivePoint } from '../src/live/track';
+import { parsePoint, validPoint, type LivePoint } from '../src/live/track';
 import { corsHeaders, type Env as CorsEnv } from './patProxy';
 
 const KEEP_MS = 48 * 3_600_000;
 const MAX_HOURS = 48;
 const MAX_POINTS = 20_000;
+const MAX_BATCH = 500;
 
 interface Sql {
   exec(query: string, ...values: unknown[]): { toArray(): Record<string, number | string | null>[] };
@@ -30,7 +31,7 @@ function same(a: string, b: string): boolean {
 }
 
 /** La logica, separata dall'oggetto di Cloudflare per poterla provare. */
-export function serve(req: Request, sql: Sql, now: number): Response {
+export function serve(req: Request, sql: Sql, now: number, body?: unknown): Response {
   const url = new URL(req.url);
   const path = url.pathname;
   if (path === '/live/point') {
@@ -39,6 +40,14 @@ export function serve(req: Request, sql: Sql, now: number): Response {
     sql.exec('INSERT OR REPLACE INTO points (t, lat, lon, alt) VALUES (?, ?, ?, ?)', ...point);
     sql.exec('DELETE FROM points WHERE t < ?', now - KEEP_MS);
     return json({ ok: true });
+  }
+  if (path === '/live/points' && req.method === 'POST') {
+    // A blocchi dall'app: [[istante, lat, lon, quota]].
+    if (!Array.isArray(body) || body.length > MAX_BATCH) return json({ errore: 'elenco non valido' }, 400);
+    const points = body.map((p) => (Array.isArray(p) ? validPoint(p[1], p[2], p[0], p[3], now) : null));
+    for (const p of points) if (p) sql.exec('INSERT OR REPLACE INTO points (t, lat, lon, alt) VALUES (?, ?, ?, ?)', ...p);
+    sql.exec('DELETE FROM points WHERE t < ?', now - KEEP_MS);
+    return json({ ok: true, presi: points.filter(Boolean).length });
   }
   if (path === '/live/share' && req.method === 'POST') {
     const hours = Math.min(MAX_HOURS, Math.max(1, Number(url.searchParams.get('ore')) || 24));
@@ -76,8 +85,9 @@ export class LiveTracks {
     this.sql.exec('CREATE TABLE IF NOT EXISTS shares (id TEXT PRIMARY KEY, since INTEGER, until INTEGER)');
   }
 
-  fetch(req: Request): Promise<Response> {
-    return Promise.resolve(serve(req, this.sql, Date.now()));
+  async fetch(req: Request): Promise<Response> {
+    const body: unknown = req.method === 'POST' ? await req.json().catch(() => undefined) : undefined;
+    return serve(req, this.sql, Date.now(), body);
   }
 }
 

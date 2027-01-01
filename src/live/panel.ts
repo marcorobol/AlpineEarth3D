@@ -4,11 +4,11 @@
  */
 import type * as maplibregl from 'maplibre-gl';
 import { h } from '../ui/dom';
-import { ago, lengthKm, segments, type LivePoint } from './track';
+import { drawTrack, trackLayers } from './draw';
+import { ago, lengthKm, type LivePoint } from './track';
 
 const SOURCE = 'live-track';
-const LAYERS = ['live-casing', 'live-line', 'live-head'];
-const KEY = 'ae3d-live-key';
+export const LIVE_KEY = 'ae3d-live-key';
 const LINK = 'ae3d-live-link';
 /** Ogni quanto si chiedono i punti nuovi. */
 const POLL_MS = 20_000;
@@ -55,7 +55,7 @@ export class LiveView {
     this.id = null;
     clearTimeout(this.timer);
     this.card.hidden = true;
-    for (const layer of LAYERS) if (this.map.getLayer(layer)) this.map.removeLayer(layer);
+    for (const layer of trackLayers(SOURCE)) if (this.map.getLayer(layer)) this.map.removeLayer(layer);
     if (this.map.getSource(SOURCE)) this.map.removeSource(SOURCE);
     history.replaceState(history.state, '', `${location.pathname}${location.hash}`);
   }
@@ -91,33 +91,12 @@ export class LiveView {
   private draw(): void {
     const last = this.points.at(-1);
     if (!this.id || !last) return;
-    const data: GeoJSON.FeatureCollection = {
-      type: 'FeatureCollection',
-      features: [
-        ...segments(this.points)
-          .filter((s) => s.length > 1)
-          .map((coordinates): GeoJSON.Feature => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } })),
-        { type: 'Feature', properties: { head: true }, geometry: { type: 'Point', coordinates: [last[2], last[1]] } },
-      ],
-    };
-    try {
-      const source = this.map.getSource(SOURCE) as maplibregl.GeoJSONSource | undefined;
-      if (source) source.setData(data);
-      else this.map.addSource(SOURCE, { type: 'geojson', data });
-      const line = (id: string, color: string, width: number): void => {
-        if (!this.map.getLayer(id)) this.map.addLayer({ id, type: 'line', source: SOURCE, filter: ['==', ['geometry-type'], 'LineString'], layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': color, 'line-width': width } });
-      };
-      line(LAYERS[0], '#ffffff', 7);
-      line(LAYERS[1], '#d2186b', 4);
-      if (!this.map.getLayer(LAYERS[2])) this.map.addLayer({ id: LAYERS[2], type: 'circle', source: SOURCE, filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 8, 'circle-color': '#d2186b', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 3 } });
-      if (!this.fitted) {
-        this.fitted = true;
-        const lngs = this.points.map((p) => p[2]);
-        const lats = this.points.map((p) => p[1]);
-        this.map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 80, maxZoom: 14, duration: 1200 });
-      }
-    } catch {
-      // Stile non ancora caricato: ci pensa l'evento style.load.
+    drawTrack(this.map, SOURCE, this.points, '#d2186b');
+    if (!this.fitted) {
+      this.fitted = true;
+      const lngs = this.points.map((p) => p[2]);
+      const lats = this.points.map((p) => p[1]);
+      this.map.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 80, maxZoom: 14, duration: 1200 });
     }
   }
 }
@@ -126,18 +105,18 @@ export class LiveView {
 export function liveSection(workerUrl: string | undefined): HTMLElement {
   const root = h('div', { class: 'live-section' });
   const message = h('p', { class: 'snow-detail' });
-  const call = async (path: string, method: string): Promise<Response> => fetch(`${workerUrl}${path}`, { method, headers: { Authorization: `Bearer ${localStorage.getItem(KEY) ?? ''}` }, signal: AbortSignal.timeout(20_000) });
+  const call = async (path: string, method: string): Promise<Response> => fetch(`${workerUrl}${path}`, { method, headers: { Authorization: `Bearer ${localStorage.getItem(LIVE_KEY) ?? ''}` }, signal: AbortSignal.timeout(20_000) });
   const button = (label: string, onclick: () => void): HTMLElement => h('button', { type: 'button', class: 'sheet-link sheet-link-btn', onclick }, [label]);
   const render = (): void => {
     const link = JSON.parse(localStorage.getItem(LINK) ?? 'null') as Link | null;
     const title = h('h2', {}, ['Traccia in diretta']);
-    if (!localStorage.getItem(KEY)) {
+    if (!localStorage.getItem(LIVE_KEY)) {
       const input = h('input', { type: 'password', class: 'live-key', placeholder: 'Chiave di trasmissione', 'aria-label': 'Chiave di trasmissione', autocomplete: 'off' });
       return void root.replaceChildren(
         title,
         input,
         button('Salva la chiave', () => {
-          if (input.value.trim()) localStorage.setItem(KEY, input.value.trim());
+          if (input.value.trim()) localStorage.setItem(LIVE_KEY, input.value.trim());
           message.textContent = '';
           render();
         }),
@@ -160,7 +139,7 @@ export function liveSection(workerUrl: string | undefined): HTMLElement {
       try {
         const res = await call('/live/share?ore=24', 'POST');
         if (res.status === 401) {
-          localStorage.removeItem(KEY);
+          localStorage.removeItem(LIVE_KEY);
           message.textContent = 'Chiave non valida.';
           return render();
         }
@@ -184,7 +163,7 @@ export function liveSection(workerUrl: string | undefined): HTMLElement {
       h('p', { class: 'snow-detail' }, [active ? `Link attivo fino a ${new Date(active.until).toLocaleString('it-IT', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}.` : 'Crea un link: chi lo apre vede i tuoi punti per 24 ore.']),
       ...(active ? [button('Condividi il link', () => void share()), button('Interrompi il link', () => void stop())] : [button('Crea il link', () => void create())]),
       button('Dimentica la chiave', () => {
-        localStorage.removeItem(KEY);
+        localStorage.removeItem(LIVE_KEY);
         render();
       }),
       message,

@@ -1,0 +1,6 @@
+{
+  "appId": "org.alpineearth3d.app",
+  "appName": "Alpine Earth 3D",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}

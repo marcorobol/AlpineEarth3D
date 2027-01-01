@@ -2,6 +2,7 @@ import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
 import { liveSection, LiveView } from './live/panel';
+import { canRecord, recorderCard } from './native/recorder';
 import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
@@ -1713,6 +1714,8 @@ const snowDepth: SnowDepth = new SnowDepth(map, WORKER_URL, dtm, (lng, lat) => e
   if (on && freshSnow.box.checked) freshSnow.setChecked(false);
 });
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
+// Nell'app Android: registrazione della traccia.
+if (canRecord()) document.querySelector('.bottom-tools')!.append(recorderCard(map, WORKER_URL, (file) => void importMine([file])));
 // Chi guarda una traccia in diretta apre `?live=<id>`.
 const liveView = new LiveView(map, WORKER_URL);
 document.querySelector('.bottom-tools')!.append(liveView.card);

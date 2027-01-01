@@ -10,7 +10,7 @@ compatibility_date = "2026-12-01"
 
 [vars]
 # localhost:8787: origine dichiarata dal proxy di Vite verso `wrangler dev --remote` (vite.config.ts, workerTarget).
-ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:4173,http://localhost:8787"
+ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://localhost:5175,http://127.0.0.1:5175,http://localhost:4173,http://localhost:8787,https://localhost"
 
 # Archivi DEM PMTiles per /dem/<id>.pmtiles (scripts/pack-pmtiles.ts). Il bucket va creato prima del
 # deploy: `npx wrangler r2 bucket create alpine-earth-dem`; caricamento con
