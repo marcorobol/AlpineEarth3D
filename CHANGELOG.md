@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- App Android (Capacitor 9, richiesta dell'utente, 2027-01-01): registrazione a schermo spento con un servizio nostro (`LocationManager`, senza Google Play Services), traccia sulla mappa, salvataggio in «Le mie attività», invio in diretta a blocchi. Compilata (APK di prova, 12 MB, nessuna dipendenza `com.google.android.gms`), non ancora provata su un dispositivo.
 - Traccia in diretta, passo 1 (richiesta dell'utente, 2027-01-01): il Worker riceve i punti di un'app di registrazione (chiave `LIVE_KEY`, Durable Object, 48 ore), dal Menu si crea un link che scade, `?live=<id>` mostra la traccia aggiornata. Provato con punti simulati, non ancora con GPSLogger.
 
 ## 0.22.0 — 2027-01-01
