@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.24.2 — 2027-01-01
 
 - APK con la versione nel nome del file; i collegamenti del sito e dell'avviso nell'app puntano a quello.
 

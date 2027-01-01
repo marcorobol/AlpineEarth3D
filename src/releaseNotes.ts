@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.24.2',
+    items: ['L’app Android si scarica con la versione nel nome del file.'],
+  },
+  {
     version: '0.24.1',
     items: ['App Android: l’uso offline ora funziona, e l’app avvisa quando c’è una versione nuova.'],
   },
