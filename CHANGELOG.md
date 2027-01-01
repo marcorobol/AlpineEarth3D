@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo «Significativo», «Con il vento» (richiesta dell'utente, 2027-01-01): scie del vento scure sopra pioggia, neve e nuvole; la velocità si legge dal movimento e dal numero al centro.
 - Meteo, vento e raffiche (prototipo, richiesta dell'utente, 2027-01-01): al posto di fasce di colore e frecce, scie che scorrono, colorate per intensità (`windFlow.ts`); al centro il valore in km/h. Le scie passano anche davanti ai rilievi; il moto è molto accelerato e il modello non distingue valli strette e creste.
 - Meteo, base della mappa (scelta dell'utente su confronto, 2027-01-01): terra più chiara e meno seppia, mare e laghi appena azzurri, per leggere la costa.
 - Meteo «Significativo» (richiesta dell'utente, 2027-01-01): il sereno è trasparente e le nuvole sono gli stessi veli di «Pioggia e nuvole», così si vede il terreno; prima il sereno era bianco quasi opaco e si leggeva come nuvole.

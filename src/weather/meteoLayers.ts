@@ -17,6 +17,8 @@ const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
 /** Tempo significativo: il campo unico che, quando è scelto, prende il posto di nuvole, pioggia e neve. */
 const SIG = 'meteo-sig';
+/** Scie sopra il tempo significativo. */
+const OVERLAY: { breaks: number[]; colors: [number, number, number][] } = { breaks: [0], colors: [[34, 40, 56]] };
 /** Le viste a una sola variabile (views.ts e spessore della neve). */
 const VIEW = 'meteo-view';
 const FRESH = 'meteo-fresh';
@@ -129,6 +131,8 @@ export class MeteoLayers {
   private request = 0;
   private readonly flow: WindFlow;
   private windSample?: WindSample;
+  /** Le scie del vento anche sopra il tempo significativo (scelta dell'utente). */
+  private windOverlay = false;
   /** I dati del vento sono cambiati, o il centro della vista. */
   onWind: () => void = () => undefined;
   private drawing: Promise<void> = Promise.resolve();
@@ -298,6 +302,19 @@ export class MeteoLayers {
     if (!this.map.getLayer(FRESH)) this.map.addLayer({ id: FRESH, type: 'raster', source: FRESH, paint: { 'raster-fade-duration': 0, 'raster-resampling': 'nearest' } }, this.beforeLayer());
   }
 
+  setWindOverlay(on: boolean): void {
+    if (on === this.windOverlay) return;
+    this.windOverlay = on;
+    if (this.mode !== 'significant') return;
+    if (!on) this.removeWind();
+    if (this.on) this.drawing = this.draw();
+  }
+
+  /** La vista ha le scie: vento, raffiche, o il tempo significativo con il vento. */
+  get windShown(): boolean {
+    return this.mode === 'wind' || this.mode === 'gusts' || (this.mode === 'significant' && this.windOverlay);
+  }
+
   private removeWind(): void {
     this.request++;
     this.windSample = undefined;
@@ -360,7 +377,7 @@ export class MeteoLayers {
       // Vento e raffiche non hanno fondo: solo le scie.
       else if (mode === 'wind' || mode === 'gusts') this.removeRaster(VIEW);
       else this.raster(VIEW, mode === 'depth' ? 'snow_depth' : VIEWS[mode].variable);
-      if (mode === 'wind' || mode === 'gusts') await this.drawWind();
+      if (this.windShown) await this.drawWind();
     } catch (e) {
       this.notify(`Mappe meteo non disponibili (${e instanceof Error ? e.message : String(e)}).`);
     }
@@ -434,12 +451,18 @@ export class MeteoLayers {
     const { lib: l, settings } = await load();
     const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
     if (!this.on || !domain) return;
-    const patch = this.mode === 'significant' && this.patch(file, signal);
-    if (patch) return void (await patch);
     const reader = l.getProtocolInstance(settings).omFileReader;
+    const patch = this.mode === 'significant' && this.patch(file, signal);
+    const wind = this.mode === 'significant' && this.windOverlay;
+    if (patch) {
+      if (!wind) return void (await patch);
+      const ranges = l.getRanges(domain.grid, l.currentBounds);
+      return void (await Promise.all([patch, reader.prefetchVariable(file, 'wind_speed_10m', ranges, signal)]));
+    }
     // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
     const ranges = l.getRanges(domain.grid, l.currentBounds);
-    await Promise.all(this.variables().map((v) => reader.prefetchVariable(file, v, ranges, signal)));
+    const extra = this.mode === 'significant' && this.windOverlay ? ['wind_speed_10m'] : [];
+    await Promise.all([...this.variables(), ...extra].map((v) => reader.prefetchVariable(file, v, ranges, signal)));
   }
 
   /** I riquadri della zona preparati dal Worker, uniti; undefined se non ci sono per questo modello. */
@@ -548,7 +571,7 @@ export class MeteoLayers {
   /** Velocità e direzione dai file, date alle scie (windFlow.ts); per le raffiche la direzione è del vento medio. */
   private async drawWind(): Promise<void> {
     const mode = this.mode;
-    if (!this.on || (mode !== 'wind' && mode !== 'gusts')) return;
+    if (!this.on || !this.windShown) return;
     const req = ++this.request;
     const { lib: l, settings } = await load();
     const model = this.model;
@@ -574,10 +597,11 @@ export class MeteoLayers {
       const out = { u: at(u), v: at(v), kmh: at(speed) * 3.6 };
       return Number.isFinite(out.u) && Number.isFinite(out.v) && Number.isFinite(out.kmh) ? out : null;
     };
-    const view = VIEWS[mode];
+    // Sopra il significativo un colore solo e scuro: i colori delle intensità si confonderebbero con pioggia e neve.
+    const view = mode === 'wind' || mode === 'gusts' ? VIEWS[mode] : OVERLAY;
     this.flow.show(this.windSample, view.breaks, view.colors);
     // Nessuna tessera dei file del modello: la rotella non le aspetti.
-    masks?.loaded();
+    if (mode !== 'significant') masks?.loaded();
     this.onWind();
   }
 

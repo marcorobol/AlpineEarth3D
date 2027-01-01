@@ -2415,3 +2415,6 @@ body.meteo-mode .meteo-cross { display: block; }
   left: 0;
   pointer-events: none;
 }
+
+.meteo-wind-toggle { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--notte-2); }
+.meteo-wind-toggle[hidden] { display: none; }

@@ -13,6 +13,7 @@ import { lightAt } from './daylight';
 import { Timeline } from './timeline';
 
 const CACHE_MS = 30 * 60_000;
+const WIND_KEY = 'ae3d-meteo-wind-overlay';
 const MODE_KEY = 'ae3d-meteo-mode';
 const MODES: [MeteoMode, string][] = [
   ['significant', 'Significativo'],
@@ -76,6 +77,7 @@ export class MeteoPanel {
   private playing = false;
   /** Cambia a ogni avvio o stop: il giro di riproduzione precedente si ferma. */
   private run = 0;
+  private windRow!: HTMLElement;
   private readonly status: HTMLElement;
   private shown = 0;
   /** Istante da ritrovare nel modello appena scelto. */
@@ -138,10 +140,10 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), this.status, this.legend, this.detail]);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), (this.windRow = this.windToggle()), this.status, this.legend, this.detail]);
     this.drag(head, grip);
     o.layers.onWind = () => {
-      if (this.open_ && !this.loading && (this.mode === 'wind' || this.mode === 'gusts')) this.status.textContent = this.windText();
+      if (this.open_ && !this.loading && this.o.layers.windShown) this.status.textContent = this.windText();
     };
     o.layers.onFreshProgress = (done, total) => {
       if (this.loading) this.status.textContent = `Sommo la neve: ${done} di ${total} ore…`;
@@ -182,6 +184,18 @@ export class MeteoPanel {
   }
 
   /** Le viste della mappa, una alla volta. */
+  /** «Con il vento»: le scie sopra il tempo significativo. */
+  private windToggle(): HTMLElement {
+    const input = h('input', { type: 'checkbox', checked: localStorage.getItem(WIND_KEY) === '1' });
+    this.o.layers.setWindOverlay(input.checked);
+    input.addEventListener('change', () => {
+      localStorage.setItem(WIND_KEY, input.checked ? '1' : '0');
+      this.o.layers.setWindOverlay(input.checked);
+      this.goTo(this.position());
+    });
+    return h('label', { class: 'meteo-wind-toggle' }, [input, 'Con il vento (scie)']);
+  }
+
   private modeRow(): HTMLElement {
     return h('div', { class: 'meteo-modes', role: 'group', 'aria-label': 'Cosa mostra la mappa' }, MODES.map(([mode, label]) => {
       const b = h('button', { type: 'button', class: 'meteo-signs', 'aria-pressed': 'false', onclick: () => this.setMode(mode, true) }, [label]);
@@ -192,6 +206,7 @@ export class MeteoPanel {
 
   private setMode(mode: MeteoMode, byUser = false): void {
     this.mode = mode;
+    this.windRow.hidden = mode !== 'significant';
     if (byUser) localStorage.setItem(MODE_KEY, mode);
     for (const [m, b] of this.modeButtons) b.setAttribute('aria-pressed', String(m === mode));
     if (byUser) this.modeButtons.get(mode)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -557,12 +572,12 @@ export class MeteoPanel {
 
   /** Il numero al centro della vista: dal solo movimento delle scie la velocità si stima male. */
   private windText(): string {
-    if (this.mode !== 'wind' && this.mode !== 'gusts') return '';
+    if (!this.o.layers.windShown) return '';
     const c = this.o.map.getCenter();
     const w = this.o.layers.windAt(c.lng, c.lat);
     if (!w) return '';
     const side = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(w.from / 45) % 8];
-    return `${this.mode === 'wind' ? 'Vento' : 'Raffiche'} al centro: ${Math.round(w.kmh)} km/h, da ${side}`;
+    return `${this.mode === 'gusts' ? 'Raffiche' : 'Vento'} al centro: ${Math.round(w.kmh)} km/h, da ${side}`;
   }
 
   /** Dice se l'ora scelta è ancora in arrivo, poi scarica e prepara le successive. */
