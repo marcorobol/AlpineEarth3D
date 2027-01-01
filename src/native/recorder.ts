@@ -12,6 +12,7 @@ import { confirmDialog } from '../ui/confirmDialog';
 import { h, svg } from '../ui/dom';
 import { ICON } from '../ui/icons';
 import { exportFile } from './exportFile';
+import { altitudeProfile, profileSvg } from './profile';
 import { deleteRecording, fileName, listRecordings, saveRecording, type Recording } from './recordings';
 
 export interface RecorderPlugin {
@@ -93,6 +94,7 @@ export class RecorderPanel {
   private readonly startButton: HTMLButtonElement;
   private readonly actions: HTMLElement;
   private readonly list = h('div', { class: 'record-list' });
+  private readonly chart = h('div', { class: 'record-chart', hidden: true });
 
   constructor(private readonly o: RecorderOptions) {
     this.recorder = o.plugin ?? native;
@@ -116,6 +118,7 @@ export class RecorderPanel {
         stat(this.values.alt, 'm di quota'),
         stat(this.values.speed, 'km/h media'),
       ]),
+      this.chart,
       this.startButton,
       this.actions,
       this.status,
@@ -271,6 +274,9 @@ export class RecorderPanel {
     this.values.up.textContent = String(Math.round(ascentM(points)));
     this.values.alt.textContent = last && last[3] !== null ? last[3].toLocaleString('it-IT') : '–';
     this.values.speed.textContent = moving > 30_000 ? decimal(km / (moving / 3_600_000)) : '–';
+    const profile = altitudeProfile(points);
+    this.chart.hidden = !profile;
+    if (profile) this.chart.replaceChildren(svg(profileSvg(profile)), h('span', { class: 'record-max' }, [`${profile.max.toLocaleString('it-IT')} m`]), h('span', { class: 'record-min' }, [`${profile.min.toLocaleString('it-IT')} m`]));
     const live = this.recording && session() !== null;
     this.title.textContent = !this.recording ? (points.length ? 'Ultima registrazione' : 'Registrazione') : this.paused ? 'In pausa' : live ? 'Registro · in diretta' : 'Registro';
     this.startButton.hidden = this.recording;
