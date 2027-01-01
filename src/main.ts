@@ -1744,6 +1744,7 @@ const cardOn = (card: (typeof WINTER_CARDS)[number], on: boolean): void => {
 const winterPanel: WinterPanel = new WinterPanel({
   map,
   fresh: freshSnow.legend,
+  freshStatus: freshSnow.status,
   snowLegend: snowLayers.legend,
   avalancheLegend: avalancheLayer.legend,
   isOn: (card: WinterCard) => isCardOn(card),
@@ -1765,12 +1766,15 @@ function setWinter(on: boolean): void {
     cardOn('ski', true);
     cardOn('snow', true);
     closeSheets();
+    // Fonti abbreviate su una riga; l'elenco completo resta a un tocco.
+    credits.setCompact(['OpenStreetMap', 'OpenMapTiles', [/EOX/i, 'EOX'], [/Copernicus/, 'Copernicus'], [/Open-Meteo/, 'Open-Meteo'], 'Mapterhorn']);
     winterPanel.setOpen(true);
     return;
   }
   const was = winterWas!;
   winterWas = null;
   winterPanel.setOpen(false);
+  credits.setCompact(null);
   for (const [card, value] of was.cards) cardOn(card, value);
   sheet.setImagerySet(was.imagerySet);
   chooseImagery(was.imagerySet);

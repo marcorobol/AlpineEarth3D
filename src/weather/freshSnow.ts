@@ -58,7 +58,8 @@ type Sample = (lat: number, lng: number) => Hour[];
 export class FreshSnow {
   readonly legend: HTMLElement;
   private readonly box: HTMLInputElement;
-  private readonly status = h('span', { class: 'winter-status' });
+  /** Valore al centro: il pannello inverno lo mette accanto al titolo. */
+  readonly status = h('span', { class: 'winter-status' });
   private sample: Sample | null = null;
   private area?: [number, number, number, number];
   private active = false;
@@ -78,10 +79,9 @@ export class FreshSnow {
       this.apply();
     });
     const swatches = FRESH_STEPS_CM.map((cm, i) => h('span', {}, [h('i', { style: `background:rgb(${FRESH_COLORS[i].slice(0, 3).join(',')})` }), i === FRESH_STEPS_CM.length - 1 ? `${cm}+` : String(cm)]));
-    this.legend = h('div', { class: 'winter-section', 'aria-label': 'Neve nuova prevista', role: 'group' }, [
-      h('label', { class: 'winter-toggle' }, [this.box, h('strong', {}, [`Neve nuova nelle prossime ${FRESH_HOURS} h`])]),
+    this.legend = h('div', { class: 'winter-section winter-row', 'aria-label': 'Neve nuova prevista', role: 'group' }, [
+      h('label', { class: 'winter-toggle' }, [this.box, h('strong', {}, [`Nuova ${FRESH_HOURS} h`])]),
       h('div', { class: 'meteo-sig-key winter-key' }, [...swatches, h('span', {}, ['cm'])]),
-      this.status,
     ]);
     registerProtocol(dem, () => this.sample);
     map.on('moveend', () => void this.refresh());
@@ -167,7 +167,7 @@ export class FreshSnow {
     const elevation = await this.elevationAt(c.lng, c.lat);
     const cm = elevation === null ? NaN : totalCm(elevation, sample(c.lat, c.lng));
     if (sample !== this.sample) return;
-    this.status.textContent = Number.isNaN(cm) ? '' : `Al centro, ${Math.round(elevation!)} m: ${cm < 0.5 ? 'niente' : `circa ${Math.max(1, Math.round(cm))} cm`}.`;
+    this.status.textContent = Number.isNaN(cm) ? '' : `centro, ${Math.round(elevation!)} m: ${cm < 0.5 ? 'niente' : `${Math.max(1, Math.round(cm))} cm`}`;
   }
 
   private draw(): void {

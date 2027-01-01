@@ -56,8 +56,9 @@ export class SnowLayers {
     void this.refresh(kind);
   }
 
-  private describe(kind: SnowKind, status: string): void {
-    this.lines[kind].replaceChildren(legendClose(SNOW_PRODUCTS[kind].label.toLowerCase(), () => this.onClose(kind)), h('strong', {}, [`${SNOW_PRODUCTS[kind].label}: ${status}`]), h('span', { class: 'snow-detail' }, [SNOW_PRODUCTS[kind].detail]), ...this.keys[kind]);
+  /** `short`: la stessa notizia per il pannello inverno, dove sta su una riga. */
+  private describe(kind: SnowKind, status: string, short = status): void {
+    this.lines[kind].replaceChildren(h('span', { class: 'snow-short' }, [short]), legendClose(SNOW_PRODUCTS[kind].label.toLowerCase(), () => this.onClose(kind)), h('strong', {}, [`${SNOW_PRODUCTS[kind].label}: ${status}`]), h('span', { class: 'snow-detail' }, [SNOW_PRODUCTS[kind].detail]), ...this.keys[kind]);
   }
 
   private async refresh(kind: SnowKind): Promise<void> {
@@ -80,7 +81,7 @@ export class SnowLayers {
       if (!this.on[kind] || this.loaded[kind] !== mine) return;
       if (date !== mine.date) this.remove(kind);
       mine.date = date;
-      this.describe(kind, date ? `passaggi fino al ${fmtDate(date)}` : 'nessun passaggio recente');
+      this.describe(kind, date ? `passaggi fino al ${fmtDate(date)}` : 'nessun passaggio recente', date ? `al ${new Date(`${date}T12:00`).toLocaleDateString('it-IT', { day: 'numeric', month: 'short' })}` : 'nessun passaggio');
       this.draw(kind);
     } catch {
       if (this.loaded[kind] !== mine) return;

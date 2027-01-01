@@ -2318,6 +2318,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 }
 .ae3d-credits.compact .credits-short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 400px) {
+  body.winter-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.compact,
   body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib.compact { padding-left: 8px; padding-right: 8px; font-size: 9.5px; }
 }
 
@@ -2444,3 +2445,17 @@ body.meteo-mode .meteo-cross { display: block; }
 .winter-panel:not(.expanded) .snow-detail { display: none; }
 /* La scheda di un itinerario toccato prende il posto del pannello, che torna alla chiusura. */
 body:has(.route-card:not([hidden])) .winter-panel { display: none; }
+
+/* Pannello inverno compatto: una riga per voce. */
+.snow-short { display: none; }
+.winter-panel { gap: 4px; }
+.winter-panel .meteo-grip { height: 18px; }
+.winter-panel .meteo-head .icon-btn { width: 26px; height: 26px; }
+.winter-panel .winter-status { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.winter-section.winter-row { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 8px; padding-top: 4px; }
+.winter-row .winter-key { flex-wrap: nowrap; gap: 5px; }
+.winter-row .winter-slot .snow-legend strong, .winter-row .winter-slot .snow-legend .snow-detail { display: none; }
+.winter-row .winter-slot .snow-short { display: inline; margin-right: 8px; font-size: 11px; color: var(--notte-2); }
+.winter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
+.winter-more { gap: 4px; }
+.winter-slot .avalanche-legend { font-size: 10.5px; }

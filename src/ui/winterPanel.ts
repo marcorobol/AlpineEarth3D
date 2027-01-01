@@ -14,6 +14,7 @@ export interface WinterPanelOptions {
   map: maplibregl.Map;
   /** Sezione della neve prevista (freshSnow.ts). */
   fresh: HTMLElement;
+  freshStatus: HTMLElement;
   /** Legende che stanno in basso e, con il pannello aperto, al suo interno. */
   snowLegend: HTMLElement;
   avalancheLegend: HTMLElement;
@@ -43,7 +44,7 @@ export class WinterPanel {
     this.grip = h('button', { type: 'button', class: 'meteo-grip', 'aria-label': 'Alza o abbassa il pannello', 'aria-expanded': 'false' });
     const head = h('div', { class: 'meteo-top' }, [
       this.grip,
-      h('div', { class: 'meteo-head' }, [h('strong', { class: 'meteo-when' }, ['Inverno']), h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi la vista inverno', onclick: () => o.onClose() }, [svg(ICON.close)])]),
+      h('div', { class: 'meteo-head' }, [h('strong', { class: 'meteo-when' }, ['Inverno']), o.freshStatus, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi la vista inverno', onclick: () => o.onClose() }, [svg(ICON.close)])]),
     ]);
     const toggle = (card: WinterCard, label: string): HTMLElement => {
       const input = h('input', { type: 'checkbox' });
@@ -66,14 +67,12 @@ export class WinterPanel {
       if (d) o.onDate(d);
     });
     this.more = h('div', { class: 'winter-more', hidden: true }, [
-      section([toggle('wet-snow', 'Neve bagnata dal satellite')]),
-      section([toggle('ski', 'Itinerari di scialpinismo')]),
-      section([toggle('avalanche', 'Bollettino valanghe'), slot(o.avalancheLegend)]),
-      section([toggle('stations', 'Stazioni meteo (neve misurata)')]),
+      h('div', { class: 'winter-section winter-grid' }, [toggle('wet-snow', 'Neve bagnata'), toggle('ski', 'Scialpinismo'), toggle('avalanche', 'Valanghe'), toggle('stations', 'Stazioni meteo')]),
+      slot(o.avalancheLegend),
       section([h('label', { class: 'winter-toggle' }, [h('strong', {}, ['Foto dal satellite']), this.dates])]),
-      h('p', { class: 'winter-note' }, ['La neve nuova è una stima: pioggia o neve decise ora per ora sulla quota del terreno, con le quantità di ICON 2I (maglia di circa 2 km), 1 mm d’acqua ≈ 1 cm, senza il vento. La neve vista dal satellite non dice quanta ce n’è.']),
+      h('p', { class: 'winter-note' }, ['Neve nuova stimata: quota del terreno e ICON 2I (circa 2 km), 1 mm ≈ 1 cm, senza vento.']),
     ]);
-    this.root = h('section', { class: 'meteo-panel winter-panel', 'aria-label': 'Inverno', hidden: true }, [head, o.fresh, section([toggle('snow', 'Neve vista dal satellite'), slot(o.snowLegend)]), this.more]);
+    this.root = h('section', { class: 'meteo-panel winter-panel', 'aria-label': 'Inverno', hidden: true }, [head, o.fresh, h('div', { class: 'winter-section winter-row' }, [toggle('snow', 'Satellite'), slot(o.snowLegend)]), this.more]);
     this.drag(head);
     this.cross = h('div', { class: 'meteo-cross', 'aria-hidden': 'true', hidden: true });
     o.map.getContainer().append(this.cross);

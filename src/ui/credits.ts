@@ -2,6 +2,13 @@ import type { IControl, Map as MapLibreMap } from 'maplibre-gl';
 import { activeAttributions, isHelperLayer, shortCredits, splitCredit, type CreditSource, type LngLatBox } from '../map/credits';
 import { h } from './dom';
 
+/** Un titolare della riga ridotta: il nome com'è, o il testo da riconoscere e il nome breve da mostrare. */
+export type CompactCredit = string | readonly [RegExp, string];
+
+export function compactOwners(present: readonly string[], only: readonly CompactCredit[]): string[] {
+  return only.flatMap((rule) => (typeof rule === 'string' ? (present.includes(rule) ? [rule] : []) : present.some((text) => rule[0].test(text)) ? [rule[1]] : []));
+}
+
 /**
  * Attribuzioni al posto di quelle di MapLibre: il testo breve sempre visibile, a tutta larghezza, con i titolari
  * delle fonti presenti nella vista; un clic (o Invio) sul testo apre l'elenco completo, dove licenze e collegamenti
@@ -15,7 +22,7 @@ export class CreditsControl implements IControl {
   private readonly full: HTMLElement;
   private last = '';
   /** Riga breve ridotta a questi titolari (gli altri restano nell'elenco completo, a un tocco). */
-  private only: string[] | null = null;
+  private only: CompactCredit[] | null = null;
   /** Nomi di foto e terreno al centro, in testa alla riga breve (sempre visibili). */
   private readonly here = h('span', { class: 'credits-here' });
   private readonly owners = h('span', { class: 'credits-owners' });
@@ -93,9 +100,7 @@ export class CreditsControl implements IControl {
     this.last = key;
     const short = shortCredits(list);
     const only = this.only;
-    this.owners.textContent = only
-      ? `© ${only.filter((n) => short.some((c) => c.text === n)).join(' · ')} ⓘ`
-      : `© ${short.map((c) => c.text).join(' · ')}`;
+    this.owners.textContent = only ? `© ${compactOwners(short.map((c) => c.text), only).join(' · ')} ⓘ` : `© ${short.map((c) => c.text).join(' · ')}`;
     const items = list.map((html) => {
       const li = h('li');
       // HTML delle attribuzioni: solo dal catalogo del sito e dai TileJSON dei servizi usati.
@@ -106,7 +111,7 @@ export class CreditsControl implements IControl {
   };
 
   /** Foto e terreno al centro: `short` (nomi) nella riga breve, `full` (con i dettagli) in testa all'elenco. */
-  setCompact(only: string[] | null): void {
+  setCompact(only: CompactCredit[] | null): void {
     this.only = only;
     this.root.classList.toggle('compact', only !== null);
     this.last = '';
