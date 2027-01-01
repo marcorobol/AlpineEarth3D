@@ -2359,7 +2359,9 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 .meteo-cross::before, .meteo-cross::after { content: ''; position: absolute; background: #111827; }
 .meteo-cross::before { left: 12px; top: 0; width: 2px; height: 26px; }
 .meteo-cross::after { top: 12px; left: 0; height: 2px; width: 26px; }
+body.winter-mode .meteo-cross,
 body.meteo-mode .meteo-cross { display: block; }
+.meteo-cross[hidden] { display: none !important; }
 
 /* Nuova versione (src/offline/update.ts): sopra tutto, in alto. */
 .update-banner { position: fixed; z-index: 30; left: 50%; top: calc(10px + env(safe-area-inset-top)); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 8px 8px 14px; border-radius: var(--r-m); background: var(--calcare-solid); box-shadow: var(--shadow); font-size: 13px; font-weight: 600; }

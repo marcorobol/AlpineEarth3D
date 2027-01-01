@@ -72,7 +72,7 @@ export class WinterPanel {
       h('div', { class: 'winter-section winter-grid' }, [toggle('wet-snow', 'Neve bagnata'), toggle('ski', 'Scialpinismo'), toggle('avalanche', 'Valanghe'), toggle('stations', 'Stazioni meteo')]),
       slot(o.avalancheLegend),
       section([h('label', { class: 'winter-toggle' }, [h('strong', {}, ['Foto dal satellite']), this.dates])]),
-      h('p', { class: 'winter-note' }, ['Stime. Al suolo: dalle stazioni vicine secondo la quota, dove il satellite vede neve (errore medio circa 20 cm; poche stazioni sotto i 1200 m). Nuova: ICON 2I (circa 2 km), 1 mm ≈ 1 cm. Il vento non è considerato.']),
+      h('p', { class: 'winter-note' }, ['Stime. Al suolo, dove il satellite vede neve: media tra stazioni vicine (secondo la quota) e modello ICON 2I corretto con le stazioni; errore medio circa 20 cm, poche stazioni sotto i 1200 m. Nuova: ICON 2I, 1 mm ≈ 1 cm. Senza il vento.']),
     ]);
     this.root = h('section', { class: 'meteo-panel winter-panel', 'aria-label': 'Inverno', hidden: true }, [head, o.depth, o.fresh, h('div', { class: 'winter-section winter-row' }, [toggle('snow', 'Satellite'), slot(o.snowLegend)]), this.more]);
     this.drag(head);
