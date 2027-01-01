@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.20.0 — 2027-01-01
 
 - Intervals.icu nel Menu (richiesta dell'utente, 2026-12-31): collegamento al profilo e attività come terza fonte di «Le mie attività», con dispositivo e collegamento all'originale. Tutto dal browser (OAuth con PKCE), senza Worker.
 - Caricamento su Intervals.icu dei file importati, anche in blocco dall'archivio di Strava: dopo conferma, senza le attività già presenti alla stessa ora (± 2 minuti), con pulsante per interrompere. Le attività presenti sia come file sia su Intervals.icu si disegnano una volta sola, e il loro percorso non si riscarica.

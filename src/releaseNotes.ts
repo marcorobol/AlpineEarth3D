@@ -9,6 +9,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.20.0',
+    items: [
+      'Intervals.icu: collegalo dal Menu per vedere le attività in «Le mie attività» e caricarci i file importati.',
+      'Meteo «Significativo»: molto più fluido passando da un’ora all’altra (ICON 2I e AROME).',
+    ],
+  },
+  {
     version: '0.19.0',
     items: [
       'Meteo «Significativo» di ICON 2I più leggero e veloce: scarica molti meno dati, utile con connessioni deboli.',
