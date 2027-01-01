@@ -70,9 +70,10 @@ export class StatsPanel {
   readonly root: HTMLElement;
   private readonly dl: HTMLElement;
 
-  constructor(visible: boolean) {
+  constructor(visible: boolean, onClose: () => void) {
     this.dl = h('dl');
-    this.root = h('aside', { class: 'stats', hidden: !visible, 'aria-label': 'Misure di prestazione' }, [this.dl]);
+    const close = h('button', { type: 'button', class: 'stats-close', 'aria-label': 'Chiudi le misure di prestazione', onclick: onClose }, ['×']);
+    this.root = h('aside', { class: 'stats', hidden: !visible, 'aria-label': 'Misure di prestazione' }, [this.dl, close]);
   }
 
   setVisible(v: boolean): void {

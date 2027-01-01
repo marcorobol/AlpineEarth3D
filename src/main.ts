@@ -455,7 +455,12 @@ function leaveBike(): void {
   sheet.setCardChecked('bike', false);
   state.trails = state.roads;
 }
-const stats = new StatsPanel(state.stats);
+const stats = new StatsPanel(state.stats, () => {
+  state.stats = false;
+  save();
+  stats.setVisible(false);
+  menu.setStats(false);
+});
 const sheet = new LayersSheet(
   { imagerySet: state.imagerySet },
   {

@@ -29,6 +29,7 @@ export class MenuSheet {
   private readonly toggle: HTMLButtonElement;
   private readonly links: HTMLElement;
   private readonly advanced: HTMLElement;
+  private readonly statsRow: HTMLElement;
 
   constructor(
     state: MenuState,
@@ -57,7 +58,7 @@ export class MenuSheet {
       (this.advanced = h('div', { class: 'advanced' }, [
         h('h2', {}, ['Avanzate']),
         switchRow('Migliora la qualità (scarica più dati)', state.quality, (v) => this.cb.onQuality(v)),
-        switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v)),
+        (this.statsRow = switchRow('Misure di prestazione', state.stats, (v) => this.cb.onStats(v))),
       ])),
       (this.links = h('div', { class: 'sheet-links' })),
     ]);
@@ -94,6 +95,11 @@ export class MenuSheet {
       this.toggle.focus();
     });
     dragToClose(head, this.panel, () => this.setOpen(false));
+  }
+
+  /** L'interruttore delle misure segue il pannello chiuso con la sua «×». */
+  setStats(on: boolean): void {
+    this.statsRow.querySelector('input')!.checked = on;
   }
 
   get isOpen(): boolean {

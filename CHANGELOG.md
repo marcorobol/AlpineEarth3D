@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Misure di prestazione (richiesta dell'utente, 2027-01-01): sul telefono il pannello è allineato a destra; si chiude con la sua «×».
+
 ## 0.20.0 — 2027-01-01
 
 - Intervals.icu nel Menu (richiesta dell'utente, 2026-12-31): collegamento al profilo e attività come terza fonte di «Le mie attività», con dispositivo e collegamento all'originale. Tutto dal browser (OAuth con PKCE), senza Worker.

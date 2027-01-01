@@ -839,9 +839,22 @@ output,
   position: absolute;
   right: 84px;
   top: 18px;
-  padding: 5px 8px;
+  padding: 5px 30px 5px 8px;
   border-radius: var(--r-s);
   z-index: 3;
+}
+
+.stats-close {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 20px;
+  line-height: 1;
 }
 
 .stats dl {
@@ -983,6 +996,11 @@ output,
   .rail {
     top: auto;
     bottom: calc(var(--attrib-h, 44px) + 12px);
+  }
+
+  /* In alto a destra, allineato alla colonna dei comandi (sul computer sta più in dentro). */
+  .stats {
+    right: 14px;
   }
   .slider-group .vslider {
     height: 80px;
