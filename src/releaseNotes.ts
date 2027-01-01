@@ -9,6 +9,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.22.0',
+    items: [
+      'Vista «Inverno»: altezza della neve al suolo, stimata da stazioni e modello dove il satellite la vede.',
+      'Croce al centro della vista, con il valore in quel punto.',
+    ],
+  },
+  {
     version: '0.21.0',
     items: [
       'Nuova vista «Inverno» (bottone con il fiocco): foto recente, neve vista dal satellite e neve prevista nelle prossime 24 ore.',

@@ -12,6 +12,7 @@ on:
       - 'src/config/tnDtmRegion.ts'
       - 'src/config/osmTrails.ts'
       - 'src/weather/field.ts'
+      - 'src/stations/data.ts'
       - '.github/workflows/worker.yml'
   workflow_dispatch:
 
@@ -33,7 +34,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Prima di distribuire: tipi, lint e test del Worker.
-      - run: npm run typecheck && npm run lint && npx vitest run tests/patProxyWorker.test.ts tests/s2Worker.test.ts tests/stravaWorker.test.ts tests/demWorker.test.ts tests/sharedLocation.test.ts tests/stationsWorker.test.ts tests/field.test.ts
+      - run: npm run typecheck && npm run lint && npx vitest run tests/patProxyWorker.test.ts tests/s2Worker.test.ts tests/stravaWorker.test.ts tests/demWorker.test.ts tests/sharedLocation.test.ts tests/stationsWorker.test.ts tests/field.test.ts tests/tnSnowWorker.test.ts
       - uses: cloudflare/wrangler-action@v3
         with:
           # Secret di repo: token con il modello "Edit Cloudflare Workers" e ID account.

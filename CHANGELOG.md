@@ -1,8 +1,8 @@
 # Changelog
 
-## Non rilasciato
+## 0.22.0 — 2027-01-01
 
-- Vista inverno, neve al suolo stimata (richiesta dell'utente, 2027-01-01): fasce di altezza dove il satellite vede neve, ricavate dalle stazioni secondo quota e vicinanza (`snowDepth.ts`). Media tra la stima dalle stazioni e ICON 2I corretto con le stazioni (errore medio 18 cm, sole stazioni 19, solo modello 34). Croce al centro della vista. Alternativa alla neve nuova (una delle due). Una sola data di verifica.
+- Vista inverno, neve al suolo stimata (richiesta dell'utente, 2027-01-01): fasce di altezza dove il satellite vede neve, ricavate dalle stazioni secondo quota e vicinanza (`snowDepth.ts`). Media tra la stima dalle stazioni e ICON 2I corretto con le stazioni (errore medio 18 cm, sole stazioni 19, solo modello 34). Croce al centro della vista. Le misure del Trentino arrivano dal Worker (`/tn-snow`) in due richieste invece di 65. Alternativa alla neve nuova (una delle due). Una sola data di verifica.
 
 ## 0.21.0 — 2027-01-01
 

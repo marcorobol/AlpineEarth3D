@@ -13,7 +13,7 @@ import { tileBounds3857 } from '../lib/mercator';
 import { SNOW_ATTRIBUTION, SNOW_VERSION } from '../snow/snowProducts';
 import { FIELD_MODEL, GRID } from './field';
 import { DATA_URL, runFile, type Latest } from './maps';
-import { METEOTRENTINO, parseLinea, parseTrentinoLast, parseTrentinoList, type Station } from '../stations/data';
+import { parseLinea, type Station } from '../stations/data';
 import { h } from '../ui/dom';
 import { band } from './snow';
 
@@ -24,8 +24,6 @@ export const DEPTH_STEPS_CM = [1, 20, 50, 100, 150];
 export const DEPTH_COLORS: [number, number, number, number][] = [[205, 236, 255, 150], [122, 190, 250, 165], [48, 122, 224, 170], [28, 64, 170, 190], [22, 20, 96, 205]];
 /** Distanza (km) a cui il peso di una stazione si riduce a circa un terzo. */
 const SIGMA_KM = 25;
-/** Sotto i 1000 m non si chiedono le stazioni di Meteotrentino (una richiesta per stazione): poche misurano neve. */
-const TRENTINO_MIN_M = 1000;
 const KEY = 'ae3d-winter-depth';
 const STEP = 16;
 const R = 6378137;
@@ -108,7 +106,7 @@ export const depthAt = (fit: Fit | null, altitude: number): number => (fit && Nu
 /** Un pixel delle tessere neve del satellite (worker/snow.ts): neve azzurra, con l'opacità secondo la frazione. */
 export const isSnowPixel = (r: number, b: number, a: number): boolean => b > 220 && r < 225 && a > 40;
 
-/** Stazioni con un'altezza della neve recente: valanghe.report (tramite il Worker) e Meteotrentino (dal browser). */
+/** Stazioni con un'altezza della neve recente: valanghe.report e Meteotrentino, entrambe tramite il Worker. */
 async function loadMeasures(workerUrl: string): Promise<Measure[]> {
   const text = async (url: string): Promise<string> => {
     const res = await fetch(url, { signal: AbortSignal.timeout(30_000) });
@@ -117,18 +115,8 @@ async function loadMeasures(workerUrl: string): Promise<Measure[]> {
   };
   const measure = (s: Station, snow: number | undefined): Measure[] => (snow !== undefined && s.altitude ? [{ lat: s.lat, lng: s.lng, altitude: s.altitude, snow }] : []);
   const others = text(`${workerUrl}/stations`).then((t) => parseLinea(JSON.parse(t)).flatMap((s) => measure(s, s.reading?.snow)));
-  const trentino = text(`${METEOTRENTINO}/getListOfMeteoStations`).then(async (xml) => {
-    const queue = parseTrentinoList(xml).filter((s) => (s.altitude ?? 0) >= TRENTINO_MIN_M);
-    const out: Measure[] = [];
-    const worker = async (): Promise<void> => {
-      for (let s = queue.pop(); s; s = queue.pop()) {
-        const reading = await text(`${METEOTRENTINO}/getLastDataOfMeteoStation?codice=${encodeURIComponent(s.code!)}`).then(parseTrentinoLast, () => undefined);
-        if (reading && Date.now() - Date.parse(reading.time) < 86_400_000) out.push(...measure(s, reading.snow));
-      }
-    };
-    await Promise.all(Array.from({ length: 4 }, worker));
-    return out;
-  });
+  // Meteotrentino dal Worker, che raccoglie le stazioni in due risposte (worker/tnSnow.ts).
+  const trentino = Promise.all([0, 1].map((part) => text(`${workerUrl}/tn-snow?parte=${part}`).then((t) => JSON.parse(t) as Measure[]))).then((halves) => halves.flat());
   const parts = await Promise.allSettled([others, trentino]);
   const all = parts.flatMap((p) => (p.status === 'fulfilled' ? p.value : []));
   if (!all.length) throw new Error('nessuna stazione disponibile');

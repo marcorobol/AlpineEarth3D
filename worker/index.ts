@@ -1,7 +1,7 @@
 /**
  * Router del Worker: /s2/... → Sentinel-2 datato (CDSE), /snow/... → neve e neve bagnata (CDSE), /dem/... → archivi PMTiles (R2), /link → link brevi di
  * mappe condivise risolti nel link completo, /strava/... → token Strava, /c2c/... → uscite
- * con traccia degli itinerari Camptocamp, /stations → stazioni meteo di valanghe.report, /fvg/wms → ortofoto Friuli Venezia Giulia, il resto → proxy WMS PAT.
+ * con traccia degli itinerari Camptocamp, /stations → stazioni meteo di valanghe.report, /tn-snow → neve delle stazioni di Meteotrentino, /fvg/wms → ortofoto Friuli Venezia Giulia, il resto → proxy WMS PAT.
  */
 import { handleC2c } from './c2c';
 import { handleDem, type Env as DemEnv } from './dem';
@@ -12,6 +12,7 @@ import { handleS2, type Env as S2Env } from './s2';
 import { handleShortLink } from './shortLink';
 import { handleSnow } from './snow';
 import { handleStations } from './stations';
+import { handleTnSnow } from './tnSnow';
 import { handleStrava, type Env as StravaEnv } from './strava';
 
 type Env = S2Env & DemEnv & StravaEnv;
@@ -28,6 +29,7 @@ export default {
     if (path.startsWith('/fvg/')) return handleFvg(req, env);
     if (path.startsWith('/c2c/')) return handleC2c(req, env);
     if (path === '/stations') return handleStations(req, env);
+    if (path === '/tn-snow') return handleTnSnow(req, env);
     return handlePat(req, env);
   },
 };

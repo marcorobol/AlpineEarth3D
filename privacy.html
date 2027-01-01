@@ -82,7 +82,7 @@
           non viene inviata la tua posizione.
         </li>
         <li>
-          <strong>Meteo (facoltativo).</strong> Solo se apri il meteo: le mappe di pioggia, neve, nuvole e vento sono file di Open-Meteo
+          <strong>Meteo (facoltativo).</strong> Solo se apri il meteo o la vista inverno: le mappe di pioggia, neve, nuvole e vento sono file di Open-Meteo
           scaricati da <code>openmeteo.s3.amazonaws.com</code> (Amazon Web Services), che vede la richiesta con il tuo indirizzo
           IP e le parti di file lette. Per il tempo significativo, il vento e la neve nuova di ICON 2I (anche nella vista inverno) le stesse parti passano dal Cloudflare Worker del
           sito, che vede quale riquadro di circa 150 × 170 km (o le Alpi intere) e quale ora chiedi, senza registrarlo per
@@ -168,10 +168,11 @@
           impostazioni di Intervals.icu.
         </li>
         <li>
-          <strong>Stazioni meteo (facoltativo).</strong> Con lo strato «Stazioni» o la neve al suolo della vista inverno il browser chiede l'elenco e le
+          <strong>Stazioni meteo (facoltativo).</strong> Con lo strato «Stazioni» il browser chiede l'elenco e le
           misure delle stazioni del Trentino direttamente a Meteotrentino, che vede la richiesta (compreso il tuo
           indirizzo IP) e quale stazione tocchi; quelle di Alto Adige e Tirolo arrivano dal Cloudflare Worker del
-          titolare, che le prende da valanghe.report senza inviare nulla che ti identifichi.
+          titolare, che le prende da valanghe.report senza inviare nulla che ti identifichi. Per la neve al suolo della vista inverno
+          anche le misure del Trentino arrivano dal Worker.
         </li>
         <li>
           <strong>Aree salvate per l'uso offline.</strong> Se salvi la mappa attorno a un percorso, il browser conserva
@@ -287,7 +288,7 @@
           </tr>
           <tr>
             <td>Meteotrentino – Provincia autonoma di Trento</td>
-            <td>Misure delle stazioni meteo del Trentino, solo con lo strato «Stazioni» o con la vista inverno</td>
+            <td>Misure delle stazioni meteo del Trentino, solo con lo strato «Stazioni»</td>
             <td><a href="https://www.provincia.tn.it/Privacy">Provincia di Trento</a></td>
           </tr>
           <tr>
