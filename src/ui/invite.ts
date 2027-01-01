@@ -2,7 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import qrcode from 'qrcode-generator';
-import { APK_URL, PUBLIC_APP_URL } from '../config/appLinks';
+import { APK_URL, pointToLatestApk, PUBLIC_APP_URL } from '../config/appLinks';
 import { h } from './dom';
 
 const WELCOMED = 'ae3d-welcomed';
@@ -69,13 +69,20 @@ export function showWelcome(): void {
   ], 'invite');
 }
 
+/** Il collegamento per scaricare l'app: punta al file dell'ultima versione, con il numero nel nome. */
+export function apkLink(className: string): HTMLAnchorElement {
+  const link = h('a', { class: className, href: APK_URL, rel: 'noopener' }, ['Scarica l’app Android (APK)']);
+  pointToLatestApk(link);
+  return link;
+}
+
 /** Le voci del Menu: condividere l'app e, nel browser, scaricare quella Android. */
 export function inviteLinks(): HTMLElement[] {
   const share = h('button', { type: 'button', class: 'sheet-link sheet-link-btn', onclick: () => showShareApp() }, ['Condividi con un amico']);
   if (Capacitor.isNativePlatform()) return [share];
   return [
     share,
-    h('a', { class: 'sheet-link', href: APK_URL, rel: 'noopener' }, ['Scarica l’app Android (APK)']),
+    apkLink('sheet-link'),
     h('p', { class: 'invite-note' }, ['In più: registra la traccia a schermo spento e la condivide in diretta. Chi riceve il link la segue anche dal browser.']),
   ];
 }

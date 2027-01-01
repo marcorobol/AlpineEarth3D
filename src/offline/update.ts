@@ -2,7 +2,7 @@
  * Avviso di nuova versione. La build pubblica `version.json`: la pagina aperta lo rilegge all'avvio, quando torna in
  * primo piano e ogni mezz'ora; se il commit è cambiato fa scaricare la nuova versione al service worker e poi avvisa.
  */
-import { APK_URL, RELEASES_API } from '../config/appLinks';
+import { latestApk } from '../config/appLinks';
 import { h } from '../ui/dom';
 import { compareVersions } from '../ui/whatsNew';
 
@@ -75,13 +75,12 @@ export function watchApkUpdates(current: string): void {
   const check = async (): Promise<void> => {
     if (told || document.hidden) return;
     try {
-      const res = await fetch(RELEASES_API, { signal: AbortSignal.timeout(15_000) });
-      const version = res.ok ? ((await res.json()) as { tag_name?: string }).tag_name?.replace(/^v/, '') : undefined;
-      if (!version || compareVersions(version, current) <= 0) return;
+      const apk = await latestApk();
+      if (!apk || compareVersions(apk.version, current) <= 0) return;
       told = true;
       const box = h('div', { class: 'update-banner', role: 'status' }, [
-        h('span', {}, [`Nuova versione ${version} dell’app`]),
-        h('a', { class: 'update-now', href: APK_URL }, ['Scarica']),
+        h('span', {}, [`Nuova versione ${apk.version} dell’app`]),
+        h('a', { class: 'update-now', href: apk.url }, ['Scarica']),
         h('button', { type: 'button', class: 'update-later', 'aria-label': 'Non ora', onclick: () => box.remove() }, ['×']),
       ]);
       document.body.append(box);

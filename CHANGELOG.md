@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- APK con la versione nel nome del file; i collegamenti del sito e dell'avviso nell'app puntano a quello.
+
 ## 0.24.1 — 2027-01-01
 
 - App Android: avvisa quando su GitHub c'è un APK più recente, con il collegamento per scaricarlo.

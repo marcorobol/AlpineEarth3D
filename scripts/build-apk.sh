@@ -11,4 +11,7 @@ VITE_ESRI_API_KEY="${VITE_ESRI_API_KEY:-}" VITE_CESIUM_ION_TOKEN= VITE_PAT_WMS_P
 node scripts/app-prune.mjs
 npx cap sync android
 (cd android && ./gradlew --no-daemon clean assembleRelease)
+version="$(node -p "require('./package.json').version")"
+# Con la versione nel nome (da allegare alla release) e con il nome fisso, per i collegamenti già in giro.
+cp android/app/build/outputs/apk/release/app-release.apk "$HOME/alpine-earth-3d-$version.apk"
 cp android/app/build/outputs/apk/release/app-release.apk "$HOME/alpine-earth-3d.apk"
