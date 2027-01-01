@@ -1,5 +1,5 @@
 /**
- * /field/<modello>/AAAA/MM/GG/HHMMZ/<istante>/<riquadro>/<gruppo>: una parte delle variabili del tempo significativo di un riquadro, lette
+ * /field/<modello>/AAAA/MM/GG/HHMMZ/<istante>/<riquadro>/<gruppo>: una parte delle variabili del tempo significativo o del vento di un riquadro, lette
  * dal file `.om` di Open-Meteo e ritagliate, così il telefono fa una richiesta invece di molte. Si accettano
  * solo il modello e i percorsi previsti: non è un proxy. Il file di una corsa non cambia, la risposta si tiene in cache.
  */
@@ -7,7 +7,7 @@ import { BlockCacheBackend, LruBlockCache, OmDataType, OmFileReader, OmHttpBacke
 import { cellWindow, encodeField, FIELD_MODEL, groupsOf } from '../src/weather/field';
 import { corsHeaders } from './patProxy';
 
-const PATH = new RegExp(`^/field/${FIELD_MODEL}/(\\d{4}/\\d{2}/\\d{2}/\\d{4}Z/\\d{4}-\\d{2}-\\d{2}T\\d{4})/([a-z0-9-]{1,8})/([0-5])$`);
+const PATH = new RegExp(`^/field/${FIELD_MODEL}/(\\d{4}/\\d{2}/\\d{2}/\\d{4}Z/\\d{4}-\\d{2}-\\d{2}T\\d{4})/([a-z0-9-]{1,8})/([0-8])$`);
 const SOURCE = `https://openmeteo.s3.amazonaws.com/data_spatial/${FIELD_MODEL}`;
 
 export async function handleField(req: Request, env: { ALLOWED_ORIGINS?: string }, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<Response> {

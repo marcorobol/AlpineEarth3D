@@ -1,5 +1,5 @@
 import { HD_DEM, WORKER_URL } from '../config/sources';
-import { cellsFor, decodeField, fieldPath, GRID, groupsOf, joinGroups, mergePatches, type Patch } from './field';
+import { cellsFor, decodeField, FIELD_WEATHER, fieldPath, GRID, joinGroups, mergePatches, requestsFor, type Patch } from './field';
 import type { PhaseRaster } from './phaseGpu';
 import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
 import * as maplibregl from 'maplibre-gl';
@@ -17,6 +17,13 @@ const RAIN = 'meteo-rain';
 const SNOW = 'meteo-snow';
 /** Tempo significativo: il campo unico che, quando è scelto, prende il posto di nuvole, pioggia e neve. */
 const SIG = 'meteo-sig';
+/** Dove sta la griglia di un riquadro del Worker. */
+const patchPlace = (p: Patch): Omit<PhaseRaster, 'layers'> => ({ lonMin: GRID.lonMin + p.x0 * GRID.dx, latMin: GRID.latMin + p.y0 * GRID.dy, dx: GRID.dx * p.step, dy: GRID.dy * p.step, nx: p.nx, ny: p.ny });
+const patchGrid = (l: Lib, p: Patch): ReturnType<Lib['GridFactory']['create']> => {
+  const { lonMin, latMin, dx, dy, nx, ny } = patchPlace(p);
+  return l.GridFactory.create({ type: 'regular', nx, ny, lonMin, latMin, dx, dy }, [{ start: 0, end: ny }, { start: 0, end: nx }]);
+};
+
 /** Scie sopra il tempo significativo. */
 const OVERLAY: { breaks: number[]; colors: [number, number, number][] } = { breaks: [0], colors: [[34, 40, 56]] };
 /** Le viste a una sola variabile (views.ts e spessore della neve). */
@@ -386,7 +393,7 @@ export class MeteoLayers {
   /** Scarica in anticipo i dati di un altro istante, così la riproduzione e il cursore non aspettano da zero. */
   async warm(base: string, file: string): Promise<void> {
     if (!this.on || !this.model || this.mode === 'fresh') return;
-    const patch = this.mode === 'significant' && this.patch(file);
+    const patch = this.patch(file, this.fieldVariables());
     if (patch) return void (await patch.catch(() => undefined));
     // Se non riesce si caricherà al momento di mostrarlo.
     await Promise.all(this.variables().map((v) => this.fetchData(fieldUrl(base, v)).catch(() => undefined)));
@@ -452,13 +459,8 @@ export class MeteoLayers {
     const domain = settings.domainOptions.find((d) => d.value === this.model?.id);
     if (!this.on || !domain) return;
     const reader = l.getProtocolInstance(settings).omFileReader;
-    const patch = this.mode === 'significant' && this.patch(file, signal);
-    const wind = this.mode === 'significant' && this.windOverlay;
-    if (patch) {
-      if (!wind) return void (await patch);
-      const ranges = l.getRanges(domain.grid, l.currentBounds);
-      return void (await Promise.all([patch, reader.prefetchVariable(file, 'wind_speed_10m', ranges, signal)]));
-    }
+    const patch = this.patch(file, this.fieldVariables(), signal);
+    if (patch) return void (await patch);
     // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
     const ranges = l.getRanges(domain.grid, l.currentBounds);
     const extra = this.mode === 'significant' && this.windOverlay ? ['wind_speed_10m'] : [];
@@ -466,9 +468,9 @@ export class MeteoLayers {
   }
 
   /** I riquadri della zona preparati dal Worker, uniti; undefined se non ci sono per questo modello. */
-  private patch(file: string, signal?: AbortSignal): Promise<Patch> | undefined {
-    if (!WORKER_URL || !this.area) return;
-    const cells = cellsFor(this.area).map((cell) => groupsOf(cell).map((_, group) => fieldPath(file, cell, group)));
+  private patch(file: string, wanted: readonly string[], signal?: AbortSignal): Promise<Patch> | undefined {
+    if (!WORKER_URL || !this.area || !wanted.length) return;
+    const cells = cellsFor(this.area).map((cell) => requestsFor(cell, wanted).map((group) => fieldPath(file, cell, group)));
     if (!cells.length || !cells.every((paths) => paths.every((p) => p !== null))) return;
     const get = async (path: string): Promise<Patch> => {
       // Se il Worker non risponde si passa ai file.
@@ -511,13 +513,9 @@ export class MeteoLayers {
       return { grid: l.GridFactory.create(domain.grid, ranges), values, at };
     };
     // Dal Worker se c'è; se non risponde, dai file come per gli altri modelli.
-    const patch = await this.patch(file)?.catch((e: unknown) => void console.warn('riquadri del Worker non disponibili', e));
+    const patch = await this.patch(file, FIELD_WEATHER)?.catch((e: unknown) => void console.warn('riquadri del Worker non disponibili', e));
     const { grid, values, at: place } = patch
-      ? {
-          at: { lonMin: GRID.lonMin + patch.x0 * GRID.dx, latMin: GRID.latMin + patch.y0 * GRID.dy, dx: GRID.dx * patch.step, dy: GRID.dy * patch.step, nx: patch.nx, ny: patch.ny },
-          grid: l.GridFactory.create({ type: 'regular', nx: patch.nx, ny: patch.ny, lonMin: GRID.lonMin + patch.x0 * GRID.dx, latMin: GRID.latMin + patch.y0 * GRID.dy, dx: GRID.dx * patch.step, dy: GRID.dy * patch.step }, [{ start: 0, end: patch.ny }, { start: 0, end: patch.nx }]),
-          values: patch.values,
-        }
+      ? { grid: patchGrid(l, patch), at: patchPlace(patch), values: patch.values }
       : await read();
     // Nel frattempo si è passati a un'altra ora, vista o modello.
     if (file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
@@ -568,7 +566,18 @@ export class MeteoLayers {
     }
   }
 
-  /** Velocità e direzione dai file, date alle scie (windFlow.ts); per le raffiche la direzione è del vento medio. */
+  /** Le variabili del vento che servono alla vista. */
+  private windVariables(): string[] {
+    return ['wind_speed_10m', 'wind_direction_10m', ...(this.mode === 'gusts' ? ['wind_gusts_10m'] : [])];
+  }
+
+  /** Le variabili che la vista può avere dal Worker; vuote per le viste che leggono i file. */
+  private fieldVariables(): string[] {
+    if (this.mode === 'significant') return [...FIELD_WEATHER, ...(this.windOverlay ? this.windVariables() : [])];
+    return this.windShown ? this.windVariables() : [];
+  }
+
+  /** Velocità e direzione dal Worker o dai file, date alle scie (windFlow.ts); per le raffiche la direzione è del vento medio. */
   private async drawWind(): Promise<void> {
     const mode = this.mode;
     if (!this.on || !this.windShown) return;
@@ -577,21 +586,38 @@ export class MeteoLayers {
     const model = this.model;
     const domain = settings.domainOptions.find((d) => d.value === model?.id);
     if (!model || !domain || !this.area) return;
-    const reader = l.getProtocolInstance(settings).omFileReader;
-    const ranges = l.getRanges(domain.grid, l.currentBounds);
-    const read = (variable: string) => reader.readVariable(this.file, variable, ranges, undefined, { deltaTimeHours: 1, domain });
-    const [wind, gusts] = await Promise.all([read('wind_speed_10m'), mode === 'gusts' ? read('wind_gusts_10m') : undefined]);
-    if (req !== this.request || !this.on || this.mode !== mode || !wind.values || !wind.directions) return;
-    // La direzione è quella da cui viene; si sfumano le componenti, non gli angoli.
-    const u = new Float32Array(wind.values.length);
-    const v = new Float32Array(wind.values.length);
-    for (let i = 0; i < u.length; i++) {
-      const from = (wind.directions[i] * Math.PI) / 180;
-      u[i] = -wind.values[i] * Math.sin(from);
-      v[i] = -wind.values[i] * Math.cos(from);
+    const file = this.file;
+    // Dal Worker se c'è; se non risponde, dai file.
+    const patch = await this.patch(file, this.windVariables())?.catch((e: unknown) => void console.warn('vento del Worker non disponibile', e));
+    let grid: ReturnType<Lib['GridFactory']['create']>;
+    let speed10: Float32Array | undefined;
+    let directions: Float32Array | undefined;
+    let gusts: Float32Array | undefined;
+    if (patch) {
+      grid = patchGrid(l, patch);
+      speed10 = patch.values.get('wind_speed_10m');
+      directions = patch.values.get('wind_direction_10m');
+      gusts = patch.values.get('wind_gusts_10m');
+    } else {
+      const reader = l.getProtocolInstance(settings).omFileReader;
+      const ranges = l.getRanges(domain.grid, l.currentBounds);
+      const read = (variable: string) => reader.readVariable(file, variable, ranges, undefined, { deltaTimeHours: 1, domain });
+      const [wind, gust] = await Promise.all([read('wind_speed_10m'), mode === 'gusts' ? read('wind_gusts_10m') : undefined]);
+      grid = l.GridFactory.create(domain.grid, ranges);
+      speed10 = wind.values;
+      directions = wind.directions;
+      gusts = gust?.values;
     }
-    const grid = l.GridFactory.create(domain.grid, ranges);
-    const speed = gusts?.values ?? wind.values;
+    if (req !== this.request || file !== this.file || !this.on || this.mode !== mode || !speed10 || !directions) return;
+    // La direzione è quella da cui viene; si sfumano le componenti, non gli angoli.
+    const u = new Float32Array(speed10.length);
+    const v = new Float32Array(speed10.length);
+    for (let i = 0; i < u.length; i++) {
+      const from = (directions[i] * Math.PI) / 180;
+      u[i] = -speed10[i] * Math.sin(from);
+      v[i] = -speed10[i] * Math.cos(from);
+    }
+    const speed = mode === 'gusts' && gusts ? gusts : speed10;
     this.windSample = (lat, lng) => {
       const at = (data: Float32Array): number => grid.getInterpolatedValue(data, lat, wrapLng(lng), 'linear');
       const out = { u: at(u), v: at(v), kmh: at(speed) * 3.6 };

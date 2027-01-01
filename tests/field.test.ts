@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, groupsOf, joinGroups, mergePatches, type Window } from '../src/weather/field';
+import { cellsFor, cellWindow, decodeField, encodeField, fieldPath, FIELD_WEATHER, groupsOf, joinGroups, requestsFor, mergePatches, type Window } from '../src/weather/field';
 
 const values = (w: Window, at: (x: number, y: number) => number): number[] => {
   const out: number[] = [];
@@ -21,8 +21,12 @@ describe('riquadri del Worker', () => {
     expect(cellsFor([5, 43, 16, 49])).toEqual(['alpi10']);
     // Oltre la zona del livello rado: dai file.
     expect(cellsFor([5, 41, 16, 49])).toEqual([]);
-    expect(groupsOf('alpi10')).toHaveLength(6);
-    expect(groupsOf('4-8')).toHaveLength(2);
+    expect(groupsOf('alpi10')).toHaveLength(9);
+    expect(groupsOf('4-8')).toHaveLength(3);
+    // I numeri del tempo sono quelli di sempre, il vento in fondo.
+    expect(requestsFor('4-8', FIELD_WEATHER)).toEqual([0, 1]);
+    expect(requestsFor('4-8', ['wind_speed_10m', 'wind_direction_10m'])).toEqual([2]);
+    expect(requestsFor('alpi10', ['wind_speed_10m', 'wind_direction_10m'])).toEqual([6, 7]);
   });
 
   it('andata e ritorno, anche con dati mancanti e con il passo', () => {

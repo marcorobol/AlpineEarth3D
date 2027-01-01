@@ -16,12 +16,17 @@ export const MAX_CELLS = 9;
  * Le variabili di un riquadro arrivano in due richieste: con tutte e sei il Worker superava i 10 ms di calcolo del piano
  * gratuito (mediana 12–16 ms, con tre 7; misurati il 2026-12-31).
  */
-export const FIELD_GROUPS = [
+const WEATHER_GROUPS = [
   ['precipitation', 'snowfall_water_equivalent', 'snowfall_height'],
   ['cloud_cover', 'cloud_cover_low', 'weather_code'],
 ];
+export const FIELD_WEATHER = WEATHER_GROUPS.flat();
+/** Vento medio (velocità e direzione da cui viene) e raffiche, per le scie. */
+export const FIELD_WIND = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m'];
+/** In fondo il vento: i numeri dei gruppi del tempo restano quelli di prima. */
+export const FIELD_GROUPS = [...WEATHER_GROUPS, FIELD_WIND];
 /** Valori interi a 16 bit: nei file la pioggia va a passi di 0,1 mm. */
-const SCALES: Record<string, number> = { precipitation: 10, snowfall_water_equivalent: 10 };
+const SCALES: Record<string, number> = { precipitation: 10, snowfall_water_equivalent: 10, wind_speed_10m: 10, wind_gusts_10m: 10 };
 const MISSING = -32768;
 
 /** Punti della griglia [x0, x1) × [y0, y1), uno ogni `step`. */
@@ -53,6 +58,9 @@ export function cellWindow(id: string): Window | null {
 
 /** Le variabili di ogni richiesta: il livello rado ha trenta volte i punti di un riquadro, quindi una alla volta. */
 export const groupsOf = (cell: string): string[][] => (cell === 'alpi10' ? FIELD_GROUPS.flat().map((v) => [v]) : FIELD_GROUPS);
+
+/** I numeri delle richieste di un riquadro che portano almeno una delle variabili volute. */
+export const requestsFor = (cell: string, wanted: readonly string[]): number[] => groupsOf(cell).flatMap((group, i) => (group.some((v) => wanted.includes(v)) ? [i] : []));
 
 /**
  * I riquadri che coprono la zona [O, S, E, N]; il livello rado se sono troppi, nessuno se neanche quello la copre
