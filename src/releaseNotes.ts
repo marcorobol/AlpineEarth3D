@@ -9,6 +9,10 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.24.1',
+    items: ['App Android: l’uso offline ora funziona, e l’app avvisa quando c’è una versione nuova.'],
+  },
+  {
     version: '0.24.0',
     items: [
       '«Condividi» ora chiede che cosa: questa vista, la posizione in diretta o l’app.',

@@ -39,7 +39,7 @@ import { registerWhiteMaskProtocol } from './map/whiteMaskProtocol';
 import { registerCascadeProtocol } from './map/cascade';
 import { registerServiceWorker } from './offline/offline';
 import { offerInstall } from './offline/install';
-import { watchUpdates } from './offline/update';
+import { watchApkUpdates, watchUpdates } from './offline/update';
 import { OfflinePanel, type ZoneDownloader } from './ui/offlinePanel';
 import { planDownload, runDownload, type DownloadEnv } from './offline/download';
 import { viewFootprint } from './offline/tiles';
@@ -987,7 +987,8 @@ announceRelease(__APP_VERSION__, returning, __APP_REPO__);
 // Alla prima visita, il benvenuto; non a chi apre la diretta di qualcuno o usa l'app Android.
 if (!returning && !liveIdFrom(location.search) && !canRecord()) showWelcome();
 // L'app Android si aggiorna installando un APK nuovo, non da qui, e non si «installa» dal browser.
-if (import.meta.env.PROD && !canRecord()) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
+if (canRecord()) watchApkUpdates(__APP_VERSION__);
+else if (import.meta.env.PROD) watchUpdates(__APP_COMMIT__, import.meta.env.BASE_URL);
 if (!canRecord()) offerInstall();
 // Legenda delle pendenze accanto a Livelli, visibile solo con lo strato acceso.
 const slopeLegend = new SlopeLegend(state.slopePalette, (id) => {

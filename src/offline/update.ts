@@ -2,7 +2,9 @@
  * Avviso di nuova versione. La build pubblica `version.json`: la pagina aperta lo rilegge all'avvio, quando torna in
  * primo piano e ogni mezz'ora; se il commit è cambiato fa scaricare la nuova versione al service worker e poi avvisa.
  */
+import { APK_URL, RELEASES_API } from '../config/appLinks';
 import { h } from '../ui/dom';
+import { compareVersions } from '../ui/whatsNew';
 
 export interface BuildInfo {
   version: string;
@@ -62,4 +64,31 @@ function banner(version: string): void {
     h('button', { type: 'button', class: 'update-later', 'aria-label': 'Più tardi', onclick: () => box.remove() }, ['×']),
   ]);
   document.body.append(box);
+}
+
+/**
+ * L'app Android non si aggiorna da sola: se su GitHub c'è un APK più recente lo dice, con il collegamento per
+ * scaricarlo (si apre nel browser; si installa sopra, senza perdere i dati).
+ */
+export function watchApkUpdates(current: string): void {
+  let told = false;
+  const check = async (): Promise<void> => {
+    if (told || document.hidden) return;
+    try {
+      const res = await fetch(RELEASES_API, { signal: AbortSignal.timeout(15_000) });
+      const version = res.ok ? ((await res.json()) as { tag_name?: string }).tag_name?.replace(/^v/, '') : undefined;
+      if (!version || compareVersions(version, current) <= 0) return;
+      told = true;
+      const box = h('div', { class: 'update-banner', role: 'status' }, [
+        h('span', {}, [`Nuova versione ${version} dell’app`]),
+        h('a', { class: 'update-now', href: APK_URL }, ['Scarica']),
+        h('button', { type: 'button', class: 'update-later', 'aria-label': 'Non ora', onclick: () => box.remove() }, ['×']),
+      ]);
+      document.body.append(box);
+    } catch {
+      // Senza rete: alla prossima apertura.
+    }
+  };
+  setTimeout(() => void check(), 5000);
+  document.addEventListener('visibilitychange', () => void check());
 }
