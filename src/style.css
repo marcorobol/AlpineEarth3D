@@ -2221,7 +2221,6 @@ body:has(.sheet:not([hidden])) .route-card {
 .snow-legend div + div:not(:empty) { margin-top: 6px; }
 .snow-legend strong { display: block; font-size: 12px; }
 .snow-detail { display: block; color: var(--notte-2); }
-.fresh-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; }
 .snow-key { display: inline-flex; align-items: center; gap: 4px; margin-right: 10px; white-space: nowrap; }
 .snow-key i { width: 10px; height: 10px; border-radius: 2px; }
 .legend-close { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: rgba(29, 42, 54, 0.08); }
@@ -2256,9 +2255,11 @@ body:has(.sheet:not([hidden])) .route-card {
 }
 
 /* Meteo: con il pannello aperto restano rilievo, nomi e strade, il pannello e pochi pulsanti. */
+body.winter-mode .bottom-tools,
 body.meteo-mode .bottom,
 body.meteo-mode .route-card,
 body.meteo-mode .sun-disc,
+body.winter-mode .rail-group:has(.toggle-btn):not(:has(.meteo-btn)):not(:has(.compass)),
 body.meteo-mode .rail-group:has(.toggle-btn):not(:has(.meteo-btn)):not(:has(.compass)),
 body.meteo-mode .rail-group .light-btn { display: none; }
 
@@ -2297,6 +2298,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
   .meteo-panel { position: fixed; left: 0; right: 0; bottom: calc(var(--attrib-h, 44px) - 12px); width: auto; max-height: 72vh; padding-bottom: 6px; border-radius: var(--r-m) var(--r-m) 0 0; }
   /* Pannello e attribuzioni sotto: un blocco solo, con lo stesso fondo coprente. */
   .meteo-panel,
+  body.winter-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib,
   body.meteo-mode .maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib { background: var(--calcare-solid); backdrop-filter: none; -webkit-backdrop-filter: none; }
   /* Niente ombra verso il basso (farebbe una riga tra pannello e crediti) e un pixel di sovrapposizione. */
   .meteo-panel { box-shadow: 0 -8px 14px -8px rgba(29, 42, 54, 0.35); margin-bottom: -1px; }
@@ -2311,6 +2313,7 @@ body.meteo-mode .rail-group .light-btn { display: none; }
 /* Riga dei crediti ridotta (meteo): senza il terreno al centro, che resta nell'elenco completo. */
 .ae3d-credits.compact .credits-here { display: none; }
 @media (max-width: 760px) {
+  body.winter-mode .rail,
   body.meteo-mode .rail { bottom: calc(var(--meteo-h, 0px) + var(--attrib-h, 44px)); }
 }
 .ae3d-credits.compact .credits-short { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2424,3 +2427,20 @@ body.meteo-mode .meteo-cross { display: block; }
 .meteo-wind-toggle { display: flex; align-items: center; gap: 3px; padding: 0 9px 0 7px; border-left: 1px solid rgba(29, 42, 54, 0.2); font-size: 10.5px; color: var(--notte-2); cursor: pointer; }
 .meteo-wind-toggle input { width: 12px; height: 12px; margin: 0; }
 .meteo-wind-toggle[hidden] { display: none; }
+
+/* Vista inverno: sezioni una sotto l'altra; le legende che altrove sono schede qui sono righe del pannello. */
+.winter-section { display: flex; flex-direction: column; gap: 3px; padding-top: 6px; border-top: 1px solid rgba(29, 42, 54, 0.12); }
+.winter-toggle { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; }
+.winter-toggle select { margin-left: auto; }
+.winter-key i { margin-right: 2px; }
+.winter-more { display: flex; flex-direction: column; gap: 5px; }
+.winter-more[hidden] { display: none; }
+.winter-note { margin: 0; font-size: 11px; line-height: 1.4; color: var(--notte-2); }
+.winter-status { font-size: 11.5px; color: var(--notte-2); }
+.winter-status:empty { display: none; }
+.winter-slot:empty { display: none; }
+.winter-slot > * { max-width: none; padding: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; border-radius: 0; }
+.winter-slot .legend-close { display: none; }
+.winter-panel:not(.expanded) .snow-detail { display: none; }
+/* La scheda di un itinerario toccato prende il posto del pannello, che torna alla chiusura. */
+body:has(.route-card:not([hidden])) .winter-panel { display: none; }

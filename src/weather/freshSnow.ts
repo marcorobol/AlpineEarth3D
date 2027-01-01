@@ -1,7 +1,7 @@
 /**
  * Vista inverno: la neve che cadrà nelle prossime 24 ore, decisa sul terreno vero. Per ogni ora la precipitazione del
  * modello (ICON 2I, riquadri del Worker) conta come neve sopra la quota neve di quell'ora, in parte entro 100 m, e non
- * conta sotto; la somma è disegnata a linee con i centimetri (1 mm d'acqua ≈ 1 cm). Stima: le quantità hanno il
+ * conta sotto; la somma è disegnata a fasce colorate di centimetri (1 mm d'acqua ≈ 1 cm). Stima: le quantità hanno il
  * dettaglio di circa 2 km, senza accumuli del vento.
  */
 import { addProtocol } from 'maplibre-gl';
@@ -18,8 +18,9 @@ import { band, FRESH_HOURS } from './snow';
 
 const PROTOCOL = 'ae3dfresh';
 export const FRESH_LAYER_ID = 'winter-fresh';
-/** Soglie delle linee, in cm. */
-export const LINE_CM = [1, 5, 10, 20, 30, 50, 80];
+/** Fasce di neve nuova (cm) e loro colori: dal lilla al porpora, diversi dall'azzurro della neve vista dal satellite. */
+export const FRESH_STEPS_CM = [1, 5, 10, 20, 30, 50, 80];
+export const FRESH_COLORS: [number, number, number, number][] = [[226, 196, 255, 105], [193, 142, 246, 135], [167, 94, 224, 165], [192, 54, 180, 185], [222, 38, 118, 196], [170, 18, 78, 204], [96, 6, 58, 212]];
 const VARIABLES = ['precipitation', 'snowfall_water_equivalent', 'snowfall_height'];
 const STEP = 16;
 const R = 6378137;
@@ -28,7 +29,7 @@ const PARALLEL = 6;
 
 /**
  * Parte di neve a una quota, data la quota neve: nulla 100 m sotto, tutta 100 m sopra, in mezzo sfumata (senza i
- * gradini, che disegnerebbero linee lungo le quote).
+ * gradini, che si vedrebbero lungo le quote).
  */
 export const snowRamp = (elevation: number, snowline: number): number => Math.min(1, Math.max(0, (elevation - snowline + 100) / 200));
 
@@ -57,7 +58,7 @@ type Sample = (lat: number, lng: number) => Hour[];
 export class FreshSnow {
   readonly legend: HTMLElement;
   private readonly box: HTMLInputElement;
-  private readonly status = h('span', { class: 'snow-detail' });
+  private readonly status = h('span', { class: 'winter-status' });
   private sample: Sample | null = null;
   private area?: [number, number, number, number];
   private active = false;
@@ -76,9 +77,10 @@ export class FreshSnow {
       localStorage.setItem(KEY, this.box.checked ? '1' : '0');
       this.apply();
     });
-    this.legend = h('section', { class: 'snow-legend', 'aria-label': 'Neve nuova prevista', hidden: true }, [
-      h('label', { class: 'fresh-toggle' }, [this.box, h('strong', {}, [`Neve nuova ${FRESH_HOURS} h`])]),
-      h('span', { class: 'snow-detail' }, ['Linee in cm, stima (ICON 2I).']),
+    const swatches = FRESH_STEPS_CM.map((cm, i) => h('span', {}, [h('i', { style: `background:rgb(${FRESH_COLORS[i].slice(0, 3).join(',')})` }), i === FRESH_STEPS_CM.length - 1 ? `${cm}+` : String(cm)]));
+    this.legend = h('div', { class: 'winter-section', 'aria-label': 'Neve nuova prevista', role: 'group' }, [
+      h('label', { class: 'winter-toggle' }, [this.box, h('strong', {}, [`Neve nuova nelle prossime ${FRESH_HOURS} h`])]),
+      h('div', { class: 'meteo-sig-key winter-key' }, [...swatches, h('span', {}, ['cm'])]),
       this.status,
     ]);
     registerProtocol(dem, () => this.sample);
@@ -88,7 +90,6 @@ export class FreshSnow {
 
   setOn(on: boolean): void {
     this.active = on;
-    this.legend.hidden = !on;
     this.apply();
   }
 
@@ -237,8 +238,6 @@ export function tileCm(sample: Sample, heights: Float32Array, b: { minX: number;
   return out;
 }
 
-const LINE = 'rgb(92, 22, 140)';
-
 function registerProtocol(dem: HdDem, current: () => Sample | null): void {
   const cache = new LruCache<string, Promise<Float32Array>>(48);
   addProtocol(PROTOCOL, async (params) => {
@@ -252,42 +251,22 @@ function registerProtocol(dem: HdDem, current: () => Sample | null): void {
       cache.set(key, heights);
     }
     const ground = await heights;
-    const canvas = new OffscreenCanvas(n * 2, n * 2);
+    const canvas = new OffscreenCanvas(n, n);
     const ctx = canvas.getContext('2d')!;
     const sample = current();
-    if (sample) drawLines(ctx, tileCm(sample, ground, tileBounds3857(z, x, y), n), n);
+    if (sample) {
+      const image = ctx.createImageData(n, n);
+      paintCm(tileCm(sample, ground, tileBounds3857(z, x, y), n), image.data);
+      ctx.putImageData(image, 0, 0);
+    }
     return { data: canvas.transferToImageBitmap() };
   });
 }
 
-/** Linee dove si passa una soglia, con il numero su ciascuna; la tela è il doppio dei valori. */
-function drawLines(ctx: OffscreenCanvasRenderingContext2D, cm: Float32Array, n: number): void {
-  const level = (i: number): number => (Number.isNaN(cm[i]) ? -1 : band(cm[i], LINE_CM));
-  const points: [number, number, number][] = [];
-  for (let j = 0; j < n - 1; j++) {
-    for (let i = 0; i < n - 1; i++) {
-      const k = j * n + i;
-      const here = level(k);
-      const right = level(k + 1);
-      const below = level(k + n);
-      if (here !== right || here !== below) points.push([i * 2, j * 2, Math.max(here, right, below)]);
-    }
-  }
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-  for (const [x, y] of points) ctx.fillRect(x - 1, y - 1, 5, 5);
-  ctx.fillStyle = LINE;
-  for (const [x, y] of points) ctx.fillRect(x, y, 3, 3);
-  ctx.font = '700 22px system-ui, sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineWidth = 5;
-  ctx.strokeStyle = 'white';
-  // Un numero per soglia: sul suo punto più vicino a metà tessera.
-  for (let t = 0; t < LINE_CM.length; t++) {
-    let best: [number, number] | null = null;
-    for (const [x, y, k] of points) if (k === t && (!best || Math.hypot(x - n, y - n) < Math.hypot(best[0] - n, best[1] - n))) best = [x, y];
-    if (!best || best[0] < 30 || best[0] > n * 2 - 30 || best[1] < 14 || best[1] > n * 2 - 14) continue;
-    ctx.strokeText(`${LINE_CM[t]} cm`, best[0], best[1]);
-    ctx.fillText(`${LINE_CM[t]} cm`, best[0], best[1]);
+/** Colora i pixel per fascia di centimetri; sotto la prima soglia trasparente. */
+export function paintCm(cm: Float32Array, out: Uint8ClampedArray): void {
+  for (let i = 0; i < cm.length; i++) {
+    const k = Number.isNaN(cm[i]) ? -1 : band(cm[i], FRESH_STEPS_CM);
+    if (k >= 0) out.set(FRESH_COLORS[k], i * 4);
   }
 }

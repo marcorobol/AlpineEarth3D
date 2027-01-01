@@ -1,6 +1,7 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
+import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type LinkedId, type SourceId } from './activities/sources';
 import { CARD_OPEN_EVENT } from './ui/bottomCard';
@@ -1379,6 +1380,7 @@ function applyS2Date(d: S2Date): void {
   const source = map.getSource<maplibregl.RasterTileSource>(S2_RECENT_ID);
   if (source && source.tiles?.[0] !== S2_RECENT.tiles[0]) source.setTiles(S2_RECENT.tiles);
   sheet.setS2Dates(s2Dates, d.date);
+  winterPanel.setDates(s2Dates, d.date);
   if (same) return;
   applyImageryVisibility();
   scheduleInfo();
@@ -1700,7 +1702,6 @@ const snowLayers: SnowLayers = new SnowLayers(
 );
 // Vista inverno: linee della neve prevista nelle prossime 24 ore.
 const freshSnow = new FreshSnow(map, WORKER_URL, dtm, (lng, lat) => elevationAt(dtm, lng, lat), () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined));
-document.querySelector('.bottom-tools')!.append(freshSnow.legend);
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
@@ -1733,32 +1734,44 @@ weatherButton.classList.add('meteo-btn');
 
 // Vista inverno: le condizioni sul terreno di adesso. Le scelte dell'utente si prendono in prestito e tornano spegnendola;
 // come per il meteo si salvano le sue, quindi al prossimo avvio è spenta.
-let winterWas: { imagerySet: string; snow: boolean; ski: boolean; alpine: boolean; bike: boolean } | null = null;
-const cardOn = (card: string, on: boolean): void => {
-  const current = card === 'snow' ? state.snow : card === 'ski' ? state.ski : card === 'alpine' ? state.alpine : state.sport === 'mtb' && state.trails;
-  if (current !== on) sheet.toggleCard(card);
+const WINTER_CARDS = ['alpine', 'bike', 'snow', 'wet-snow', 'ski', 'avalanche', 'stations'] as const;
+const isCardOn = (card: (typeof WINTER_CARDS)[number]): boolean =>
+  card === 'bike' ? state.sport === 'mtb' && state.trails : card === 'wet-snow' ? state.wetSnow : state[card];
+let winterWas: { imagerySet: string; cards: [(typeof WINTER_CARDS)[number], boolean][] } | null = null;
+const cardOn = (card: (typeof WINTER_CARDS)[number], on: boolean): void => {
+  if (isCardOn(card) !== on) sheet.toggleCard(card);
 };
+const winterPanel: WinterPanel = new WinterPanel({
+  map,
+  fresh: freshSnow.legend,
+  snowLegend: snowLayers.legend,
+  avalancheLegend: avalancheLayer.legend,
+  isOn: (card: WinterCard) => isCardOn(card),
+  toggle: (card: WinterCard) => sheet.toggleCard(card),
+  onDate: (d) => applyS2Date(d),
+  onClose: () => setWinter(false),
+});
+app.append(winterPanel.root);
 function setWinter(on: boolean): void {
   winterButton.setAttribute('aria-pressed', String(on));
   if (on === Boolean(winterWas)) return;
   freshSnow.setOn(on);
   if (on) {
     meteo.close();
-    winterWas = { imagerySet: state.imagerySet, snow: state.snow, ski: state.ski, alpine: state.alpine, bike: state.sport === 'mtb' && state.trails };
-    borrowed = { imagerySet: state.imagerySet, photoSet: state.photoSet, snow: state.snow, ski: state.ski, alpine: state.alpine, sport: state.sport, trails: state.trails };
+    winterWas = { imagerySet: state.imagerySet, cards: WINTER_CARDS.map((card) => [card, isCardOn(card)]) };
+    borrowed = { imagerySet: state.imagerySet, photoSet: state.photoSet, snow: state.snow, wetSnow: state.wetSnow, ski: state.ski, alpine: state.alpine, avalanche: state.avalanche, stations: state.stations, sport: state.sport, trails: state.trails };
     sheet.setImagerySet(S2_RECENT_ID);
     chooseImagery(S2_RECENT_ID);
     cardOn('ski', true);
     cardOn('snow', true);
-    notices.message('inverno', 'Inverno: satellite recente, neve vista dal satellite e itinerari di scialpinismo. La data della foto e quella della neve possono essere diverse.', 7000);
+    closeSheets();
+    winterPanel.setOpen(true);
     return;
   }
   const was = winterWas!;
   winterWas = null;
-  cardOn('snow', was.snow);
-  cardOn('ski', was.ski);
-  cardOn('alpine', was.alpine);
-  cardOn('bike', was.bike);
+  winterPanel.setOpen(false);
+  for (const [card, value] of was.cards) cardOn(card, value);
   sheet.setImagerySet(was.imagerySet);
   chooseImagery(was.imagerySet);
   borrowed = null;

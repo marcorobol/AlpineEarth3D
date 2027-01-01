@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Vista inverno, pannello (richiesta dell'utente, 2027-01-01): come quello del meteo; ridotto mostra neve nuova e neve dal satellite, alzato anche neve bagnata, scialpinismo, valanghe, stazioni e giorno della foto. La neve nuova è a fasce colorate (lilla → porpora) invece che a linee.
 - Vista inverno, neve nuova nelle prossime 24 ore (richiesta dell'utente, 2027-01-01): linee con i centimetri, decise ora per ora tra pioggia e neve sulla quota del terreno (ICON 2I, riquadri del Worker); al centro il valore. Stima: quantità a maglia di circa 2 km, 1 mm d'acqua ≈ 1 cm, senza vento.
 - Bottone «Inverno» (primo passo, richiesta dell'utente, 2027-01-01): satellite recente, neve vista dal satellite e scialpinismo insieme; spegnendolo tornano le scelte di prima. Senza ancora la quantità di neve né la neve prevista.
 - Vento dal Worker (richiesta dell'utente, 2027-01-01) nelle viste ravvicinate; nelle viste larghe dai file, perché a un punto ogni 10 km il valore al centro sbagliava (10 contro 20 km/h). Sul telefono, nella prova, da 1,2 a 0,55 MB; CPU del Worker mediana 6 ms (1 richiesta su 10 oltre 10 ms).
