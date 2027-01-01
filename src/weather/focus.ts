@@ -37,19 +37,19 @@ type PaintValue = Parameters<maplibregl.Map['setPaintProperty']>[2];
 const HIDE = /^(trail-|road-track|osm-|c2c|skitour|ridge-osm|slope$|shadow$|topo-rock|topo-landcover|topo-landuse|topo-region|topo-border|contour|avalanche|stations|snow-|mytracks|strava|intervals|route-selected|route-critical|shared-track|outing)/;
 
 /**
- * Base di un solo bianco panna, mare e laghi compresi: il grigio freddo delle nuvole e i colori di pioggia, neve e vento
- * risaltano. Strade e fiumi appena accennati.
+ * Base chiara, a metà tra un bianco panna e la mappa topografica: il mare e i laghi appena azzurri si distinguono dalla
+ * terra, e il grigio delle nuvole e i colori di pioggia, neve e vento risaltano. Strade e fiumi appena accennati.
  */
-const CREAM = '#f8f0dd';
+const LAND = '#eeecdc';
 const NEUTRAL: [layer: string, property: string, value: string | number][] = [
-  ['background', 'background-color', CREAM],
-  ['topo-water', 'fill-color', CREAM],
-  ['topo-waterway', 'line-color', '#e3d6b8'],
+  ['background', 'background-color', LAND],
+  ['topo-water', 'fill-color', '#d3e4e8'],
+  ['topo-waterway', 'line-color', '#bcd5dc'],
   ['road-major', 'line-color', '#d3c19c'],
   ['road-major-casing', 'line-color', '#d3c19c'],
   ['road-minor', 'line-color', '#e4d7b9'],
   ['road-minor-casing', 'line-color', '#e4d7b9'],
-  ['hillshade', 'hillshade-shadow-color', '#8a7556'],
+  ['hillshade', 'hillshade-shadow-color', '#837a63'],
   ['hillshade', 'hillshade-highlight-color', 'rgba(255, 253, 244, 0.25)'],
 ];
 

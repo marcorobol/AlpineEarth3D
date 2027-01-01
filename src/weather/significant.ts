@@ -69,7 +69,7 @@ export function snowShare(t: number, rh: number): number {
 
 type Rgb = [number, number, number];
 type Rgba = [number, number, number, number];
-/** Copertura nuvolosa (%): velo grigio freddo sul terreno color panna, più coprente dove il cielo è più chiuso; sereno trasparente. */
+/** Copertura nuvolosa (%): velo grigio freddo sul terreno chiaro, più coprente dove il cielo è più chiuso; sereno trasparente. */
 export const CLOUD_BREAKS = [10, 30, 50, 70, 90];
 export const CLOUD_COLORS: Rgba[] = [[104, 122, 148, 0.16], [100, 118, 146, 0.27], [94, 112, 142, 0.38], [86, 104, 136, 0.48], [76, 94, 128, 0.58]];
 /** Le dieci fasce di copertura con gli stessi veli di «Pioggia e nuvole»: la prima (sotto il 10%) non si vede. */
