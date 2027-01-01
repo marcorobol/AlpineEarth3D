@@ -57,7 +57,7 @@ type Sample = (lat: number, lng: number) => Hour[];
 
 export class FreshSnow {
   readonly legend: HTMLElement;
-  private readonly box: HTMLInputElement;
+  readonly box: HTMLInputElement;
   /** Valore al centro: il pannello inverno lo mette accanto al titolo. */
   readonly status = h('span', { class: 'winter-status' });
   private sample: Sample | null = null;
@@ -72,12 +72,11 @@ export class FreshSnow {
     dem: HdDem,
     private readonly elevationAt: (lng: number, lat: number) => Promise<number | null>,
     private readonly beforeLayer: () => string | undefined,
+    private readonly onToggle: (on: boolean) => void = () => undefined,
   ) {
-    this.box = h('input', { type: 'checkbox', checked: localStorage.getItem(KEY) !== '0' });
-    this.box.addEventListener('change', () => {
-      localStorage.setItem(KEY, this.box.checked ? '1' : '0');
-      this.apply();
-    });
+    // Spenta di partenza: al suo posto c'è la neve al suolo, e insieme si confonderebbero.
+    this.box = h('input', { type: 'checkbox', checked: localStorage.getItem(KEY) === '1' });
+    this.box.addEventListener('change', () => this.setChecked(this.box.checked));
     const swatches = FRESH_STEPS_CM.map((cm, i) => h('span', {}, [h('i', { style: `background:rgb(${FRESH_COLORS[i].slice(0, 3).join(',')})` }), i === FRESH_STEPS_CM.length - 1 ? `${cm}+` : String(cm)]));
     this.legend = h('div', { class: 'winter-section winter-row', 'aria-label': 'Neve nuova prevista', role: 'group' }, [
       h('label', { class: 'winter-toggle' }, [this.box, h('strong', {}, [`Nuova ${FRESH_HOURS} h`])]),
@@ -86,6 +85,13 @@ export class FreshSnow {
     registerProtocol(dem, () => this.sample);
     map.on('moveend', () => void this.refresh());
     map.on('style.load', () => this.draw());
+  }
+
+  setChecked(on: boolean): void {
+    this.box.checked = on;
+    localStorage.setItem(KEY, on ? '1' : '0');
+    this.onToggle(on);
+    this.apply();
   }
 
   setOn(on: boolean): void {
@@ -98,7 +104,6 @@ export class FreshSnow {
     this.run?.abort();
     this.area = undefined;
     this.sample = null;
-    this.status.textContent = '';
     this.remove();
   }
 

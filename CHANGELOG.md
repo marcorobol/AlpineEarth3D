@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Vista inverno, neve al suolo stimata (richiesta dell'utente, 2027-01-01): fasce di altezza dove il satellite vede neve, ricavate dalle stazioni secondo quota e vicinanza (`snowDepth.ts`). Non dal modello, che nella verifica sbagliava di più (34 cm di errore medio contro 19). Alternativa alla neve nuova (una delle due). Una sola data di verifica.
+
 ## 0.21.0 — 2027-01-01
 
 - Vista inverno, pannello compatto e fonti abbreviate su una riga (l'elenco completo resta a un tocco), 2027-01-01.

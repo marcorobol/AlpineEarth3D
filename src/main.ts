@@ -1,6 +1,7 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
+import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
 import { legacyStravaOn, rowId, type LinkedId, type SourceId } from './activities/sources';
@@ -1697,11 +1698,17 @@ window.addEventListener('keydown', (e) => {
 const snowLayers: SnowLayers = new SnowLayers(
   map,
   WORKER_URL,
-  () => (map.getLayer(FRESH_LAYER_ID) ? FRESH_LAYER_ID : map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined),
+  () => [DEPTH_LAYER_ID, FRESH_LAYER_ID, COVERAGE_LAYER_ID].find((id) => map.getLayer(id)),
   (kind) => sheet.switchOff(kind === 'snow' ? 'snow' : 'wet-snow'),
 );
 // Vista inverno: linee della neve prevista nelle prossime 24 ore.
-const freshSnow = new FreshSnow(map, WORKER_URL, dtm, (lng, lat) => elevationAt(dtm, lng, lat), () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined));
+// Neve nuova e neve al suolo si escludono: sovrapposte si confondono.
+const freshSnow: FreshSnow = new FreshSnow(map, WORKER_URL, dtm, (lng, lat) => elevationAt(dtm, lng, lat), () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined), (on) => {
+  if (on && snowDepth.checked) snowDepth.setChecked(false);
+});
+const snowDepth: SnowDepth = new SnowDepth(map, WORKER_URL, dtm, (lng, lat) => elevationAt(dtm, lng, lat), () => [FRESH_LAYER_ID, COVERAGE_LAYER_ID].find((id) => map.getLayer(id)), freshSnow.status, (on) => {
+  if (on && freshSnow.box.checked) freshSnow.setChecked(false);
+});
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
@@ -1744,6 +1751,7 @@ const cardOn = (card: (typeof WINTER_CARDS)[number], on: boolean): void => {
 const winterPanel: WinterPanel = new WinterPanel({
   map,
   fresh: freshSnow.legend,
+  depth: snowDepth.legend,
   freshStatus: freshSnow.status,
   snowLegend: snowLayers.legend,
   avalancheLegend: avalancheLayer.legend,
@@ -1757,6 +1765,7 @@ function setWinter(on: boolean): void {
   winterButton.setAttribute('aria-pressed', String(on));
   if (on === Boolean(winterWas)) return;
   freshSnow.setOn(on);
+  snowDepth.setOn(on);
   if (on) {
     meteo.close();
     winterWas = { imagerySet: state.imagerySet, cards: WINTER_CARDS.map((card) => [card, isCardOn(card)]) };
