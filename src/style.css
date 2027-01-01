@@ -2461,3 +2461,8 @@ body:has(.route-card:not([hidden])) .winter-panel { display: none; }
 .winter-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; }
 .winter-more { gap: 4px; }
 .winter-slot .avalanche-legend { font-size: 10.5px; }
+
+/* Traccia in diretta: scheda di chi guarda e sezione del Menu. */
+.live-card[hidden] { display: none; }
+.live-section .snow-detail { margin: 4px 0; font-size: 12px; overflow-wrap: anywhere; }
+.live-key { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid rgba(29, 42, 54, 0.25); border-radius: var(--r-s); font: inherit; font-size: 16px; }

@@ -16,6 +16,16 @@ ALLOWED_ORIGINS = "https://marcorobol.github.io,http://localhost:5173,http://127
 # deploy: `npx wrangler r2 bucket create alpine-earth-dem`; caricamento con
 #   npx wrangler r2 object put alpine-earth-dem/tn-dsm-05.pmtiles --file data/tiles/tn-dsm-05.pmtiles --remote --config worker/wrangler.toml
 # (wrangler carica al più 315 MB per file; oltre serve il caricamento multiparte: rclone o l'API S3 di R2).
+# Traccia in diretta (worker/live.ts): punti e link in un Durable Object con SQLite (piano gratuito).
+# Chiave per scrivere: npx wrangler secret put LIVE_KEY --config worker/wrangler.toml
+[[durable_objects.bindings]]
+name = "LIVE"
+class_name = "LiveTracks"
+
+[[migrations]]
+tag = "live-1"
+new_sqlite_classes = ["LiveTracks"]
+
 [[r2_buckets]]
 binding = "DEM_BUCKET"
 bucket_name = "alpine-earth-dem"

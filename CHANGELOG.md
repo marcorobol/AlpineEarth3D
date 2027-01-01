@@ -1,5 +1,9 @@
 # Changelog
 
+## Non rilasciato
+
+- Traccia in diretta, passo 1 (richiesta dell'utente, 2027-01-01): il Worker riceve i punti di un'app di registrazione (chiave `LIVE_KEY`, Durable Object, 48 ore), dal Menu si crea un link che scade, `?live=<id>` mostra la traccia aggiornata. Provato con punti simulati, non ancora con GPSLogger.
+
 ## 0.22.0 — 2027-01-01
 
 - Vista inverno, neve al suolo stimata (richiesta dell'utente, 2027-01-01): fasce di altezza dove il satellite vede neve, ricavate dalle stazioni secondo quota e vicinanza (`snowDepth.ts`). Media tra la stima dalle stazioni e ICON 2I corretto con le stazioni (errore medio 18 cm, sole stazioni 19, solo modello 34). Croce al centro della vista. Le misure del Trentino arrivano dal Worker (`/tn-snow`) in due richieste invece di 65. Alternativa alla neve nuova (una delle due). Una sola data di verifica.

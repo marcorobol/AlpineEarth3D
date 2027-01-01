@@ -1,6 +1,7 @@
 import { PISTE_LAYER_IDS } from './map/osmTrails';
 import { registerPhaseProtocol } from './weather/phaseTiles';
 import { FRESH_LAYER_ID, FreshSnow } from './weather/freshSnow';
+import { liveSection, LiveView } from './live/panel';
 import { DEPTH_LAYER_ID, SnowDepth } from './weather/snowDepth';
 import { WinterPanel, type WinterCard } from './ui/winterPanel';
 import { StationsLayer } from './stations/layer';
@@ -967,6 +968,8 @@ mapEl.addEventListener('drop', (e) => {
   importMine(files);
 });
 menu.addSection(offline.root);
+// Traccia in diretta: chi trasmette, dal Menu; chi guarda è più sotto, quando c'è la fascia in basso.
+menu.addSection(liveSection(WORKER_URL));
 // Simulazione del terreno (sessione, solo in sviluppo: "developer mode"): ricostruisce le tessere HD con passo e
 // quote scelti. Nella build di produzione il blocco sparisce (import.meta.env.DEV è falso).
 if (import.meta.env.DEV)
@@ -1710,6 +1713,11 @@ const snowDepth: SnowDepth = new SnowDepth(map, WORKER_URL, dtm, (lng, lat) => e
   if (on && freshSnow.box.checked) freshSnow.setChecked(false);
 });
 document.querySelector('.bottom-tools')!.append(snowLayers.legend);
+// Chi guarda una traccia in diretta apre `?live=<id>`.
+const liveView = new LiveView(map, WORKER_URL);
+document.querySelector('.bottom-tools')!.append(liveView.card);
+const liveId = /^[0-9a-f]{32}$/.exec(new URLSearchParams(location.search).get('live') ?? '')?.[0];
+if (liveId) map.once('load', () => liveView.open(liveId));
 if (state.snow) snowLayers.setOn('snow', true);
 if (state.wetSnow) snowLayers.setOn('wet', true);
 

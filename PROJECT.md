@@ -178,5 +178,9 @@ Richiesta dell'utente: collegamento nel Menu come Strava e caricamento dei file 
 
 Vento (2027-01-01): stesso percorso, gruppo 2 dei riquadri (velocità, direzione, raffiche); il livello rado non lo ha.
 
+### Traccia in diretta (2027-01-01)
+
+Passo 1: server (`worker/live.ts`) e visione (`src/live/`), punti inviati da un'app libera (GPSLogger). Passo 2, da fare: app Android con Capacitor e un servizio di registrazione nostro senza Google Play Services (il plugin background-geolocation della comunità dipende da play-services-location).
+
 ## Questioni aperte
 Mappa delle zone «solo Svizzera» per non chiedere AGEA, IGN e Bolzano dove swisstopo copre già (richieste 404 e crediti a zoom bassi); riga «foto e terreno al centro» su Cesium; overlay dal DEM (esposizione, zone piatte, fasce di quota) e itinerari con profilo altimetrico (idee da SkiMoMap, 2026-12-15, SOURCES.md non ancora aggiornato con la scheda). Copertura reale DTM trentino a 0,5 m e altoatesino ad alta risoluzione; date/risoluzioni ortofoto; endpoint ufficiali e licenze/cache; immagini invernali reali ad alta risoluzione (Sentinel-2 datato copre solo i 10 m); resa pareti verticali; hardware e sistema operativo dell'utente non ancora noti. Scaricata solo l'area di prova LiDAR PAT (2 × 2 km). Ancora aperti: estensione del LiDAR PAT (nuova autorizzazione); datum verticale al confine TN/BZ; ortofoto provinciali TN successive al 2015 (AGEA 2023 le sostituisce in parte); DTM Veneto per il versante sud/est della Sella; termini d'uso degli endpoint pubblici Mapterhorn ed EOX; licenza specifica del layer BZ 2023.
