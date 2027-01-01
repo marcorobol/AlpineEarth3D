@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Vento dal Worker (richiesta dell'utente, 2027-01-01) nelle viste ravvicinate; nelle viste larghe dai file, perché a un punto ogni 10 km il valore al centro sbagliava (10 contro 20 km/h). Sul telefono, nella prova, da 1,2 a 0,55 MB; CPU del Worker mediana 6 ms (1 richiesta su 10 oltre 10 ms).
+- La spunta «vento» sta dentro il bottone «Significativo»; il vento è indicato anche in nodi.
 - Meteo «Significativo», «Con il vento» (richiesta dell'utente, 2027-01-01): scie del vento scure sopra pioggia, neve e nuvole; la velocità si legge dal movimento e dal numero al centro.
 - Meteo, vento e raffiche (prototipo, richiesta dell'utente, 2027-01-01): al posto di fasce di colore e frecce, scie che scorrono, colorate per intensità (`windFlow.ts`); al centro il valore in km/h. Le scie passano anche davanti ai rilievi; il moto è molto accelerato e il modello non distingue valli strette e creste.
 - Meteo, base della mappa (scelta dell'utente su confronto, 2027-01-01): terra più chiara e meno seppia, mare e laghi appena azzurri, per leggere la costa.

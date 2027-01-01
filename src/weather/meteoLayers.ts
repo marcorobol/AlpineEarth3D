@@ -460,7 +460,12 @@ export class MeteoLayers {
     if (!this.on || !domain) return;
     const reader = l.getProtocolInstance(settings).omFileReader;
     const patch = this.patch(file, this.fieldVariables(), signal);
-    if (patch) return void (await patch);
+    if (patch) {
+      // Nelle viste larghe il Worker non ha il vento: anche quello va scaricato in anticipo, dai file.
+      const wind = this.windShown && this.area && cellsFor(this.area)[0] === 'alpi10' ? ['wind_speed_10m'] : [];
+      const ranges = l.getRanges(domain.grid, l.currentBounds);
+      return void (await Promise.all([patch, ...wind.map((v) => reader.prefetchVariable(file, v, ranges, signal))]));
+    }
     // Le stesse porzioni che leggerà il disegno, così i blocchi coincidono.
     const ranges = l.getRanges(domain.grid, l.currentBounds);
     const extra = this.mode === 'significant' && this.windOverlay ? ['wind_speed_10m'] : [];
@@ -471,7 +476,8 @@ export class MeteoLayers {
   private patch(file: string, wanted: readonly string[], signal?: AbortSignal): Promise<Patch> | undefined {
     if (!WORKER_URL || !this.area || !wanted.length) return;
     const cells = cellsFor(this.area).map((cell) => requestsFor(cell, wanted).map((group) => fieldPath(file, cell, group)));
-    if (!cells.length || !cells.every((paths) => paths.every((p) => p !== null))) return;
+    // Nessuna richiesta: il vento nelle viste larghe, che il Worker non ha.
+    if (!cells.length || !cells.every((paths) => paths.length && paths.every((p) => p !== null))) return;
     const get = async (path: string): Promise<Patch> => {
       // Se il Worker non risponde si passa ai file.
       const limit = AbortSignal.timeout(FIELD_TIMEOUT_MS);

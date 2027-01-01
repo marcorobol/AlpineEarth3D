@@ -56,8 +56,11 @@ export function cellWindow(id: string): Window | null {
   return { x0, x1: Math.min(GRID.nx, x0 + CELL.nx), y0, y1: Math.min(GRID.ny, y0 + CELL.ny), step: 1 };
 }
 
-/** Le variabili di ogni richiesta: il livello rado ha trenta volte i punti di un riquadro, quindi una alla volta. */
-export const groupsOf = (cell: string): string[][] => (cell === 'alpi10' ? FIELD_GROUPS.flat().map((v) => [v]) : FIELD_GROUPS);
+/**
+ * Le variabili di ogni richiesta: il livello rado ha trenta volte i punti di un riquadro, quindi una alla volta. Il vento
+ * lì non c'è: a un punto ogni 10 km il numero al centro sbagliava anche del doppio (2027-01-01), quindi si legge dai file.
+ */
+export const groupsOf = (cell: string): string[][] => (cell === 'alpi10' ? FIELD_WEATHER.map((v) => [v]) : FIELD_GROUPS);
 
 /** I numeri delle richieste di un riquadro che portano almeno una delle variabili volute. */
 export const requestsFor = (cell: string, wanted: readonly string[]): number[] => groupsOf(cell).flatMap((group, i) => (group.some((v) => wanted.includes(v)) ? [i] : []));

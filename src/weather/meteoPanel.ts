@@ -13,6 +13,8 @@ import { lightAt } from './daylight';
 import { Timeline } from './timeline';
 
 const CACHE_MS = 30 * 60_000;
+/** Da km/h a nodi. */
+const knots = (kmh: number): number => Math.round(kmh / 1.852);
 const WIND_KEY = 'ae3d-meteo-wind-overlay';
 const MODE_KEY = 'ae3d-meteo-mode';
 const MODES: [MeteoMode, string][] = [
@@ -140,7 +142,7 @@ export class MeteoPanel {
       grip,
       h('div', { class: 'meteo-head' }, [this.when, model, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Chiudi il meteo', onclick: () => this.close() }, [svg(ICON.close)])]),
     ]);
-    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), (this.windRow = this.windToggle()), this.status, this.legend, this.detail]);
+    this.root = h('section', { class: 'meteo-panel', 'aria-label': 'Meteo', hidden: true }, [head, h('div', { class: 'meteo-time' }, [this.playBtn, this.timeline.root]), this.modeRow(), this.status, this.legend, this.detail]);
     this.drag(head, grip);
     o.layers.onWind = () => {
       if (this.open_ && !this.loading && this.o.layers.windShown) this.status.textContent = this.windText();
@@ -184,23 +186,24 @@ export class MeteoPanel {
   }
 
   /** Le viste della mappa, una alla volta. */
-  /** «Con il vento»: le scie sopra il tempo significativo. */
+  /** La spunta «vento», dentro il bottone del tempo significativo: le scie sopra. */
   private windToggle(): HTMLElement {
-    const input = h('input', { type: 'checkbox', checked: localStorage.getItem(WIND_KEY) === '1' });
+    const input = h('input', { type: 'checkbox', checked: localStorage.getItem(WIND_KEY) === '1', 'aria-label': 'Con il vento (scie)' });
     this.o.layers.setWindOverlay(input.checked);
     input.addEventListener('change', () => {
       localStorage.setItem(WIND_KEY, input.checked ? '1' : '0');
       this.o.layers.setWindOverlay(input.checked);
       this.goTo(this.position());
     });
-    return h('label', { class: 'meteo-wind-toggle' }, [input, 'Con il vento (scie)']);
+    return h('label', { class: 'meteo-wind-toggle' }, [input, 'vento']);
   }
 
   private modeRow(): HTMLElement {
     return h('div', { class: 'meteo-modes', role: 'group', 'aria-label': 'Cosa mostra la mappa' }, MODES.map(([mode, label]) => {
       const b = h('button', { type: 'button', class: 'meteo-signs', 'aria-pressed': 'false', onclick: () => this.setMode(mode, true) }, [label]);
       this.modeButtons.set(mode, b);
-      return b;
+      if (mode !== 'significant') return b;
+      return h('span', { class: 'meteo-chip' }, [b, (this.windRow = this.windToggle())]);
     }));
   }
 
@@ -241,7 +244,7 @@ export class MeteoPanel {
     const num = (v: number): string => v.toLocaleString('it-IT');
     const scale = (colors: readonly (readonly number[])[], breaks: number[]): HTMLElement[] => colors.map((c, i) => entry([c], `${num(breaks[i])}${i === colors.length - 1 ? '+' : ''}`));
     const [items, note]: [HTMLElement[], string] = isView(this.mode)
-      ? [scale(VIEWS[this.mode].colors, VIEWS[this.mode].breaks), VIEWS[this.mode].note]
+      ? [scale(VIEWS[this.mode].colors, VIEWS[this.mode].breaks), this.mode === 'wind' || this.mode === 'gusts' ? `${VIEWS[this.mode].note} Le stesse soglie in nodi: ${VIEWS[this.mode].breaks.map(knots).join(', ')}.` : VIEWS[this.mode].note]
       : this.mode === 'significant'
         ? [WEATHER_KEY.map((k) => (drawsOnTerrain(this.model) && DOTTED[k.label] ? dotted(DOTTED[k.label], k.label) : entry(k.colors, k.label))), `Dal più debole al più forte: pioggia e neve moderate da ${MODERATE_MM} mm/h, forti da ${HEAVY_MM}. Sereno trasparente; nubi basse da ${LOW_CLOUD}%. ${this.model.codes ? 'Nebbia, gelicidio e temporali dal codice del tempo del modello.' : this.model.convection ? `Temporali stimati: CAPE da ${STORM_CAPE} J/kg con pioggia moderata; nebbia e gelicidio non disponibili.` : 'Nubi basse, nebbia, gelicidio e temporali non disponibili con questo modello.'}${this.model.heights ? ` Neve sopra la quota neve sul terreno (mista entro ${MIX_M} m): nostra elaborazione.` : this.model.snow ? '' : ' Neve stimata da temperatura e umidità.'}`]
         : this.mode === 'depth'
@@ -577,7 +580,7 @@ export class MeteoPanel {
     const w = this.o.layers.windAt(c.lng, c.lat);
     if (!w) return '';
     const side = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ovest', 'ovest', 'nord-ovest'][Math.round(w.from / 45) % 8];
-    return `${this.mode === 'gusts' ? 'Raffiche' : 'Vento'} al centro: ${Math.round(w.kmh)} km/h, da ${side}`;
+    return `${this.mode === 'gusts' ? 'Raffiche' : 'Vento'} al centro: ${Math.round(w.kmh)} km/h (${knots(w.kmh)} nodi), da ${side}`;
   }
 
   /** Dice se l'ora scelta è ancora in arrivo, poi scarica e prepara le successive. */

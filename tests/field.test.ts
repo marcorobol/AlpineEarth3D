@@ -21,12 +21,12 @@ describe('riquadri del Worker', () => {
     expect(cellsFor([5, 43, 16, 49])).toEqual(['alpi10']);
     // Oltre la zona del livello rado: dai file.
     expect(cellsFor([5, 41, 16, 49])).toEqual([]);
-    expect(groupsOf('alpi10')).toHaveLength(9);
+    expect(groupsOf('alpi10')).toHaveLength(6);
     expect(groupsOf('4-8')).toHaveLength(3);
     // I numeri del tempo sono quelli di sempre, il vento in fondo.
     expect(requestsFor('4-8', FIELD_WEATHER)).toEqual([0, 1]);
     expect(requestsFor('4-8', ['wind_speed_10m', 'wind_direction_10m'])).toEqual([2]);
-    expect(requestsFor('alpi10', ['wind_speed_10m', 'wind_direction_10m'])).toEqual([6, 7]);
+    expect(requestsFor('alpi10', ['wind_speed_10m', 'wind_direction_10m'])).toEqual([]);
   });
 
   it('andata e ritorno, anche con dati mancanti e con il passo', () => {
