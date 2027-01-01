@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { dragToClose } from './dragToClose';
 import { h, svg } from './dom';
 import { ICON } from './icons';
@@ -64,6 +65,8 @@ export class MenuSheet {
     ]);
     this.panel = h('section', { id: 'menu-panel', class: 'sheet menu-sheet', hidden: true, 'aria-label': 'Menu' }, [head, this.body]);
     this.links.append(
+      // Nell'app Android il prototipo CesiumJS non c'è (peserebbe quanto il resto).
+      ...(Capacitor.isNativePlatform() ? [] : [
       h(
         'a',
         {
@@ -74,6 +77,7 @@ export class MenuSheet {
         },
         ['Apri questa vista nel prototipo CesiumJS'],
       ),
+      ]),
       h('button', { type: 'button', class: 'sheet-link sheet-link-btn', onclick: () => showReleaseNotes(__APP_VERSION__, __APP_REPO__) }, ['Novità']),
       h('a', { class: 'sheet-link', href: 'privacy.html' }, ['Informativa sulla privacy']),
       // L'app pubblicata include librerie GPL-2.0: licenze e codice sorgente a un tocco.

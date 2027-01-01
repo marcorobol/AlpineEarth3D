@@ -260,4 +260,4 @@ Dati derivati distribuiti con il sito, non coperti dalla licenza del codice:
 
 ## App Android (prova)
 
-Servono JDK 21 e l'SDK di Android (`platforms/android-37.0`, `build-tools/37.0.0`, `platform-tools`; licenza di Google, accettata dall'utente il 2027-01-01). `VITE_PAT_WMS_PROXY=<indirizzo del Worker> npm run build && npx cap sync android`, poi in `android/`: `./gradlew assembleDebug`.
+Servono JDK 21 e l'SDK di Android (`platforms/android-37.0`, `build-tools/37.0.0`, `platform-tools`; licenza di Google, accettata dall'utente il 2027-01-01). `VITE_PAT_WMS_PROXY=<indirizzo del Worker> npm run build && node scripts/app-prune.mjs && npx cap sync android`, poi in `android/`: `./gradlew assembleDebug`.
