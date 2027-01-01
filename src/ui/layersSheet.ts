@@ -216,6 +216,11 @@ export class LayersSheet {
     this.panel.querySelector(`[data-card="${card}"]`)?.setAttribute('aria-checked', String(on));
   }
 
+  /** Accende o spegne una scheda come un tocco. */
+  toggleCard(card: string): void {
+    this.panel.querySelector<HTMLButtonElement>(`[data-card="${card}"]`)?.click();
+  }
+
   /** Spegne uno strato «Sul terreno» come un tocco sulla sua scheda. */
   switchOff(card: string): void {
     const b = this.panel.querySelector<HTMLButtonElement>(`[data-card="${card}"]`);

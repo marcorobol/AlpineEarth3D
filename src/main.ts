@@ -455,6 +455,16 @@ function leaveBike(): void {
   sheet.setCardChecked('bike', false);
   state.trails = state.roads;
 }
+/** Foto scelta, dal pannello Livelli o dalla vista inverno. */
+function chooseImagery(id: string): void {
+  state.imagerySet = id;
+  if (id !== RELIEF_SET_ID) state.photoSet = id;
+  save();
+  syncShadeButtons();
+  applyImageryVisibility();
+  refreshDated(true);
+  scheduleInfo();
+}
 const stats = new StatsPanel(state.stats, () => {
   state.stats = false;
   save();
@@ -464,15 +474,7 @@ const stats = new StatsPanel(state.stats, () => {
 const sheet = new LayersSheet(
   { imagerySet: state.imagerySet },
   {
-    onImagerySet: (id) => {
-      state.imagerySet = id;
-      if (id !== RELIEF_SET_ID) state.photoSet = id;
-      save();
-      syncShadeButtons();
-      applyImageryVisibility();
-      refreshDated(true);
-      scheduleInfo();
-    },
+    onImagerySet: (id) => chooseImagery(id),
     onS2Date: (d) => applyS2Date(d),
     onSeasonDate: (d) => applySeasonDate(d),
     terrain: {
@@ -1719,10 +1721,44 @@ const pointInfo = new PointInfo(map, dtm, () => shareView(), (lng, lat) => descr
 onLongPress(map, (at) => void pointInfo.show(at));
 
 // Meteo: mappe di pioggia, neve e vento sul terreno. Aperto, nasconde il resto e lascia rilievo, nomi e strade.
-const [weatherButton] = rail.addToggles([
+const [weatherButton, winterButton] = rail.addToggles([
   { label: 'Meteo', icon: ICON.weather, on: false, onChange: (on) => (on ? meteo.open() : meteo.close()) },
+  { label: 'Inverno: satellite recente, neve vista dal satellite e scialpinismo', icon: ICON.winter, on: false, onChange: (on) => setWinter(on) },
 ]);
 weatherButton.classList.add('meteo-btn');
+
+// Vista inverno: le condizioni sul terreno di adesso. Le scelte dell'utente si prendono in prestito e tornano spegnendola;
+// come per il meteo si salvano le sue, quindi al prossimo avvio è spenta.
+let winterWas: { imagerySet: string; snow: boolean; ski: boolean; alpine: boolean; bike: boolean } | null = null;
+const cardOn = (card: string, on: boolean): void => {
+  const current = card === 'snow' ? state.snow : card === 'ski' ? state.ski : card === 'alpine' ? state.alpine : state.sport === 'mtb' && state.trails;
+  if (current !== on) sheet.toggleCard(card);
+};
+function setWinter(on: boolean): void {
+  winterButton.setAttribute('aria-pressed', String(on));
+  if (on === Boolean(winterWas)) return;
+  if (on) {
+    meteo.close();
+    winterWas = { imagerySet: state.imagerySet, snow: state.snow, ski: state.ski, alpine: state.alpine, bike: state.sport === 'mtb' && state.trails };
+    borrowed = { imagerySet: state.imagerySet, photoSet: state.photoSet, snow: state.snow, ski: state.ski, alpine: state.alpine, sport: state.sport, trails: state.trails };
+    sheet.setImagerySet(S2_RECENT_ID);
+    chooseImagery(S2_RECENT_ID);
+    cardOn('ski', true);
+    cardOn('snow', true);
+    notices.message('inverno', 'Inverno: satellite recente, neve vista dal satellite e itinerari di scialpinismo. La data della foto e quella della neve possono essere diverse.', 7000);
+    return;
+  }
+  const was = winterWas!;
+  winterWas = null;
+  cardOn('snow', was.snow);
+  cardOn('ski', was.ski);
+  cardOn('alpine', was.alpine);
+  cardOn('bike', was.bike);
+  sheet.setImagerySet(was.imagerySet);
+  chooseImagery(was.imagerySet);
+  borrowed = null;
+  save();
+}
 const meteo: MeteoPanel = new MeteoPanel({
   map,
   layers: new MeteoLayers(map, () => (map.getLayer(COVERAGE_LAYER_ID) ? COVERAGE_LAYER_ID : undefined), (t) => notices.message('meteo', t, 10_000)),
@@ -1731,6 +1767,8 @@ const meteo: MeteoPanel = new MeteoPanel({
   placeName: () => title.placeName,
   onOpen: () => {
     closeSheets();
+    // Le due viste prendono in prestito le scelte: una alla volta.
+    setWinter(false);
     borrowed = { imagerySet: state.imagerySet, hillshade: state.hillshade };
     // Riga dei crediti su una sola riga: restano i titolari che la devono avere sempre in vista.
     credits.setCompact(['OpenStreetMap', 'OpenMapTiles', 'Open-Meteo.com', 'Mapterhorn']);

@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Bottone «Inverno» (primo passo, richiesta dell'utente, 2027-01-01): satellite recente, neve vista dal satellite e scialpinismo insieme; spegnendolo tornano le scelte di prima. Senza ancora la quantità di neve né la neve prevista.
 - Vento dal Worker (richiesta dell'utente, 2027-01-01) nelle viste ravvicinate; nelle viste larghe dai file, perché a un punto ogni 10 km il valore al centro sbagliava (10 contro 20 km/h). Sul telefono, nella prova, da 1,2 a 0,55 MB; CPU del Worker mediana 6 ms (1 richiesta su 10 oltre 10 ms).
 - La spunta «vento» sta dentro il bottone «Significativo»; il vento è indicato anche in nodi.
 - Meteo «Significativo», «Con il vento» (richiesta dell'utente, 2027-01-01): scie del vento scure sopra pioggia, neve e nuvole; la velocità si legge dal movimento e dal numero al centro.
