@@ -54,6 +54,9 @@ export function smoothCode(cell: Field, fog: Field, freezingFog: Field): Field {
   };
 }
 
+/** Le ultime tessere le ha disegnate la scheda grafica: solo allora i passaggi tra le ore sono abbastanza rapidi. */
+let drawnByGpu = false;
+export const gpuDraws = (): boolean => drawnByGpu;
 let field: PhaseField | null = null;
 export const setPhaseField = (f: PhaseField | null): void => void (field = f);
 
@@ -82,6 +85,7 @@ export function registerPhaseProtocol(dem: HdDem): void {
     if (field?.raster) {
       gpu ??= createPhaseGpu({ size: n, out: OUT, step: STEP, mixM: MIX_M, dots: [dot(DOTS.low), dot(DOTS.fog), dot(DOTS.freezing)] });
       const image = gpu?.draw(field.raster, { key: `${z}/${x}/${y}`, heights, bounds: tileBounds3857(z, x, y), originX: x * OUT, originY: y * OUT, scale });
+      drawnByGpu = Boolean(image);
       if (image) return { data: image };
     }
     const canvas = new OffscreenCanvas(OUT, OUT);

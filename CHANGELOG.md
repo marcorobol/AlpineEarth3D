@@ -2,6 +2,7 @@
 
 ## Non rilasciato
 
+- Meteo «Significativo», riproduzione: tra un'ora e la successiva i dati del modello si interpolano in 8 passi (circa 1 s per ora), per ICON 2I e AROME con la scheda grafica. È un'interpolazione, non una previsione al quarto d'ora; vento e altre viste cambiano di ora in ora come prima.
 - Fascia mista pioggia/neve da ±100 a ±50 m attorno alla quota neve, anche per la neve nuova della vista inverno (richiesta dell'utente, 2027-01-02).
 - Pannello registrazione: batteria usata dall'inizio dell'uscita.
 - Riga delle fonti più corta in tutte le viste (richiesta dell'utente, 2027-01-02): «EOX · Copernicus», «Prov. BZ», «PAT», «Bayern», «Camptocamp», «Petzl»; testi completi e licenze nell'elenco a un tocco.

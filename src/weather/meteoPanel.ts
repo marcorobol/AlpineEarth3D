@@ -404,16 +404,21 @@ export class MeteoPanel {
     void (async () => {
       for (;;) {
         await this.o.layers.ready();
-        // Il tempo per guardare l'ora, a tessere arrivate.
-        await new Promise((done) => window.setTimeout(done, 700));
         if (run !== this.run) return;
         if (this.position() >= this.reach - 1) return this.stop();
+        // Dove si può, l'ora successiva arriva per gradi; altrimenti si guarda quella mostrata e poi si scatta.
+        const next = this.flat[this.position() + 1];
+        const smooth = await this.o.layers.tween(next.file, this.stepHours(next.file), () => run === this.run);
+        if (!smooth) await new Promise((done) => window.setTimeout(done, 700));
+        if (run !== this.run) return;
         this.goTo(this.position() + 1);
       }
     })();
   }
 
   private stop(): void {
+    // Fermata a metà di un passaggio: torna l'ora indicata.
+    if (this.playing) this.o.layers.redrawPhase();
     this.run++;
     this.playing = false;
     this.playBtn.textContent = '▶';

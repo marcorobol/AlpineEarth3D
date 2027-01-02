@@ -1,7 +1,8 @@
 import { HD_DEM, WORKER_URL } from '../config/sources';
 import { cellsFor, decodeField, FIELD_WEATHER, fieldPath, GRID, joinGroups, mergePatches, requestsFor, type Patch } from './field';
 import type { PhaseRaster } from './phaseGpu';
-import { PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
+import { gpuDraws, PHASE_PROTOCOL, setPhaseField, smoothCode, type Field } from './phaseTiles';
+import { blendValues } from './tween';
 import * as maplibregl from 'maplibre-gl';
 import type { OmProtocolSettings } from '@openmeteo/weather-map-layer';
 import { OPEN_METEO_ATTRIBUTION } from './openMeteo';
@@ -34,6 +35,14 @@ const FRESH = 'meteo-fresh';
 export type MeteoMode = 'forecast' | 'significant' | ViewMode | 'depth' | 'fresh';
 /** Attesa massima di un riquadro preparato dal Worker (di norma 2–3 s la prima volta). */
 const FIELD_TIMEOUT_MS = 8_000;
+/** Passi tra un'ora e la successiva e durata di ognuno: circa 1 s per ora. */
+const TWEEN_STEPS = 8;
+const TWEEN_MS = 130;
+interface PhaseData {
+  grid: ReturnType<Lib['GridFactory']['create']>;
+  values: Map<string, Float32Array>;
+  place?: Omit<PhaseRaster, 'layers'>;
+}
 /** Passo (pixel) tra i punti in cui si cerca pioggia attorno al centro. */
 const ARROW_PX = 24;
 
@@ -140,6 +149,8 @@ export class MeteoLayers {
   private windSample?: WindSample;
   /** Le scie del vento anche sopra il tempo significativo (scelta dell'utente). */
   private windOverlay = false;
+  /** Le griglie dell'ora mostrata, per passare per gradi alla successiva. */
+  private phaseNow?: PhaseData;
   /** I dati del vento sono cambiati, o il centro della vista. */
   onWind: () => void = () => undefined;
   private drawing: Promise<void> = Promise.resolve();
@@ -499,14 +510,12 @@ export class MeteoLayers {
     return src?.tiles?.[0]?.startsWith(PHASE_PROTOCOL) ?? false;
   }
 
-  /** I campi del modello per le tessere calcolate sul terreno (phaseTiles.ts). */
-  private async drawPhase(): Promise<void> {
+  /** Le griglie di un istante, con le quantità per ora; dal Worker se c'è, altrimenti dai file. */
+  private async loadPhase(file: string, hours: number): Promise<PhaseData | null> {
     const { lib: l, settings } = await load();
     const model = this.model;
     const domain = settings.domainOptions.find((d) => d.value === model?.id);
-    if (!model || !domain || !this.area) return;
-    const file = this.file;
-    const hours = this.hours;
+    if (!model || !domain || !this.area) return null;
     const read = async (): Promise<{ grid: ReturnType<Lib['GridFactory']['create']>; values: Map<string, Float32Array>; at?: Omit<PhaseRaster, 'layers'> }> => {
       const reader = l.getProtocolInstance(settings).omFileReader;
       const ranges = l.getRanges(domain.grid, l.currentBounds);
@@ -523,12 +532,25 @@ export class MeteoLayers {
     const { grid, values, at: place } = patch
       ? { grid: patchGrid(l, patch), at: patchPlace(patch), values: patch.values }
       : await read();
-    // Nel frattempo si è passati a un'altra ora, vista o modello.
-    if (file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
     for (const v of ['precipitation', 'snowfall_water_equivalent']) {
       const data = values.get(v);
       if (data && hours !== 1) values.set(v, data.map((mm) => mm / hours));
     }
+    return { grid, values, place };
+  }
+
+  /** I campi del modello per le tessere calcolate sul terreno (phaseTiles.ts). */
+  private async drawPhase(): Promise<void> {
+    const file = this.file;
+    const model = this.model;
+    const data = await this.loadPhase(file, this.hours);
+    // Nel frattempo si è passati a un'altra ora, vista o modello.
+    if (!data || file !== this.file || model !== this.model || !this.on || this.mode !== 'significant') return;
+    this.phaseNow = data;
+    this.showPhase(data);
+  }
+
+  private showPhase({ grid, values, place }: PhaseData): void {
     const none = (): number => NaN;
     const at = (data: Float32Array | undefined, method: 'nearest' | 'linear' = 'linear'): Field => (data ? (lat, lng) => grid.getInterpolatedValue(data, lat, lng, method) : none);
     const code = values.get('weather_code');
@@ -555,6 +577,30 @@ export class MeteoLayers {
     (this.map.getSource(SIG) as maplibregl.RasterTileSource).roundZoom = false;
     // Sotto l'ombreggiatura, che così resta sopra i colori: si leggono i versanti.
     this.map.addLayer({ id: SIG, type: 'raster', source: SIG, paint: { 'raster-fade-duration': 0 } }, this.map.getLayer('hillshade') ? 'hillshade' : this.beforeLayer());
+  }
+
+  /**
+   * Dall'ora mostrata a quella di `file` per gradi, interpolando i dati del modello (riproduzione). False se non si può
+   * (altra vista, disegno senza scheda grafica, griglia diversa): allora l'ora cambia di scatto, come prima.
+   */
+  async tween(file: string, hours: number, alive: () => boolean): Promise<boolean> {
+    const from = this.phaseNow;
+    if (!from?.place || !this.on || this.mode !== 'significant' || !gpuDraws()) return false;
+    const to = await this.loadPhase(file, hours).catch(() => null);
+    if (!to?.place || JSON.stringify(to.place) !== JSON.stringify(from.place)) return false;
+    for (let k = 1; k < TWEEN_STEPS; k++) {
+      if (!alive() || this.phaseNow !== from) break;
+      const t0 = performance.now();
+      this.showPhase({ ...from, values: blendValues(from.values, to.values, k / TWEEN_STEPS) });
+      await this.drawn(TWEEN_MS);
+      await new Promise((done) => setTimeout(done, Math.max(0, TWEEN_MS - (performance.now() - t0))));
+    }
+    return true;
+  }
+
+  /** Dopo una riproduzione interrotta a metà, torna l'ora esatta. */
+  redrawPhase(): void {
+    if (this.phaseNow && this.on && this.mode === 'significant') this.showPhase(this.phaseNow);
   }
 
   private raster(id: string, variable: string, under?: string): void {
