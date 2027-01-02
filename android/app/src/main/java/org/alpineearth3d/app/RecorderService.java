@@ -72,6 +72,8 @@ public class RecorderService extends Service implements LocationListener {
             finish();
             return START_NOT_STICKY;
         }
+        // Riavviato dal sistema: si conta, per capire se il telefono la interrompe.
+        if (intent == null && prefs().getBoolean("recording", false)) prefs().edit().putInt("restarts", prefs().getInt("restarts", 0) + 1).apply();
         // Riavviato dal sistema (intent nullo): si riprende solo se si stava registrando.
         if (intent == null && !prefs().getBoolean("recording", false)) {
             stopSelf();

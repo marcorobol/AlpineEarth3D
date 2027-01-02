@@ -1,6 +1,10 @@
 package org.alpineearth3d.app;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
+import android.net.Uri;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -65,7 +69,7 @@ public class RecorderPlugin extends Plugin {
             // L'uscita precedente resta in un file a parte.
             if (track.exists() && !track.renameTo(new File(getContext().getFilesDir(), "precedente.csv"))) track.delete();
             // Ogni uscita parte senza diretta.
-            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").putBoolean("paused", false).putBoolean("break", false).putInt("batteryStart", battery()).apply();
+            prefs().edit().putInt("sent", 0).putLong("lastSent", 0).putString("url", "").putString("key", "").putBoolean("paused", false).putBoolean("break", false).putInt("batteryStart", battery()).putInt("restarts", 0).apply();
         }
         ContextCompat.startForegroundService(getContext(), new Intent(getContext(), RecorderService.class).setAction(RecorderService.START));
         call.resolve();
@@ -76,6 +80,14 @@ public class RecorderPlugin extends Plugin {
     public void live(PluginCall call) {
         prefs().edit().putString("url", call.getString("url", "")).putString("key", call.getString("key", "")).putInt("sent", 0).putLong("lastSent", 0).apply();
         if (prefs().getBoolean("recording", false)) getContext().startService(new Intent(getContext(), RecorderService.class).setAction(RecorderService.SEND));
+        call.resolve();
+    }
+
+    /** Chiede ad Android di non limitare l'app per risparmiare batteria (finestra di sistema). */
+    @PluginMethod
+    @SuppressLint("BatteryLife")
+    public void unrestrict(PluginCall call) {
+        getActivity().startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getContext().getPackageName())));
         call.resolve();
     }
 
@@ -110,6 +122,8 @@ public class RecorderPlugin extends Plugin {
             out.put("recording", prefs().getBoolean("recording", false));
             out.put("paused", prefs().getBoolean("paused", false));
             out.put("sent", prefs().getInt("sent", 0));
+            out.put("restarts", prefs().getInt("restarts", 0));
+            out.put("unrestricted", getContext().getSystemService(PowerManager.class).isIgnoringBatteryOptimizations(getContext().getPackageName()));
             out.put("battery", battery());
             out.put("batteryStart", prefs().getInt("batteryStart", -1));
             out.put("points", points);

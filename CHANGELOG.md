@@ -2,6 +2,8 @@
 
 ## Non rilasciato
 
+- Registrazione a telefono bloccato (segnalazione dell'utente, 2027-01-02): richiesta di esclusione dal risparmio energetico, e nel pannello età dell'ultimo punto GPS, buchi e interruzioni. La causa sul telefono dell'utente non è accertata.
+- Riproduzione del meteo: orologio e cursore avanzano fra un'ora e l'altra.
 - Meteo «Significativo», riproduzione: tra un'ora e la successiva i dati del modello si interpolano in 8 passi (circa 1 s per ora), per ICON 2I e AROME con la scheda grafica. È un'interpolazione, non una previsione al quarto d'ora; vento e altre viste cambiano di ora in ora come prima.
 - Fascia mista pioggia/neve da ±100 a ±50 m attorno alla quota neve, anche per la neve nuova della vista inverno (richiesta dell'utente, 2027-01-02).
 - Pannello registrazione: batteria usata dall'inizio dell'uscita.

@@ -20,8 +20,10 @@ export interface RecorderPlugin {
   pause(): Promise<void>;
   resume(): Promise<void>;
   stop(): Promise<void>;
+  /** Finestra di Android per non limitare l'app a schermo spento. */
+  unrestrict?(): Promise<void>;
   live(o: { url: string; key: string }): Promise<void>;
-  status(): Promise<{ recording: boolean; paused: boolean; sent: number; points: LivePoint[]; battery?: number; batteryStart?: number }>;
+  status(): Promise<{ recording: boolean; paused: boolean; sent: number; points: LivePoint[]; battery?: number; batteryStart?: number; restarts?: number; unrestricted?: boolean }>;
 }
 
 const native = registerPlugin<RecorderPlugin>('Recorder');
@@ -69,6 +71,26 @@ export function batteryText(start: number | undefined, now: number | undefined):
   return `batteria: ${start - now}% usata (da ${start} a ${now}%)`;
 }
 
+/** Il buco più lungo tra due punti dello stesso tratto (ms). */
+export function longestGapMs(points: readonly LivePoint[]): number {
+  let longest = 0;
+  for (let i = 1; i < points.length; i++) if (points[i][4] !== 1) longest = Math.max(longest, points[i][0] - points[i - 1][0]);
+  return longest;
+}
+
+/** Da quanto un buco si segnala (fermi, il GPS non dà punti: sotto non vuol dire niente). */
+const GAP_NOTE_MS = 180_000;
+
+export function trackHealth(points: readonly LivePoint[], restarts: number, now: number, recording: boolean): string {
+  const last = points.at(-1);
+  const parts = [
+    recording && last ? `ultimo punto GPS ${Math.max(0, Math.round((now - last[0]) / 1000))} s fa` : '',
+    longestGapMs(points) >= GAP_NOTE_MS ? `buco più lungo ${Math.round(longestGapMs(points) / 60_000)} min` : '',
+    restarts > 0 ? `interrotta e ripresa dal telefono ${restarts} ${restarts === 1 ? 'volta' : 'volte'}` : '',
+  ];
+  return parts.filter(Boolean).join(' · ');
+}
+
 export interface RecorderOptions {
   map: maplibregl.Map;
   workerUrl: string | undefined;
@@ -89,6 +111,11 @@ export class RecorderPanel {
   private paused = false;
   private points: LivePoint[] = [];
   private readonly battery = h('div', { class: 'record-battery' });
+  private readonly health = h('div', { class: 'record-battery' });
+  private readonly warning = h('div', { class: 'record-warning', hidden: true }, [
+    'Il telefono può fermare la registrazione a schermo spento.',
+    h('button', { type: 'button', class: 'record-small', onclick: () => void this.recorder.unrestrict?.() }, ['Consenti in background']),
+  ]);
   private timer = 0;
   private hold = 0;
   private busy = false;
@@ -127,6 +154,8 @@ export class RecorderPanel {
         stat(this.values.speed, 'km/h media'),
       ]),
       this.chart,
+      this.warning,
+      this.health,
       this.battery,
       this.startButton,
       this.actions,
@@ -267,6 +296,8 @@ export class RecorderPanel {
     this.points = s.points;
     // Finita l'uscita resta l'ultimo valore letto mentre registrava.
     if (this.recording) this.battery.textContent = batteryText(s.batteryStart, s.battery);
+    this.warning.hidden = s.unrestricted !== false;
+    this.health.textContent = trackHealth(s.points, s.restarts ?? 0, Date.now(), s.recording);
     this.describe();
     this.paintButton();
     if (!this.recording) return;

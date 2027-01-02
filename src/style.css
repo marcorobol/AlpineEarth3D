@@ -2502,3 +2502,7 @@ body.record-mode .rail-group .light-btn { display: none; }
 
 .record-battery { font-size: 11.5px; color: var(--notte-2); text-align: center; }
 .record-battery:empty { display: none; }
+
+.record-warning { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-left: 3px solid #d2186b; background: rgba(210, 24, 107, 0.08); font-size: 12px; }
+.record-warning[hidden] { display: none; }
+.record-warning button { flex: none; }
