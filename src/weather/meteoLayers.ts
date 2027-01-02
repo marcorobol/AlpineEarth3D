@@ -583,7 +583,7 @@ export class MeteoLayers {
    * Dall'ora mostrata a quella di `file` per gradi, interpolando i dati del modello (riproduzione). False se non si può
    * (altra vista, disegno senza scheda grafica, griglia diversa): allora l'ora cambia di scatto, come prima.
    */
-  async tween(file: string, hours: number, alive: () => boolean): Promise<boolean> {
+  async tween(file: string, hours: number, alive: () => boolean, onStep: (fraction: number) => void = () => undefined): Promise<boolean> {
     const from = this.phaseNow;
     if (!from?.place || !this.on || this.mode !== 'significant' || !gpuDraws()) return false;
     const to = await this.loadPhase(file, hours).catch(() => null);
@@ -591,6 +591,7 @@ export class MeteoLayers {
     for (let k = 1; k < TWEEN_STEPS; k++) {
       if (!alive() || this.phaseNow !== from) break;
       const t0 = performance.now();
+      onStep(k / TWEEN_STEPS);
       this.showPhase({ ...from, values: blendValues(from.values, to.values, k / TWEEN_STEPS) });
       await this.drawn(TWEEN_MS);
       await new Promise((done) => setTimeout(done, Math.max(0, TWEEN_MS - (performance.now() - t0))));

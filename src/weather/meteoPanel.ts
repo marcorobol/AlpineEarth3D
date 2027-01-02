@@ -408,7 +408,13 @@ export class MeteoPanel {
         if (this.position() >= this.reach - 1) return this.stop();
         // Dove si può, l'ora successiva arriva per gradi; altrimenti si guarda quella mostrata e poi si scatta.
         const next = this.flat[this.position() + 1];
-        const smooth = await this.o.layers.tween(next.file, this.stepHours(next.file), () => run === this.run);
+        const shown = this.flat[this.position()];
+        const smooth = await this.o.layers.tween(next.file, this.stepHours(next.file), () => run === this.run, (fraction) => {
+          // Orologio e cursore avanzano con la mappa.
+          const time = shown.time.getTime() + fraction * (next.time.getTime() - shown.time.getTime());
+          this.timeline.glide(time);
+          this.writeWhen(this.position(), new Date(Math.round(time / 300_000) * 300_000));
+        });
         if (!smooth) await new Promise((done) => window.setTimeout(done, 700));
         if (run !== this.run) return;
         this.goTo(this.position() + 1);
@@ -418,7 +424,11 @@ export class MeteoPanel {
 
   private stop(): void {
     // Fermata a metà di un passaggio: torna l'ora indicata.
-    if (this.playing) this.o.layers.redrawPhase();
+    if (this.playing) {
+      this.o.layers.redrawPhase();
+      this.timeline.release();
+      this.writeWhen(this.position());
+    }
     this.run++;
     this.playing = false;
     this.playBtn.textContent = '▶';
@@ -493,13 +503,15 @@ export class MeteoPanel {
     this.setHour(s.hour);
   }
 
-  private writeWhen(index: number): void {
+  /** `at`: istante fra due ore, durante la riproduzione. */
+  private writeWhen(index: number, at?: Date): void {
     const s = this.flat[index];
     if (!s) return;
     const c = this.o.map.getCenter();
-    const light = lightAt(s.time, c.lat, c.lng);
+    const time = at ?? s.time;
+    const light = lightAt(time, c.lat, c.lng);
     const moon = light === 'giorno' ? '' : ' ☾';
-    this.when.textContent = `${[relative(s.time), dayName(this.days[s.day].date)].filter(Boolean).join(' ')}, ${String(s.time.getHours()).padStart(2, '0')}:00${moon}`;
+    this.when.textContent = `${[relative(time), dayName(localDate(time))].filter(Boolean).join(' ')}, ${String(time.getHours()).padStart(2, '0')}:${String(time.getMinutes()).padStart(2, '0')}${moon}`;
     this.when.title = light === 'giorno' ? 'giorno' : light;
   }
 

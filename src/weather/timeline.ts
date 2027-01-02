@@ -143,8 +143,23 @@ export class Timeline {
   }
 
   /** Porta l'ora `index` sotto il cursore. */
+  /** Lo scorrimento è della riproduzione: non è una scelta dell'utente. */
+  private gliding = false;
+
+  /** Il cursore a un istante fra due ore, durante la riproduzione, senza sceglierne una. */
+  glide(time: number): void {
+    if (!this.times.length) return;
+    this.gliding = true;
+    this.scroller.scrollLeft = xOf(time, this.times[0]);
+  }
+
+  release(): void {
+    this.gliding = false;
+  }
+
   select(index: number): void {
     if (!this.times.length) return;
+    this.gliding = false;
     this.index = Math.min(this.times.length - 1, Math.max(0, index));
     this.scroller.scrollLeft = xOf(this.times[this.index], this.times[0]);
     this.describe();
@@ -159,7 +174,7 @@ export class Timeline {
   }
 
   private scrolled(): void {
-    if (!this.times.length) return;
+    if (!this.times.length || this.gliding) return;
     const at = nearestIndex(this.times, this.times[0] + (this.scroller.scrollLeft / HOUR_PX) * HOUR_MS);
     // Uno spostamento fatto da `select` arriva qui con l'ora già giusta.
     if (at === this.index) return;
