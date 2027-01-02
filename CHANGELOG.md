@@ -1,6 +1,6 @@
 # Changelog
 
-## Non rilasciato
+## 0.25.0 — 2027-01-02
 
 - Registrazione a telefono bloccato (segnalazione dell'utente, 2027-01-02): richiesta di esclusione dal risparmio energetico, e nel pannello età dell'ultimo punto GPS, buchi e interruzioni. La causa sul telefono dell'utente non è accertata.
 - Riproduzione del meteo: orologio e cursore avanzano fra un'ora e l'altra.

@@ -9,6 +9,14 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: '0.25.0',
+    items: [
+      'App Android: le registrazioni si esportano in GPX o si caricano su Intervals.icu e Strava (Strava va ricollegato); grafico del dislivello e batteria usata.',
+      'App Android: se la registrazione si ferma a telefono bloccato, tocca «Consenti in background» nel pannello.',
+      'Meteo: riproduzione continua da un’ora all’altra; fascia mista pioggia/neve più stretta.',
+    ],
+  },
+  {
     version: '0.24.3',
     items: ['App Android: ora si possono collegare Intervals.icu e Strava.'],
   },
